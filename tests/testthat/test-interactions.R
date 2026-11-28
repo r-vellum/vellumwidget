@@ -205,8 +205,11 @@ test_that("an interval selection carries its spec record and data values", {
   expect_identical(sel$type, "interval")
   expect_identical(unlist(sel$encodings), c("x", "y"))
   els <- w$x$elements
-  expect_equal(els$ix, df$x)
-  expect_equal(els$iy, df$y)
+  # the marks; a vellumplot that keys the legend swatches of a plot with a
+  # selection (VP-193) sends them too, without interval values
+  mk <- !startsWith(els$key, "legend:")
+  expect_equal(els$ix[mk], df$x)
+  expect_equal(els$iy[mk], df$y)
   # the panel axis says which aesthetic it shows
   expect_identical(w$x$panels[[1]]$x$aes, "x")
 
