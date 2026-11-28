@@ -52,7 +52,9 @@ for a click on empty space. An event input — fires on every click, even the
 same mark twice. In a composition \code{key} is the mark's \code{data_id} without
 its cell prefix (\code{"p1"}), as in \verb{_selected}, and the list also carries
 \code{element}, the mark's own key (\code{"cell-2:p1"}), so you can tell which
-cell was clicked; \code{\link[=vw_select]{vw_select()}} takes either.}
+cell was clicked; \code{\link[=vw_select]{vw_select()}} takes either. A line, path or polygon
+series' \code{element} is its series key, its first row's key and the layer
+after U+241F (\code{"cell-2:r1\\u241fs1"}), which \code{\link[=vw_select]{vw_select()}} also takes.}
 \item{\code{input$plot_hover}}{The hovered key, or \code{NULL} when the pointer leaves a
 mark. Updates as state (re-fires only when the hovered key changes). In
 a composition it is the mark's \code{data_id} without its cell prefix, so
@@ -67,7 +69,8 @@ brush (or lasso) gesture completes: the selected keys and the region's
 bounding rectangle in the scene's device-pixel (viewBox) coordinates. A
 lasso gesture also carries \code{lasso = TRUE}. In a composition \code{keys} are
 the marks' \code{data_id}s without their cell prefix, each once, and
-\code{elements} lists the brushed marks' own keys. When the plot carries a cartesian
+\code{elements} lists the brushed marks' own keys (a series key for a line,
+as in \verb{_click$element}). When the plot carries a cartesian
 scale (a \code{vellumplot} plot), it \emph{also} carries the region's \strong{data-space}
 bounds \verb{x0d,y0d,x1d,y1d} and the \code{panel} name. When the plot declares a
 \code{vellumplot::select_interval()}, it also carries \code{selection} (the

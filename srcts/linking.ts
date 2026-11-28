@@ -21,7 +21,9 @@ export interface BusMember {
   token: object;
   // `msg`: the sending broadcast's id, shared with its crosstalk copy, so a
   // member on both channels can tell the two apart from a new selection (VW-76)
-  onSelect: (keys: string[], msg?: string) => void;
+  // `keys` null: no selection, as a crosstalk clear relayed by a widget on
+  // both channels arrives (VW-81)
+  onSelect: (keys: string[] | null, msg?: string) => void;
   onView?: (v: ViewFraction) => void; // linked pan/zoom (optional)
   el?: Element; // the widget's element: a member whose element left the page is dropped
   onGone?: () => void; // called instead of a bare leave when that happens
@@ -51,7 +53,7 @@ function liveMembers(group: string): BusMember[] {
   }
   return live;
 }
-export function busPublish(group: string, sender: object, keys: string[], msg?: string): void {
+export function busPublish(group: string, sender: object, keys: string[] | null, msg?: string): void {
   const members = liveMembers(group);
   for (let i = 0; i < members.length; i++) {
     if (members[i].token !== sender) members[i].onSelect(keys, msg);
@@ -104,6 +106,7 @@ export interface CrosstalkHandle {
   // crosstalk copies `set()`'s extra info onto the event (`vellumwidgetMsg`, VW-76)
   on: (type: string, cb: (e: { value: string[] | null; sender?: unknown; vellumwidgetMsg?: string }) => void) => void;
   set: (keys: string[] | null, extra?: Record<string, unknown>) => void;
+  clear?: (extra?: Record<string, unknown>) => void; // set(undefined): no selection
   close?: () => void; // crosstalk >= 1.0: removes the handle's listeners
 }
 export interface Crosstalk {

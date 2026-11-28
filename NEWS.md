@@ -26,13 +26,21 @@
   and linked widgets do. This changes what those inputs report in
   compositions. `_click` also carries `element` and `_brush` carries
   `elements`, the marks' own keys, so a server can still tell which cell
-  was clicked or brushed. Other plots report as before (VW-80).
+  was clicked or brushed; a line's element is its series key
+  (`"cell-2:r1\u241fs1"`), which `vw_select()` accepts. Other plots report as
+  before (VW-80).
 * A widget on both a linking `group` and a crosstalk group now passes on a
   selection that reaches it on one channel to the other. A widget on the
   `group` alone used to miss a selection made in a crosstalk peer (a DT
   table, or a widget on crosstalk alone), and a crosstalk peer missed one
   made in a widget on the `group` alone. Each widget still applies a
-  selection once, and nothing is sent back to where it came from (VW-81).
+  selection once, and nothing is sent back to where it came from; a clear
+  is passed on as a clear. So a selection in a widget on the `group` alone
+  now also sets `SharedData$selection()` and selects in crosstalk peers such
+  as DT. Groups joined by such a widget now share one selection: a linking
+  `group` with widgets on crosstalk groups `"X"` and `"Y"` links `"X"` and
+  `"Y"` (and one crosstalk group links the linking groups its widgets are
+  on). Filters are not passed on (VW-81).
 
 * A crosstalk filter or `vw_filter()` no longer hides a whole line series
   because its first row was filtered out, nor keeps one whose first row

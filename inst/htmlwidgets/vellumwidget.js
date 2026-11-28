@@ -10433,7 +10433,8 @@ void main() {
       broadcast();
       if (hadInterval) shinyInput("brush", null, { priority: "event" });
     }
-    function applyLinkedSelection(incoming, msg, via) {
+    function applyLinkedSelection(raw, msg, via) {
+      const incoming = raw || [];
       if (msg != null) {
         if (msg === ws.linkedMsg) return;
         ws.linkedMsg = msg;
@@ -10455,10 +10456,12 @@ void main() {
       if (msg == null) return;
       if (via === "ct" && ws.group && carriedBus[ws.group] !== msg) {
         carriedBus[ws.group] = msg;
-        busPublish(ws.group, ws.selfToken, incoming, msg);
+        busPublish(ws.group, ws.selfToken, raw == null ? null : raw, msg);
       } else if (via === "bus" && ws.ctSel && ws.ctGroup && carriedCt[ws.ctGroup] !== msg) {
         carriedCt[ws.ctGroup] = msg;
-        ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+        if (incoming.length) ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+        else if (ws.ctSel.clear) ws.ctSel.clear({ vellumwidgetMsg: msg });
+        else ws.ctSel.set(null, { vellumwidgetMsg: msg });
       }
     }
     function applyFilter(showKeys, byKey) {
@@ -10543,7 +10546,7 @@ void main() {
             if (e.sender === sel) return;
             if (e.vellumwidgetMsg == null) e.vellumwidgetMsg = nextMsg();
             carriedCt[ctg] = e.vellumwidgetMsg;
-            applyLinkedSelection(e.value || [], e.vellumwidgetMsg, "ct");
+            applyLinkedSelection(e.value, e.vellumwidgetMsg, "ct");
           });
           filt.on("change", function(e) {
             if (ws.ctFilt !== filt) return;

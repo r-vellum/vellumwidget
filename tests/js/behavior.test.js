@@ -422,6 +422,7 @@ ok(
         h._ls.forEach(function (cb) { cb(ev); });
       });
     };
+    this.clear = function (extra) { self.set(undefined, extra); };
   }
   window.crosstalk = {
     SelectionHandle: function (g) { Handle.call(this, g, "selection"); },
@@ -971,7 +972,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     const W = { a: mountComp("vw81a", opt(1, 1)), b: mountComp("vw81b", opt(1, 1)), c: mountComp("vw81c", opt(1, 0)), d: mountComp("vw81d", opt(0, 1)) };
     const P = new window.crosstalk.SelectionHandle("VW81");
     let heard = [];
-    P.on("change", (ev) => { if (ev.sender !== P) heard.push(ev.value.join()); });
+    P.on("change", (ev) => { if (ev.sender !== P) heard.push(ev.value == null ? "null" : ev.value.join()); });
     const report = () => ["a", "b", "c", "d"].map((w) => w + ":" + calls.filter((x) => x.id === "vw81" + w + "_selected").map((x) => x.v.join()).join("/")).join(" ");
     calls.length = 0;
     P.set(["p3"]);
@@ -997,6 +998,29 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     fireOn(W.a.el.querySelector("svg"), "click", W.a.q("cell-1:p3"));
     ok(report() === "a:p3 b:p3 c:p3 d:p3", "VW-81: a widget on both channels reaches every peer once (" + report() + ")");
     ok(heard.join("|") === "p3", "VW-81: the plain peer hears it once (" + JSON.stringify(heard) + ")");
+  }
+  // VW-81: a clear stays a clear (null, not []) when relayed across crosstalk
+  // groups X and Y bridged by a bus group
+  {
+    const X = mountComp("vw81x", { group: "vw81bus2", crosstalk: "VW81X" });
+    const Y = mountComp("vw81y", { group: "vw81bus2", crosstalk: "VW81Y" });
+    const Z = mountComp("vw81z", { group: "vw81bus2" });
+    const PX = new window.crosstalk.SelectionHandle("VW81X");
+    const PY = new window.crosstalk.SelectionHandle("VW81Y");
+    const got = [];
+    PY.on("change", (ev) => { if (ev.sender !== PY) got.push(ev.value === undefined ? "undefined" : JSON.stringify(ev.value)); });
+    PX.set(["p2"]);
+    ok(got.join("|") === '["p2"]' && Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
+      "VW-81: a selection in crosstalk group X reaches group Y and the bus through the bridge (" + got.join("|") + ")");
+    got.length = 0;
+    PX.clear();
+    ok(got.join("|") === "undefined" && !Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && !Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
+      "VW-81: a crosstalk clear in X arrives in Y as a clear, not [] (" + got.join("|") + ")");
+    PX.set(["p1"]);
+    got.length = 0;
+    Z.inst._call("clearSelection");
+    ok(got.join("|") === "undefined", "VW-81: a bus-only widget's clear arrives in crosstalk as a clear (" + got.join("|") + ")");
+    ok(!X.q("cell-1:p1").classList.contains("vellumwidget-selected"), "VW-81: and clears the other bridged widgets");
   }
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;

@@ -128,7 +128,13 @@
 #'   crosstalk group hears a linked vellumwidget's selection once, and passes
 #'   a selection that reaches it on one channel on to the other, so a widget
 #'   on the `group` alone hears a crosstalk peer (a DT table, say) and a
-#'   crosstalk peer hears a widget on the `group` alone. In raster mode without
+#'   crosstalk peer hears a widget on the `group` alone. A selection made in a
+#'   widget on the `group` alone thus also sets `SharedData$selection()` and
+#'   selects in crosstalk peers such as DT, and clearing it clears theirs.
+#'   Such widgets merge the selections of the groups they join: a linking
+#'   `group` that holds widgets on crosstalk groups `"X"` and `"Y"` makes
+#'   `"X"` and `"Y"` one selection (and two linking groups bridged by one
+#'   crosstalk group likewise). Filters are not passed on. In raster mode without
 #'   the display list (an older vellum, or more marks than
 #'   `render_options(max_marks)`), the image can't hide marks, so a filter
 #'   leaves them all visible and pickable, as `vellumplot::filter_by()` does.
@@ -2620,7 +2626,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     same mark twice. In a composition `key` is the mark's `data_id` without
 #'     its cell prefix (`"p1"`), as in `_selected`, and the list also carries
 #'     `element`, the mark's own key (`"cell-2:p1"`), so you can tell which
-#'     cell was clicked; [vw_select()] takes either.}
+#'     cell was clicked; [vw_select()] takes either. A line, path or polygon
+#'     series' `element` is its series key, its first row's key and the layer
+#'     after U+241F (`"cell-2:r1\u241fs1"`), which [vw_select()] also takes.}
 #'   \item{`input$plot_hover`}{The hovered key, or `NULL` when the pointer leaves a
 #'     mark. Updates as state (re-fires only when the hovered key changes). In
 #'     a composition it is the mark's `data_id` without its cell prefix, so
@@ -2635,7 +2643,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     bounding rectangle in the scene's device-pixel (viewBox) coordinates. A
 #'     lasso gesture also carries `lasso = TRUE`. In a composition `keys` are
 #'     the marks' `data_id`s without their cell prefix, each once, and
-#'     `elements` lists the brushed marks' own keys. When the plot carries a cartesian
+#'     `elements` lists the brushed marks' own keys (a series key for a line,
+#'     as in `_click$element`). When the plot carries a cartesian
 #'     scale (a `vellumplot` plot), it *also* carries the region's **data-space**
 #'     bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the plot declares a
 #'     `vellumplot::select_interval()`, it also carries `selection` (the

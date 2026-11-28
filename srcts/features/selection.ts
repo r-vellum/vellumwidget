@@ -191,8 +191,11 @@ export function selectionFeature(
   // It is never sent back on the channel it came by; a widget on both relays
   // it, keys unchanged, onto the other one unless that channel has carried
   // `msg` already (VW-81). Every copy has the same id, so each widget applies
-  // it once and the relays stop.
-  function applyLinkedSelection(incoming: string[], msg?: string, via?: "bus" | "ct"): void {
+  // it once and the relays stop. `raw` is the value as it came (null or
+  // undefined for a crosstalk clear), relayed as such: a clear stays a clear
+  // in the next crosstalk group, not an empty selection.
+  function applyLinkedSelection(raw: string[] | null | undefined, msg?: string, via?: "bus" | "ct"): void {
+    const incoming = raw || [];
     if (msg != null) {
       if (msg === ws.linkedMsg) return;
       ws.linkedMsg = msg;
@@ -211,10 +214,13 @@ export function selectionFeature(
     if (msg == null) return;
     if (via === "ct" && ws.group && carriedBus[ws.group] !== msg) {
       carriedBus[ws.group] = msg;
-      busPublish(ws.group, ws.selfToken, incoming, msg);
+      busPublish(ws.group, ws.selfToken, raw == null ? null : raw, msg);
     } else if (via === "bus" && ws.ctSel && ws.ctGroup && carriedCt[ws.ctGroup] !== msg) {
       carriedCt[ws.ctGroup] = msg;
-      ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+      // an empty bus selection (a clear) clears the crosstalk group
+      if (incoming.length) ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+      else if (ws.ctSel.clear) ws.ctSel.clear({ vellumwidgetMsg: msg });
+      else ws.ctSel.set(null, { vellumwidgetMsg: msg });
     }
   }
 
@@ -329,7 +335,7 @@ export function selectionFeature(
           // bus copy relayed from it, VW-81) share that id.
           if (e.vellumwidgetMsg == null) e.vellumwidgetMsg = nextMsg();
           carriedCt[ctg] = e.vellumwidgetMsg;
-          applyLinkedSelection(e.value || [], e.vellumwidgetMsg, "ct");
+          applyLinkedSelection(e.value, e.vellumwidgetMsg, "ct");
         });
         filt.on("change", function (e) {
           if (ws.ctFilt !== filt) return;
