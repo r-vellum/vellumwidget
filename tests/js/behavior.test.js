@@ -414,12 +414,15 @@ ok(
       self.closed = true; self._ls = [];
       const arr = ch(group, kind); const i = arr.indexOf(self); if (i >= 0) arr.splice(i, 1);
     };
-    // as crosstalk, set()'s extra info is copied onto the event
+    // as crosstalk, set()'s extra info is copied onto the event, and every
+    // handle's listeners get the same event object (VW-81 relies on it)
     this.set = function (v, extra) {
-      ch(group, kind).forEach(function (h) {
-        h._ls.forEach(function (cb) { cb(Object.assign({}, extra || {}, { value: v, sender: self })); });
+      const ev = Object.assign({}, extra || {}, { value: v, sender: self });
+      ch(group, kind).slice().forEach(function (h) {
+        h._ls.forEach(function (cb) { cb(ev); });
       });
     };
+    this.clear = function (extra) { self.set(undefined, extra); };
   }
   window.crosstalk = {
     SelectionHandle: function (g) { Handle.call(this, g, "selection"); },
@@ -920,6 +923,105 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   other.set(["p1"]);
   const bv = calls.filter((x) => x.id === "vw76b_selected").map((x) => x.v.join()).join("|");
   ok(bv === "p3|p1", "VW-76: selections from other crosstalk senders still apply (" + bv + ")");
+
+  // VW-80: in a composition the hover, click and brush inputs report a mark's
+  // join (its data_id without the cell prefix), as _selected does; _click and
+  // _brush also carry the element keys
+  {
+    const H = mountComp("vw80", { brush: true, zoom: true });
+    const svgH = H.el.querySelector("svg");
+    svgH.getBoundingClientRect = () => ({ left: 0, top: 0, width: 90, height: 30, right: 90, bottom: 30 });
+    const lastOf = (ev) => { const c = calls.filter((x) => x.id === "vw80_" + ev); return c.length ? c[c.length - 1] : undefined; };
+    calls.length = 0;
+    fireOn(svgH, "pointermove", H.q("cell-2:p3"));
+    ok(lastOf("hover") && lastOf("hover").v === "p3", "VW-80: _hover reports a composition mark's join (" + JSON.stringify(lastOf("hover") && lastOf("hover").v) + ")");
+    fireOn(svgH, "pointermove", H.q(line));
+    ok(lastOf("hover").v === "p1", "VW-80: _hover reports a line in a cell as its first row's join (" + lastOf("hover").v + ")");
+    fireOn(svgH, "click", H.q("cell-1:p2"));
+    ok(lastOf("click") && JSON.stringify(lastOf("click").v) === '{"key":"p2","element":"cell-1:p2"}',
+      "VW-80: _click reports the join as key and the element key as element (" + JSON.stringify(lastOf("click").v) + ")");
+    fireOn(svgH, "click", H.q(line));
+    ok(lastOf("click").v.key === "p1" && lastOf("click").v.element === line, "VW-80: _click on a line in a cell: key p1, element its series key");
+    fireOn(svgH, "click", svgH);
+    ok(JSON.stringify(lastOf("click").v) === '{"key":null,"element":null}', "VW-80: an empty-space click reports key and element NULL");
+    H.inst._call("clearSelection");
+    calls.length = 0;
+    firePointer(svgH, "pointerdown", 1, 0, 0);
+    firePointer(svgH, "pointermove", 1, 89, 10, true);
+    firePointer(svgH, "pointerup", 1, 89, 10, true);
+    const br = lastOf("brush");
+    ok(br && JSON.stringify(br.v.keys) === '["p1","p2","p3"]' && br.v.elements.length === 6 && br.v.elements.indexOf("cell-2:p3") >= 0,
+      "VW-80: _brush keys are the joins, once each; elements the brushed element keys (" + JSON.stringify(br && br.v) + ")");
+  }
+  // VW-80: a plot that is not a composition reports exactly as before
+  {
+    calls.length = 0;
+    const e = document.getElementById("vw74f");
+    fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1-1:l1:1"]'));
+    const c = calls.filter((x) => x.id === "vw74f_click").pop();
+    ok(c && JSON.stringify(c.v) === '{"key":"p1-1:l1:1"}', "VW-80: a faceted plot's _click is {key} with its own key, no element (" + JSON.stringify(c && c.v) + ")");
+    fireOn(e.querySelector("svg"), "pointermove", e.querySelector('[data-key="p1-1:l2:1"]'));
+    const h = calls.filter((x) => x.id === "vw74f_hover").pop();
+    ok(h && h.v === "p1-1:l2:1", "VW-80: a faceted plot's _hover is its own key, not its join");
+  }
+
+  // VW-81: A and B on the bus and crosstalk, C on the bus only, D on
+  // crosstalk only, P a plain crosstalk handle
+  {
+    const opt = (bus, ct) => Object.assign({}, bus ? { group: "vw81bus" } : {}, ct ? { crosstalk: "VW81" } : {});
+    const W = { a: mountComp("vw81a", opt(1, 1)), b: mountComp("vw81b", opt(1, 1)), c: mountComp("vw81c", opt(1, 0)), d: mountComp("vw81d", opt(0, 1)) };
+    const P = new window.crosstalk.SelectionHandle("VW81");
+    let heard = [];
+    P.on("change", (ev) => { if (ev.sender !== P) heard.push(ev.value == null ? "null" : ev.value.join()); });
+    const report = () => ["a", "b", "c", "d"].map((w) => w + ":" + calls.filter((x) => x.id === "vw81" + w + "_selected").map((x) => x.v.join()).join("/")).join(" ");
+    calls.length = 0;
+    P.set(["p3"]);
+    ok(report() === "a:p3 b:p3 c:p3 d:p3", "VW-81: a plain crosstalk peer's selection reaches the bus-only widget, each widget applying it once (" + report() + ")");
+    ok(W.c.q("cell-1:p3").classList.contains("vellumwidget-selected") && W.c.q(line).classList.contains("vellumwidget-selected"),
+      "VW-81: the bus-only widget selects p3 in both cells and the line through it");
+    ok(heard.length === 0, "VW-81: nothing is sent back to the crosstalk sender (" + JSON.stringify(heard) + ")");
+    // the reverse: a bus-only widget's selection reaches crosstalk once
+    W.c.inst._call("clearSelection");
+    calls.length = 0; heard = [];
+    fireOn(W.c.el.querySelector("svg"), "click", W.c.q("cell-1:p1"));
+    ok(report() === "a:p1 b:p1 c:p1 d:p1", "VW-81: a bus-only widget's selection reaches the crosstalk-only widget, once each (" + report() + ")");
+    ok(JSON.stringify(heard) === '["p1"]', "VW-81: a plain crosstalk peer hears a bus-only widget's selection once (" + JSON.stringify(heard) + ")");
+    // a crosstalk-only widget's selection reaches the bus-only one
+    calls.length = 0; heard = [];
+    W.d.inst._call("clearSelection");
+    fireOn(W.d.el.querySelector("svg"), "click", W.d.q("cell-2:p2"));
+    ok(report() === "a:/p2 b:/p2 c:/p2 d:/p2", "VW-81: a crosstalk-only widget's clear and selection reach every widget once (" + report() + ")");
+    ok(heard.join("|") === "|p2", "VW-81: the plain peer hears the clear and the selection once each (" + JSON.stringify(heard) + ")");
+    // a bus+crosstalk widget: the bus-only and crosstalk-only peers each hear it once
+    W.a.inst._call("clearSelection");
+    calls.length = 0; heard = [];
+    fireOn(W.a.el.querySelector("svg"), "click", W.a.q("cell-1:p3"));
+    ok(report() === "a:p3 b:p3 c:p3 d:p3", "VW-81: a widget on both channels reaches every peer once (" + report() + ")");
+    ok(heard.join("|") === "p3", "VW-81: the plain peer hears it once (" + JSON.stringify(heard) + ")");
+  }
+  // VW-81: a clear stays a clear (null, not []) when relayed across crosstalk
+  // groups X and Y bridged by a bus group
+  {
+    const X = mountComp("vw81x", { group: "vw81bus2", crosstalk: "VW81X" });
+    const Y = mountComp("vw81y", { group: "vw81bus2", crosstalk: "VW81Y" });
+    const Z = mountComp("vw81z", { group: "vw81bus2" });
+    const PX = new window.crosstalk.SelectionHandle("VW81X");
+    const PY = new window.crosstalk.SelectionHandle("VW81Y");
+    const got = [];
+    PY.on("change", (ev) => { if (ev.sender !== PY) got.push(ev.value === undefined ? "undefined" : JSON.stringify(ev.value)); });
+    PX.set(["p2"]);
+    ok(got.join("|") === '["p2"]' && Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
+      "VW-81: a selection in crosstalk group X reaches group Y and the bus through the bridge (" + got.join("|") + ")");
+    got.length = 0;
+    PX.clear();
+    ok(got.join("|") === "undefined" && !Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && !Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
+      "VW-81: a crosstalk clear in X arrives in Y as a clear, not [] (" + got.join("|") + ")");
+    PX.set(["p1"]);
+    got.length = 0;
+    Z.inst._call("clearSelection");
+    ok(got.join("|") === "undefined", "VW-81: a bus-only widget's clear arrives in crosstalk as a clear (" + got.join("|") + ")");
+    ok(!X.q("cell-1:p1").classList.contains("vellumwidget-selected"), "VW-81: and clears the other bridged widgets");
+  }
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
 }

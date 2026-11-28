@@ -6907,6 +6907,27 @@
 
   // srcts/features/pointer.ts
   function pointerFeature(ws) {
+    function inputKey(k) {
+      if (k == null) return k;
+      const j = ws.composition ? ws.joinOf[k] : void 0;
+      return j != null ? j : shownKey(k);
+    }
+    function brushInputKeys(keys) {
+      if (!ws.composition) return keys;
+      const out = [];
+      const seen = {};
+      for (let i = 0; i < keys.length; i++) {
+        const id = inputKey(keys[i]);
+        if (!seen[id]) {
+          seen[id] = true;
+          out.push(id);
+        }
+      }
+      return out;
+    }
+    function brushElements(keys) {
+      return ws.composition ? { elements: keys } : {};
+    }
     function positionBrush(x, y, w, h) {
       ws.brushBox.style.left = x + "px";
       ws.brushBox.style.top = y + "px";
@@ -6957,7 +6978,7 @@
         if (ws.opts.tooltip) ws.fx.moveTip(clientX, clientY, k);
         return;
       }
-      ws.fx.shinyInput("hover", shownKey(k));
+      ws.fx.shinyInput("hover", inputKey(k));
       ws.hovering = true;
       ws.fx.setHoverKeys(keys);
       if (ws.opts.crosshair) ws.fx.drawCrosshair(k, unified ? hm : "closest");
@@ -7102,7 +7123,8 @@
         if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect));
         else if (iv) ws.fx.reevaluateInteractions();
         ws.fx.shinyInput("brush", Object.assign(
-          { keys: hitKeys, x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+          { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+          brushElements(hitKeys),
           ws.fx.brushDataFields(rect),
           iv ? iv.fields : {}
         ), { priority: "event" });
@@ -7115,7 +7137,8 @@
           ws.lastBrush = b;
           if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, poly));
           ws.fx.shinyInput("brush", Object.assign(
-            { keys: hitKeys, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
+            { keys: brushInputKeys(hitKeys), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
+            brushElements(hitKeys),
             ws.fx.brushDataFields(b)
           ), { priority: "event" });
         }
@@ -7139,7 +7162,7 @@
         if (k != null && ws.fx.inert(k)) k = null;
       }
       if (k != null && ws.emptySwatchSet[k]) return;
-      ws.fx.shinyInput("click", { key: shownKey(k) }, { priority: "event" });
+      ws.fx.shinyInput("click", ws.composition ? { key: inputKey(k), element: k } : { key: shownKey(k) }, { priority: "event" });
       if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
       const series = ws.fx.swatchSeries(k);
       if (series != null && ws.fx.legendPolicy() !== "select") {
@@ -10293,6 +10316,11 @@ void main() {
 
   // srcts/features/selection.ts
   var msgSeq = 0;
+  function nextMsg() {
+    return "vw" + ++msgSeq;
+  }
+  var carriedBus = {};
+  var carriedCt = {};
   function selectionFeature(ws) {
     function shinyInput(event, value, opts) {
       const hw = HTMLWidgets;
@@ -10370,7 +10398,10 @@ void main() {
     }
     function broadcast() {
       const keys = dataKeys(selectedKeys());
-      const msg = "vw" + ++msgSeq;
+      const msg = nextMsg();
+      ws.linkedMsg = msg;
+      if (ws.group) carriedBus[ws.group] = msg;
+      if (ws.ctSel && ws.ctGroup) carriedCt[ws.ctGroup] = msg;
       if (ws.group) busPublish(ws.group, ws.selfToken, keys, msg);
       if (ws.ctSel) ws.ctSel.set(keys, { vellumwidgetMsg: msg });
       shinyInput("selected", keys);
@@ -10402,7 +10433,8 @@ void main() {
       broadcast();
       if (hadInterval) shinyInput("brush", null, { priority: "event" });
     }
-    function applyLinkedSelection(incoming, msg) {
+    function applyLinkedSelection(raw, msg, via) {
+      const incoming = raw || [];
       if (msg != null) {
         if (msg === ws.linkedMsg) return;
         ws.linkedMsg = msg;
@@ -10421,6 +10453,16 @@ void main() {
         }
       }
       shinyInput("selected", own);
+      if (msg == null) return;
+      if (via === "ct" && ws.group && carriedBus[ws.group] !== msg) {
+        carriedBus[ws.group] = msg;
+        busPublish(ws.group, ws.selfToken, raw == null ? null : raw, msg);
+      } else if (via === "bus" && ws.ctSel && ws.ctGroup && carriedCt[ws.ctGroup] !== msg) {
+        carriedCt[ws.ctGroup] = msg;
+        if (incoming.length) ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+        else if (ws.ctSel.clear) ws.ctSel.clear({ vellumwidgetMsg: msg });
+        else ws.ctSel.set(null, { vellumwidgetMsg: msg });
+      }
     }
     function applyFilter(showKeys, byKey) {
       ws.calib = null;
@@ -10478,7 +10520,7 @@ void main() {
         if (g != null) {
           busJoin(g, {
             token: ws.selfToken,
-            onSelect: applyLinkedSelection,
+            onSelect: (keys, msg) => applyLinkedSelection(keys, msg, "bus"),
             onView: ws.fx.applyLinkedView,
             el: ws.el,
             onGone: teardownLinking
@@ -10501,7 +10543,10 @@ void main() {
               teardownLinking();
               return;
             }
-            if (e.sender !== sel) applyLinkedSelection(e.value || [], e.vellumwidgetMsg);
+            if (e.sender === sel) return;
+            if (e.vellumwidgetMsg == null) e.vellumwidgetMsg = nextMsg();
+            carriedCt[ctg] = e.vellumwidgetMsg;
+            applyLinkedSelection(e.value, e.vellumwidgetMsg, "ct");
           });
           filt.on("change", function(e) {
             if (ws.ctFilt !== filt) return;

@@ -14,6 +14,39 @@ export function pointerFeature(
   WidgetFns,
   "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey"
 > {
+  // The key the hover, click and brush inputs report for a mark (VW-80): in a
+  // composition its join (the data_id without the cell's key prefix, as
+  // `_selected`, crosstalk and the bus send it, VW-74), else the key as people
+  // see it (a line series as its first row, X-15). A lone plot's joins (facet
+  // keys, graph nodes, flow branches) stay internal, so it reports as before.
+  function inputKey(k: string): string;
+  function inputKey(k: string | null): string | null;
+  function inputKey(k: string | null): string | null {
+    if (k == null) return k;
+    const j = ws.composition ? ws.joinOf[k] : undefined;
+    return j != null ? j : shownKey(k);
+  }
+
+  // A brush's `keys` in a composition: each mark's join, once (one row brushed
+  // in two cells is one key). Elsewhere the keys as they are.
+  function brushInputKeys(keys: string[]): string[] {
+    if (!ws.composition) return keys;
+    const out: string[] = [];
+    const seen: Record<string, boolean> = {};
+    for (let i = 0; i < keys.length; i++) {
+      const id = inputKey(keys[i]);
+      if (!seen[id]) { seen[id] = true; out.push(id); }
+    }
+    return out;
+  }
+
+  // In a composition `_click` and `_brush` also carry the marks' own keys
+  // (`element`, `elements`), so a host can still tell the cells apart;
+  // `vw_select()` takes them as they are. `_hover` stays a bare key.
+  function brushElements(keys: string[]): Record<string, unknown> {
+    return ws.composition ? { elements: keys } : {};
+  }
+
   // --- brush overlay (screen coords for display; user coords for hit-test) ---
   function positionBrush(x: number, y: number, w: number, h: number): void {
     ws.brushBox.style.left = x + "px";
@@ -82,7 +115,7 @@ export function pointerFeature(
     }
     // The `hover` input reports the primary (nearest) mark in every mode, so the
     // Shiny read-back contract is unchanged; unified mode adds the shared box.
-    ws.fx.shinyInput("hover", shownKey(k)); // deduped -> re-fires only when the hovered key changes
+    ws.fx.shinyInput("hover", inputKey(k)); // deduped -> re-fires only when the hovered key changes
     ws.hovering = true;
     ws.fx.setHoverKeys(keys);
     if (ws.opts.crosshair) ws.fx.drawCrosshair(k, unified ? hm : "closest");
@@ -249,7 +282,8 @@ export function pointerFeature(
       // (x0d/x1d/y0d/y1d + panel) added when a panel scale applies, and the
       // interval selection's name + data range when one is declared.
       ws.fx.shinyInput("brush", Object.assign(
-        { keys: hitKeys, x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+        { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+        brushElements(hitKeys),
         ws.fx.brushDataFields(rect),
         iv ? iv.fields : {}
       ), { priority: "event" });
@@ -266,7 +300,8 @@ export function pointerFeature(
         // `lasso: true` flag so the server can tell the two apart, plus data-space
         // bounds when a panel scale applies.
         ws.fx.shinyInput("brush", Object.assign(
-          { keys: hitKeys, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
+          { keys: brushInputKeys(hitKeys), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
+          brushElements(hitKeys),
           ws.fx.brushDataFields(b)
         ), { priority: "event" });
       }
@@ -297,7 +332,9 @@ export function pointerFeature(
     if (k != null && ws.emptySwatchSet[k]) return;
     // A click is a discrete event (fires every time, even on the same mark);
     // `key` is null for an empty-space click.
-    ws.fx.shinyInput("click", { key: shownKey(k) }, { priority: "event" });
+    // `key` is the mark's data id (its join in a composition, VW-80); a
+    // composition adds `element`, the mark's own key, to tell the cells apart.
+    ws.fx.shinyInput("click", ws.composition ? { key: inputKey(k), element: k } : { key: shownKey(k) }, { priority: "event" });
     // Click-to-source: surface the data rows behind the clicked grob (keyed by
     // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
     // inspect_source(); a no-op otherwise and on empty space / in raster mode
