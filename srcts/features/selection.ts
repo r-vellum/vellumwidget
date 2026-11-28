@@ -7,6 +7,17 @@ import type { WidgetFns, WidgetState } from "../state";
 // Broadcast ids (VW-76): page-unique, so a selection sent over both the bus
 // and crosstalk reaches a member of both as one message.
 let msgSeq = 0;
+function nextMsg(): string {
+  return "vw" + (++msgSeq);
+}
+
+// The last broadcast id each channel group has carried (VW-81), page-wide
+// like the bus: a widget on both channels relays a selection that reached
+// it on one onto the other, unless that one has carried it already. So a
+// selection crosses each channel once, and a bus-only or crosstalk-only
+// peer hears what arrived on the other.
+const carriedBus: Record<string, string> = {};
+const carriedCt: Record<string, string> = {};
 
 export function selectionFeature(
   ws: WidgetState
@@ -122,14 +133,18 @@ export function selectionFeature(
   }
 
   // Publish the current selection to linked views (own bus + crosstalk). Called
-  // only from local mutations; the incoming appliers below never broadcast, so
-  // there is no feedback loop. Shiny, the bus and crosstalk all get the same
+  // only from local mutations. Shiny, the bus and crosstalk all get the same
   // data keys (`dataKeys()`): no legend swatch (VW-73), a line as its rows.
   // Bus and crosstalk carry one id per broadcast, so a peer on both hears it
-  // once (VW-76).
+  // once (VW-76); the sender takes it as heard, so a relay never brings it back.
   function broadcast(): void {
     const keys = dataKeys(selectedKeys());
-    const msg = "vw" + (++msgSeq);
+    const msg = nextMsg();
+    ws.linkedMsg = msg;
+    // both channels carry it before either delivers, so a peer on both never
+    // relays it onto the one this widget is about to send it on (VW-81)
+    if (ws.group) carriedBus[ws.group] = msg;
+    if (ws.ctSel && ws.ctGroup) carriedCt[ws.ctGroup] = msg;
     if (ws.group) busPublish(ws.group, ws.selfToken, keys, msg);
     if (ws.ctSel) ws.ctSel.set(keys, { vellumwidgetMsg: msg });
     shinyInput("selected", keys); // deduped state -> input$<id>_selected
@@ -166,15 +181,18 @@ export function selectionFeature(
     if (hadInterval) shinyInput("brush", null, { priority: "event" });
   }
 
-  // A selection arriving from a linked view — apply WITHOUT re-broadcasting to
-  // the JS bus (feedback-loop guard), but still surface it to Shiny so the
-  // server sees this widget's true current selection regardless of source.
-  // Shiny hears the data keys that arrived and that this widget draws (a
-  // mark's id or a line's row, VW-77; never a swatch key, VW-73), not the
-  // series keys they selected here. A widget on both the bus and crosstalk
-  // gets a vellumwidget peer's broadcast on each: `msg`, the broadcast's id,
-  // lets the second copy go (VW-76).
-  function applyLinkedSelection(incoming: string[], msg?: string): void {
+  // A selection arriving from a linked view (`via` the bus or crosstalk) —
+  // apply it and surface it to Shiny so the server sees this widget's true
+  // current selection regardless of source. Shiny hears the data keys that
+  // arrived and that this widget draws (a mark's id or a line's row, VW-77;
+  // never a swatch key, VW-73), not the series keys they selected here. A
+  // widget on both the bus and crosstalk gets a vellumwidget peer's broadcast
+  // on each: `msg`, the broadcast's id, lets the second copy go (VW-76).
+  // It is never sent back on the channel it came by; a widget on both relays
+  // it, keys unchanged, onto the other one unless that channel has carried
+  // `msg` already (VW-81). Every copy has the same id, so each widget applies
+  // it once and the relays stop.
+  function applyLinkedSelection(incoming: string[], msg?: string, via?: "bus" | "ct"): void {
     if (msg != null) {
       if (msg === ws.linkedMsg) return;
       ws.linkedMsg = msg;
@@ -190,6 +208,14 @@ export function selectionFeature(
       if (ws.dataIds[k] && !seen[k]) { seen[k] = true; own.push(k); }
     }
     shinyInput("selected", own);
+    if (msg == null) return;
+    if (via === "ct" && ws.group && carriedBus[ws.group] !== msg) {
+      carriedBus[ws.group] = msg;
+      busPublish(ws.group, ws.selfToken, incoming, msg);
+    } else if (via === "bus" && ws.ctSel && ws.ctGroup && carriedCt[ws.ctGroup] !== msg) {
+      carriedCt[ws.ctGroup] = msg;
+      ws.ctSel.set(incoming, { vellumwidgetMsg: msg });
+    }
   }
 
   // Cross-filter (display tier): hide keyed elements whose key is not in the
@@ -278,7 +304,7 @@ export function selectionFeature(
       if (ws.joinedGroup != null) busLeave(ws.joinedGroup, ws.selfToken);
       if (g != null) {
         busJoin(g, {
-          token: ws.selfToken, onSelect: applyLinkedSelection, onView: ws.fx.applyLinkedView,
+          token: ws.selfToken, onSelect: (keys, msg) => applyLinkedSelection(keys, msg, "bus"), onView: ws.fx.applyLinkedView,
           el: ws.el, onGone: teardownLinking
         });
       }
@@ -296,7 +322,14 @@ export function selectionFeature(
         sel.on("change", function (e) {
           if (ws.ctSel !== sel) return; // a closed handle (crosstalk without close())
           if (!ws.el.isConnected) { teardownLinking(); return; }
-          if (e.sender !== sel) applyLinkedSelection(e.value || [], e.vellumwidgetMsg);
+          if (e.sender === sel) return;
+          // A sender that isn't a vellumwidget (a DT table, a plain handle)
+          // sends no id: crosstalk hands every handle the same event object,
+          // so the first widget to hear it names it, and the rest (and any
+          // bus copy relayed from it, VW-81) share that id.
+          if (e.vellumwidgetMsg == null) e.vellumwidgetMsg = nextMsg();
+          carriedCt[ctg] = e.vellumwidgetMsg;
+          applyLinkedSelection(e.value || [], e.vellumwidgetMsg, "ct");
         });
         filt.on("change", function (e) {
           if (ws.ctFilt !== filt) return;

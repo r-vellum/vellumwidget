@@ -164,7 +164,15 @@ Crosstalk, the bus, `vw_select()`/`vw_filter()` and `input$<id>_selected`
 use a mark's `join` (the data_id without the `cell-<k>:` prefix) only in a
 composition (`ws.composition`: a panel names its `cell`, VW-74); a lone
 plot's joins (facet keys, graph nodes, flow branches) serve `filter_by()`
-alone.
+alone. In a composition `_hover`, `_click$key` and `_brush$keys` report the
+join too (VW-80, `inputKey()` in `features/pointer.ts`); `_click$element`
+and `_brush$elements` keep the element keys.
+A widget on the bus and crosstalk relays a selection that arrived on one
+onto the other (VW-81, `applyLinkedSelection(.., via)`), keyed by the
+broadcast id: `carriedBus`/`carriedCt` (page-wide, last id per group) stop
+a channel carrying one id twice, `ws.linkedMsg` stops a widget applying it
+twice, and an id-less crosstalk event (a DT table) is stamped by the first
+widget that hears it (crosstalk shares one event object across handles).
 Selected marks draw above their layer's non-members (VW-53,
 `features/raise.ts`): in SVG mode and the detail tier member nodes move to the
 end of their run of keyed siblings (or of the layer's last plain series group,
