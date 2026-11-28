@@ -27,13 +27,24 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
-  // A brush's `keys` in a composition: each mark's join, once (one row brushed
-  // in two cells is one key). Elsewhere the keys as they are.
+  // A legend swatch ("legend:<aes>:<value>", or any element carrying
+  // `legend_for`) is not data: its key never leaves the widget (VW-73).
+  function isSwatchKey(k: string): boolean {
+    const m = ws.meta[k];
+    return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
+  }
+
+  // A brush's `keys`: each brushed mark's key as `_click` reports it
+  // (`inputKey()`: in a composition its join, elsewhere the key as people see
+  // it, a line series as its first row), once, without legend swatches. Before
+  // (VW-82), a plot outside a composition reported raw series keys
+  // ("r1\u241fs1") and swatch keys ("legend:color:a"), and a composition
+  // reported swatch keys too.
   function brushInputKeys(keys: string[]): string[] {
-    if (!ws.composition) return keys;
     const out: string[] = [];
     const seen: Record<string, boolean> = {};
     for (let i = 0; i < keys.length; i++) {
+      if (isSwatchKey(keys[i])) continue;
       const id = inputKey(keys[i]);
       if (!seen[id]) { seen[id] = true; out.push(id); }
     }
@@ -41,10 +52,11 @@ export function pointerFeature(
   }
 
   // In a composition `_click` and `_brush` also carry the marks' own keys
-  // (`element`, `elements`), so a host can still tell the cells apart;
-  // `vw_select()` takes them as they are. `_hover` stays a bare key.
+  // (`element`, `elements`; no legend swatches), so a host can still tell the
+  // cells apart; `vw_select()` takes them as they are. `_hover` stays a bare
+  // key.
   function brushElements(keys: string[]): Record<string, unknown> {
-    return ws.composition ? { elements: keys } : {};
+    return ws.composition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
   }
 
   // --- brush overlay (screen coords for display; user coords for hit-test) ---

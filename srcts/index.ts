@@ -166,6 +166,11 @@ HTMLWidgets.widget({
         inert: ws.fx.inert,
         dropInert: ws.fx.dropInert,
         panelAt: ws.fx.panelAt,
+        // the axis-zoom panel at a point (its name), topmost where they overlap
+        azNearest: function (x: number, y: number) {
+          const a = ws.fx.azNearest(x, y);
+          return a ? a.p.name : null;
+        },
         dataRangeOf: ws.fx.dataRangeOf,
         // Interval selections: the active ranges/members, and a completed brush
         // driven directly (device-px scene rect), bypassing pointer calibration.

@@ -7774,6 +7774,86 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
   ok(mcH[4 * fv + 3] === 0, "F-29: a hidden key's path is not drawn");
 }
 
+// ===================== overlapping panels: an inset over its base =====================
+// panelAt() and azNearest() pick the topmost panel where panels overlap: the
+// last drawn (panels come in drawing order). Before, the base under an inset
+// won, so a brush in the inset drove the base's selections and the inset could
+// never be zoomed under binds.
+{
+  const lin = (hi) => ({ type: "continuous", transform: "identity", data_lo: 0, data_hi: hi, native_lo: 0, native_hi: hi });
+  const base = { name: "cell-1-panel-1-1", cell: "cell-1", px0: 20, py0: 10, px1: 380, py1: 90, x: lin(100), y: lin(50) };
+  const ins = { name: "cell-1-inset-1-panel-1-1", cell: "cell-1:inset-1", px0: 220, py0: 15, px1: 370, py1: 60, x: lin(10), y: lin(5) };
+  const svgOf = (order) =>
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
+    order.map((p) => '<g data-vellum-panel="' + p.name + '"><g data-vellum-pan="' + p.name + '"><path data-key="' + p.name + ':k" d="M' + (p.px0 + 5) + ' ' + (p.py0 + 5) + 'h2v2z"/></g></g>').join("") +
+    '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g>' +
+    '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g></svg>';
+  const mountOv = (id, order) => {
+    const e = document.createElement("div");
+    e.id = id;
+    document.body.appendChild(e);
+    const i = widgetDef.factory(e, 400, 100);
+    i.renderValue({
+      svg: svgOf(order),
+      elements: {
+        key: order.map((p) => p.name + ":k"), mark: order.map(() => "point"),
+        x0: order.map((p) => p.px0 + 5), y0: order.map((p) => p.py0 + 5), x1: order.map((p) => p.px0 + 7), y1: order.map((p) => p.py0 + 7)
+      },
+      panels: order,
+      options: { axisZoom: true, hover: true, zoom: true, brush: true }
+    });
+    return i;
+  };
+  const iT = mountOv("ovtop", [base, ins]); // an inset drawn over its base
+  ok(iT._test.panelAt(300, 30).name === ins.name, "overlap: panelAt inside an inset is the inset (" + iT._test.panelAt(300, 30).name + ")");
+  ok(iT._test.panelAt(100, 50).name === base.name, "overlap: panelAt outside the inset is the base");
+  ok(iT._test.axisZoomActive() === true, "overlap: the inset fixture is axis-zoomable");
+  ok(iT._test.azNearest(300, 30) === ins.name, "overlap: azNearest inside an inset is the inset (" + iT._test.azNearest(300, 30) + ")");
+  ok(iT._test.azNearest(100, 50) === base.name && iT._test.azNearest(395, 95) === base.name,
+    "overlap: azNearest elsewhere is the base (containing, then nearest)");
+  // an inset behind its base (on_top = FALSE) is drawn first and loses to it
+  const iB = mountOv("ovbehind", [ins, base]);
+  ok(iB._test.panelAt(300, 30).name === base.name && iB._test.azNearest(300, 30) === base.name,
+    "overlap: an inset drawn behind its base loses to it");
+}
+
+// ===================== VW-82: _brush keys =====================
+// A brush reports each mark's key as _click does (a line series as its first
+// row), once, and never a legend swatch's key; before, a plot outside a
+// composition reported raw series keys and swatch keys.
+{
+  const calls = [];
+  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  HTMLWidgets.shinyMode = true;
+  const e = document.createElement("div");
+  e.id = "vw82";
+  document.body.appendChild(e);
+  const inst = widgetDef.factory(e, 60, 30);
+  inst.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<path data-key="r1␟s1" d="M1 1h9v9z"/><path data-key="r4␟s1" d="M12 1h9v9z"/>' +
+      '<path data-key="p1" d="M24 1h9v9z"/><path data-key="legend:color:a" d="M40 1h9v9z"/></svg>',
+    elements: [
+      { key: "r1␟s1", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "r4␟s1", x0: 12, y0: 1, x1: 21, y1: 10 },
+      { key: "p1", x0: 24, y0: 1, x1: 33, y1: 10 },
+      { key: "legend:color:a", legend_for: "color:a", x0: 40, y0: 1, x1: 49, y1: 10 }
+    ],
+    options: { hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
+  });
+  const svgB = e.querySelector("svg");
+  svgB.getBoundingClientRect = () => ({ left: 0, top: 0, width: 60, height: 30, right: 60, bottom: 30 });
+  calls.length = 0;
+  firePointer(svgB, "pointerdown", 1, 0, 0);
+  firePointer(svgB, "pointermove", 1, 59, 20, true);
+  firePointer(svgB, "pointerup", 1, 59, 20, true);
+  const br = calls.filter((c) => c.id === "vw82_brush").pop();
+  ok(br && JSON.stringify(br.v.keys) === '["r1","r4","p1"]',
+    "VW-82: _brush keys are shown keys, without legend swatches (" + JSON.stringify(br && br.v.keys) + ")");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
 // Checks that need the MutationObserver (removal watcher) to have run.
 setTimeout(function () {
   asyncChecks[0]();

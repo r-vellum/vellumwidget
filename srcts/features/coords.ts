@@ -72,6 +72,8 @@ export function coordsFeature(
   // --- multi-panel axis-zoom geometry ---
   // The zoomable panel whose (fixed) rect contains or is nearest to a point. The
   // rects are the same in scene and base coordinates (the clip never moves).
+  // Where panels overlap (an inset over its base plot) the last drawn wins,
+  // the one on top: panels come in drawing order.
   function azNearest(x: number, y: number): AzPanel | null {
     let best: AzPanel | null = null, bestD = Infinity;
     for (let i = 0; i < ws.azPanels.length; i++) {
@@ -79,7 +81,7 @@ export function coordsFeature(
       const dx = x < p.px0 ? p.px0 - x : x > p.px1 ? x - p.px1 : 0;
       const dy = y < p.py0 ? p.py0 - y : y > p.py1 ? y - p.py1 : 0;
       const d = dx * dx + dy * dy;
-      if (d < bestD) { bestD = d; best = ws.azPanels[i]; }
+      if (d < bestD || (d === 0 && bestD === 0)) { bestD = d; best = ws.azPanels[i]; }
     }
     return best;
   }
@@ -135,8 +137,9 @@ export function coordsFeature(
     return ws.calib;
   }
 
+  // (the topmost panel there: the last drawn, as `panelAt()`)
   function panelOfScene(x: number, y: number): number {
-    for (let i = 0; i < ws.panels.length; i++) {
+    for (let i = ws.panels.length - 1; i >= 0; i--) {
       const p = ws.panels[i];
       if (x >= p.px0 && x <= p.px1 && y >= p.py0 && y <= p.py1) return i;
     }
@@ -267,9 +270,12 @@ export function coordsFeature(
   // The panel whose device-px rect contains (x, y); else the sole cartesian
   // panel (the common single-panel case); else null. Data-space mapping is only
   // offered when unambiguous — with several panels and a point outside them all
-  // we can't say which axes apply.
+  // we can't say which axes apply. Where panels overlap (an inset over its base
+  // plot) the topmost wins: the last drawn, as panels come in drawing order.
+  // Before, the base under an inset won, so a brush in the inset drove the
+  // base's selections and binds, never the inset's.
   function panelAt(x: number, y: number): PanelInfo | null {
-    for (let i = 0; i < ws.panels.length; i++) {
+    for (let i = ws.panels.length - 1; i >= 0; i--) {
       const p = ws.panels[i];
       if (x >= p.px0 && x <= p.px1 && y >= p.py0 && y <= p.py1) return p;
     }
