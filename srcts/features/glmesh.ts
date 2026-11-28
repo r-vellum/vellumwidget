@@ -17,7 +17,7 @@
 
 import earcut from "earcut";
 import type { DisplayList } from "../dlist";
-import { DL_PATH } from "../dlist";
+import { DL_PATH, dlLeft } from "../dlist";
 
 // Vertex layout (floats): anchor xy, other end xy, neighbour xy, side, width.
 export const MESH_F = 8;
@@ -239,7 +239,7 @@ export function glMesh(dl: DisplayList): GLMesh {
     return R.length - 1;
   };
   for (let i = 0; i < dl.n; i++) {
-    if (dl.flags[i] || dl.kind[i] !== DL_PATH) continue;
+    if (dlLeft(dl, i) || dl.kind[i] !== DL_PATH) continue;
     const j = dl.row[i], pt = dl.paints[dl.paint[i]];
     const panel = dl.panel[i] <= np ? dl.panel[i] : 0, clip = dl.clip[i];
     const rs = rings(dl, i);

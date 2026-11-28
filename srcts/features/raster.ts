@@ -4,7 +4,7 @@
 import { LIVE_DRAW_MAX, OVERLAY_MARK_CAP, RUN_BOX_PAD, SETTLE_MS, SVGNS } from "./constants";
 import { asColumn, dlColumn } from "../elements";
 import { hasBbox, isRoundMark } from "../geometry";
-import { DL_POINT, DL_RECT, fillGradient, isLineGlyph, traceClipPath, tracePoint, traceShape } from "../dlist";
+import { DL_POINT, DL_RECT, dlLeft, fillGradient, isLineGlyph, traceClipPath, tracePoint, traceShape } from "../dlist";
 import { MS_DIM, MS_HIDDEN, MS_MUTED, MUTED_ALPHA } from "./markState";
 import type { Affine, DisplayList } from "../dlist";
 import type { WidgetFns, WidgetState } from "../state";
@@ -391,7 +391,13 @@ export function rasterFeature(
     // canvas draws them above it, standing in for the image (which can't
     // reorder its pixels) at the overview zoom too.
     const raising = dl.exact && !!ws.fx.raiseOrder(dl);
-    if (!(zoomed || (styled && dl.exact) || blending || raising) || !dl.n) {
+    // An inexact list (flagged marks with no run images: more than
+    // .MAX_FLAGGED_RUNS runs, or an older vellum) keeps the mark image, which
+    // alone holds the flagged marks. The canvas then redraws only the records
+    // painted after every flagged one, so paint order holds: a label layer
+    // over points keeps its labels (VW-75). With none after them the scaled
+    // image is the whole view.
+    if (!(zoomed || (styled && dl.exact) || blending || raising) || !dl.n || (!dl.exact && dl.above >= dl.n)) {
       glLast = "image shown";
       hideCanvas();
       showMarksLayer(true);
@@ -799,7 +805,9 @@ export function rasterFeature(
         }
         continue;
       }
-      if (dl.flags[i]) continue; // not reproducible here: the image draws it
+      // flagged (not reproducible here), or beneath a flagged mark while the
+      // list is inexact (VW-75): the image draws it
+      if (dlLeft(dl, i)) continue;
       let ov = 0, alpha = 1;
       if (flags) {
         const k = dl.key[i], f = flags[k];

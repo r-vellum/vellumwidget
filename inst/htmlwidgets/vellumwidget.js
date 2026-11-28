@@ -756,6 +756,7 @@
       keys: [],
       panels: asColumn(raw.panels).map(String),
       exact: true,
+      above: 0,
       group: raw.record.group ? u32(dlColumn(raw.record.group)) : new Uint32Array(n),
       run: raw.record.run ? u32(dlColumn(raw.record.run)) : new Uint32Array(n),
       nRuns: Number(raw.runs) || 0,
@@ -866,6 +867,7 @@
         dl.flags[i] |= 1;
         dl.exact = false;
       }
+      if (dl.flags[i] & ~DL_FLAG_PICK) dl.above = i + 1;
       if (dl.flags[i] & ~DL_FLAG_PICK && !(dl.run[i] > 0 && dl.run[i] <= dl.nRuns)) dl.covered = false;
       if (dl.flags[i] & DL_FLAG_BLEND && !dl.runBlend) dl.covered = false;
       const kd = kind[i];
@@ -903,6 +905,9 @@
       }
     }
     return dl;
+  }
+  function dlLeft(dl, i) {
+    return dl.flags[i] !== 0 || !dl.exact && i < dl.above;
   }
   function attachRuns(dl, imgs, hrefs, w, h) {
     if (!dl.covered || !dl.nRuns || imgs.length !== dl.nRuns || !(w > 0 && h > 0)) return false;
@@ -5215,7 +5220,6 @@
       ws.condTagElems = {};
       ws.condTagVals = {};
       ws.filtSelElems = {};
-      ws.joinOf = {};
       if (!ws.interactions) return;
       const vals = {};
       const any = {};
@@ -5235,7 +5239,6 @@
             (ws.filtSelElems[e.filt[t]] = ws.filtSelElems[e.filt[t]] || []).push(e.key);
           }
         }
-        if (e.join != null) ws.joinOf[e.key] = e.join;
       }
       for (const tag in vals) ws.condTagVals[tag] = any[tag] ? vals[tag] : null;
     }
@@ -7880,7 +7883,7 @@
       return R.length - 1;
     };
     for (let i = 0; i < dl.n; i++) {
-      if (dl.flags[i] || dl.kind[i] !== DL_PATH) continue;
+      if (dlLeft(dl, i) || dl.kind[i] !== DL_PATH) continue;
       const j = dl.row[i], pt = dl.paints[dl.paint[i]];
       const panel = dl.panel[i] <= np ? dl.panel[i] : 0, clip = dl.clip[i];
       const rs = rings(dl, i);
@@ -8008,10 +8011,8 @@
     }
     let verts = 0, switches = 0, last = -1;
     for (let i = 0; i < dl.n; i++) {
-      if (dl.flags[i]) {
-        if (dl.runImgs && dl.run[i] > 0) return "runs";
-        continue;
-      }
+      if (dl.flags[i] && dl.runImgs && dl.run[i] > 0) return "runs";
+      if (dlLeft(dl, i)) continue;
       const k = dl.kind[i];
       if (k !== DL_POINT && k !== DL_RECT && k !== DL_PATH) return "kinds";
       if (dl.group[i] > 0) return "groups";
@@ -8035,7 +8036,7 @@
     let k = 0;
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
-      if (dl.flags[i]) continue;
+      if (dlLeft(dl, i)) continue;
       const last = out.length ? out[out.length - 1] : null;
       if (dl.kind[i] === DL_PATH) {
         const r = recRange.get(i);
@@ -8059,14 +8060,14 @@
   }
   function glInstances(dl, ord) {
     let n = 0;
-    for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] !== DL_PATH) n++;
+    for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] !== DL_PATH) n++;
     const pos = new Float32Array(2 * n), size = new Float32Array(2 * n);
     const meta = new Uint8Array(4 * n), width = new Float32Array(n), rec = new Uint32Array(n);
     const np = dl.panels.length;
     let m = 0;
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
-      if (dl.flags[i] || dl.kind[i] === DL_PATH) continue;
+      if (dlLeft(dl, i) || dl.kind[i] === DL_PATH) continue;
       const j = dl.row[i];
       if (dl.kind[i] === DL_POINT) {
         pos[2 * m] = dl.cx[j];
@@ -8103,7 +8104,7 @@
     const fHex8 = dl.paints.map((p) => p.fill != null && /^#[0-9a-fA-F]{8}$/.test(p.fill));
     const sHex8 = dl.paints.map((p) => p.stroke != null && /^#[0-9a-fA-F]{8}$/.test(p.stroke));
     for (let i = 0; i < n; i++) {
-      if (dl.flags[i]) continue;
+      if (dlLeft(dl, i)) continue;
       const pi = dl.paint[i];
       let f = pf[pi], s = ps[pi], mult = 1;
       if (st) {
@@ -8437,7 +8438,7 @@ void main() {
     return z;
   }
   function glHasPaths(dl) {
-    for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] === DL_PATH) return true;
+    for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) return true;
     return false;
   }
   function createGLPainter(onLost, msaa = true) {
@@ -9013,7 +9014,7 @@ void main() {
       const styled = ws.msActive && !!ws.msFlags && !!ws.msColor;
       const blending = dl.exact && !!dl.runImgs && dl.blendRuns;
       const raising = dl.exact && !!ws.fx.raiseOrder(dl);
-      if (!(zoomed || styled && dl.exact || blending || raising) || !dl.n) {
+      if (!(zoomed || styled && dl.exact || blending || raising) || !dl.n || !dl.exact && dl.above >= dl.n) {
         glLast = "image shown";
         hideCanvas();
         showMarksLayer(true);
@@ -9402,7 +9403,7 @@ void main() {
           }
           continue;
         }
-        if (dl.flags[i]) continue;
+        if (dlLeft(dl, i)) continue;
         let ov = 0, alpha = 1;
         if (flags) {
           const k = dl.key[i], f = flags[k];
@@ -10025,6 +10026,10 @@ void main() {
       ws.condTagVals = {};
       ws.filtSelElems = {};
       ws.joinOf = {};
+      ws.composition = ws.panels.some((p) => p.cell != null);
+      ws.byJoin = {};
+      ws.dataIds = {};
+      ws.linkedMsg = null;
       ws.rowOwners = {};
       ws.rowKeysOf = {};
       ws.rowJoinsOf = {};
@@ -10068,15 +10073,29 @@ void main() {
           }
         }
         if (e.legend_for != null) (ws.legendSwatch[e.legend_for] = ws.legendSwatch[e.legend_for] || []).push(e.key);
+        const cj = ws.composition && e.join != null;
+        if (e.join != null) ws.joinOf[e.key] = e.join;
+        if (cj) {
+          const js = ws.byJoin[e.join] || (ws.byJoin[e.join] = []);
+          if (js.indexOf(e.key) < 0) js.push(e.key);
+        }
+        const own = function(rk) {
+          const o = ws.rowOwners[rk] || (ws.rowOwners[rk] = []);
+          if (o.indexOf(e.key) < 0) o.push(e.key);
+        };
         if (e.row_keys) {
-          for (let r = 0; r < e.row_keys.length; r++) {
-            const rk = e.row_keys[r];
-            const own = ws.rowOwners[rk] || (ws.rowOwners[rk] = []);
-            if (own.indexOf(e.key) < 0) own.push(e.key);
-          }
+          for (let r = 0; r < e.row_keys.length; r++) own(e.row_keys[r]);
           unionInto(ws.rowKeysOf, e.key, e.row_keys);
         }
-        if (e.row_joins) unionInto(ws.rowJoinsOf, e.key, e.row_joins);
+        if (e.row_joins) {
+          if (ws.composition) for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
+          unionInto(ws.rowJoinsOf, e.key, e.row_joins);
+        }
+        if (e.legend_for == null) {
+          const rows = ws.composition && e.row_joins || e.row_keys;
+          if (rows) for (let r = 0; r < rows.length; r++) ws.dataIds[rows[r]] = true;
+          else ws.dataIds[cj ? e.join : e.key] = true;
+        }
       }
       const sels = ws.interactions && ws.interactions.selections || [];
       for (let i = 0; i < sels.length; i++) {
@@ -10221,10 +10240,10 @@ void main() {
     }
     return live;
   }
-  function busPublish(group, sender, keys) {
+  function busPublish(group, sender, keys, msg) {
     const members = liveMembers(group);
     for (let i = 0; i < members.length; i++) {
-      if (members[i].token !== sender) members[i].onSelect(keys);
+      if (members[i].token !== sender) members[i].onSelect(keys, msg);
     }
   }
   function busPublishView(group, sender, v) {
@@ -10273,6 +10292,7 @@ void main() {
   }
 
   // srcts/features/selection.ts
+  var msgSeq = 0;
   function selectionFeature(ws) {
     function shinyInput(event, value, opts) {
       const hw = HTMLWidgets;
@@ -10300,17 +10320,25 @@ void main() {
       const m = ws.meta[k];
       return m != null && m.legend_for != null || k.lastIndexOf("legend:", 0) === 0;
     }
+    function dataId(k) {
+      const j = ws.composition ? ws.joinOf[k] : void 0;
+      return j != null ? j : k;
+    }
+    function rowIds(k) {
+      return ws.composition && ws.rowJoinsOf[k] || ws.rowKeysOf[k];
+    }
     function dataKeys(keys) {
       const out = [];
       const seen = {};
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
         if (isSwatch(k)) continue;
-        const rk = ws.rowKeysOf[k];
+        const rk = rowIds(k);
         if (!rk) {
-          if (!seen[k]) {
-            seen[k] = true;
-            out.push(k);
+          const id = dataId(k);
+          if (!seen[id]) {
+            seen[id] = true;
+            out.push(id);
           }
           continue;
         }
@@ -10322,29 +10350,29 @@ void main() {
       return out;
     }
     function markKeys(keys) {
-      let any = false;
-      for (const _ in ws.rowOwners) {
-        any = true;
-        break;
-      }
-      if (!any) return keys;
-      const out = keys.slice();
+      const out = [];
       const seen = {};
-      for (let i = 0; i < keys.length; i++) seen[keys[i]] = true;
-      for (let i = 0; i < keys.length; i++) {
-        const own = ws.rowOwners[keys[i]];
-        if (!own) continue;
-        for (let j = 0; j < own.length; j++) if (!seen[own[j]]) {
-          seen[own[j]] = true;
-          out.push(own[j]);
+      const add = function(k) {
+        if (!seen[k]) {
+          seen[k] = true;
+          out.push(k);
         }
+      };
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const js = ws.byJoin[k];
+        if (js) for (let j = 0; j < js.length; j++) add(js[j]);
+        if (ws.meta[k] || !js) add(k);
+        const own = ws.rowOwners[k];
+        if (own) for (let j = 0; j < own.length; j++) add(own[j]);
       }
       return out;
     }
     function broadcast() {
       const keys = dataKeys(selectedKeys());
-      if (ws.group) busPublish(ws.group, ws.selfToken, keys);
-      if (ws.ctSel) ws.ctSel.set(keys);
+      const msg = "vw" + ++msgSeq;
+      if (ws.group) busPublish(ws.group, ws.selfToken, keys, msg);
+      if (ws.ctSel) ws.ctSel.set(keys, { vellumwidgetMsg: msg });
       shinyInput("selected", keys);
     }
     function toggleSelect(k) {
@@ -10374,12 +10402,25 @@ void main() {
       broadcast();
       if (hadInterval) shinyInput("brush", null, { priority: "event" });
     }
-    function applyLinkedSelection(incoming) {
+    function applyLinkedSelection(incoming, msg) {
+      if (msg != null) {
+        if (msg === ws.linkedMsg) return;
+        ws.linkedMsg = msg;
+      }
       const keys = markKeys(incoming);
       ws.selected = {};
       for (let i = 0; i < keys.length; i++) ws.selected[keys[i]] = true;
       refreshSelected();
-      shinyInput("selected", dataKeys(incoming));
+      const own = [];
+      const seen = {};
+      for (let i = 0; i < incoming.length; i++) {
+        const k = incoming[i];
+        if (ws.dataIds[k] && !seen[k]) {
+          seen[k] = true;
+          own.push(k);
+        }
+      }
+      shinyInput("selected", own);
     }
     function applyFilter(showKeys, byKey) {
       ws.calib = null;
@@ -10397,8 +10438,13 @@ void main() {
         const kept = {};
         for (let i = 0; i < ws.elements.length; i++) {
           const e = ws.elements[i];
-          const rk = ws.rowKeysOf[e.key];
-          if (show[e.key] || !byKey && rk && anyShown(rk)) kept[e.key] = true;
+          if (show[e.key]) {
+            kept[e.key] = true;
+            continue;
+          }
+          if (byKey) continue;
+          const rk = ws.rowKeysOf[e.key], rj = ws.composition ? ws.rowJoinsOf[e.key] : void 0;
+          if (rk && anyShown(rk) || rj && anyShown(rj) || !rk && !rj && show[dataId(e.key)]) kept[e.key] = true;
         }
         for (let i = 0; i < ws.elements.length; i++) {
           const e = ws.elements[i];
@@ -10455,7 +10501,7 @@ void main() {
               teardownLinking();
               return;
             }
-            if (e.sender !== sel) applyLinkedSelection(e.value || []);
+            if (e.sender !== sel) applyLinkedSelection(e.value || [], e.vellumwidgetMsg);
           });
           filt.on("change", function(e) {
             if (ws.ctFilt !== filt) return;
@@ -10934,6 +10980,10 @@ void main() {
       condTagVals: {},
       filtSelElems: {},
       joinOf: {},
+      composition: false,
+      byJoin: {},
+      dataIds: {},
+      linkedMsg: null,
       rowOwners: {},
       rowKeysOf: {},
       rowJoinsOf: {},
