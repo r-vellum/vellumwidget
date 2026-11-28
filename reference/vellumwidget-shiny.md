@@ -62,12 +62,23 @@ id. All values are the element **data keys** (the `data_id` a
 
   A list `list(key=)` for each click; `key` is `NULL` for a click on
   empty space. An event input — fires on every click, even the same mark
-  twice.
+  twice. In a composition `key` is the mark's `data_id` without its cell
+  prefix (`"p1"`), as in `_selected`, and the list also carries
+  `element`, the mark's own key (`"cell-2:p1"`), so you can tell which
+  cell was clicked;
+  [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  takes either. A line, path or polygon series' `element` is its series
+  key, its first row's key and the layer after U+241F
+  (`"cell-2:r1\u241fs1"`), which
+  [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  also takes.
 
 - `input$plot_hover`:
 
   The hovered key, or `NULL` when the pointer leaves a mark. Updates as
-  state (re-fires only when the hovered key changes).
+  state (re-fires only when the hovered key changes). In a composition
+  it is the mark's `data_id` without its cell prefix, so hovering `"p1"`
+  in one cell and then in another does not re-fire.
 
 - Legend swatches in `_click` and `_hover`:
 
@@ -82,10 +93,13 @@ id. All values are the element **data keys** (the `data_id` a
   A list `list(keys=, x0=, y0=, x1=, y1=)` when a brush (or lasso)
   gesture completes: the selected keys and the region's bounding
   rectangle in the scene's device-pixel (viewBox) coordinates. A lasso
-  gesture also carries `lasso = TRUE`. When the plot carries a cartesian
-  scale (a `vellumplot` plot), it *also* carries the region's
-  **data-space** bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the
-  plot declares a
+  gesture also carries `lasso = TRUE`. In a composition `keys` are the
+  marks' `data_id`s without their cell prefix, each once, and `elements`
+  lists the brushed marks' own keys (a series key for a line, as in
+  `_click$element`). When the plot carries a cartesian scale (a
+  `vellumplot` plot), it *also* carries the region's **data-space**
+  bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the plot declares
+  a
   [`vellumplot::select_interval()`](https://r-vellum.github.io/vellumplot/reference/select_interval.html),
   it also carries `selection` (the selection's name) and `interval` (per
   encoding, the brushed data range `c(lo, hi)`, or the brushed levels on

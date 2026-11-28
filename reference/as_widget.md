@@ -201,8 +201,17 @@ as_widget(
   this widget, should the selection come back) select `"p1"` in every
   cell. A plot that is not a composition sends its marks' keys as they
   are. A widget on both a linking `group` and a crosstalk group hears a
-  linked vellumwidget's selection once. In raster mode without the
-  display list (an older vellum, or more marks than
+  linked vellumwidget's selection once, and passes a selection that
+  reaches it on one channel on to the other, so a widget on the `group`
+  alone hears a crosstalk peer (a DT table, say) and a crosstalk peer
+  hears a widget on the `group` alone. A selection made in a widget on
+  the `group` alone thus also sets `SharedData$selection()` and selects
+  in crosstalk peers such as DT, and clearing it clears theirs. Such
+  widgets merge the selections of the groups they join: a linking
+  `group` that holds widgets on crosstalk groups `"X"` and `"Y"` makes
+  `"X"` and `"Y"` one selection (and two linking groups bridged by one
+  crosstalk group likewise). Filters are not passed on. In raster mode
+  without the display list (an older vellum, or more marks than
   `render_options(max_marks)`), the image can't hide marks, so a filter
   leaves them all visible and pickable, as
   [`vellumplot::filter_by()`](https://r-vellum.github.io/vellumplot/reference/filter_by.html)

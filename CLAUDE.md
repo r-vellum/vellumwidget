@@ -189,25 +189,34 @@ the zoomed canvas redraws only the records after the last flagged one
 and `input$<id>_selected` use a mark’s `join` (the data_id without the
 `cell-<k>:` prefix) only in a composition (`ws.composition`: a panel
 names its `cell`, VW-74); a lone plot’s joins (facet keys, graph nodes,
-flow branches) serve `filter_by()` alone. Selected marks draw above
-their layer’s non-members (VW-53, `features/raise.ts`): in SVG mode and
-the detail tier member nodes move to the end of their run of keyed
-siblings (or of the layer’s last plain series group, `layer-<n>-g*`),
-with placeholder comments to restore them; the canvas paints
-`raiseOrder()` (`srcts/raise.ts`: members last within a stretch of same
-panel/group/kind unflagged records), cached by `ws.selRev`, and stands
-in for the mark PNG at the overview while it reorders anything. Exports
-(`exportSvgString()`) redraw an exact display list at export resolution
-with that state (`exportMarksImage()`, raster.ts `paintList`, the
-painter shared with the canvas) instead of embedding the mark PNG
-(VW-25). With a vellum that has display list version 2
-(`.display_list_v2_supported()`, VW-23) the list also carries gradient
-fills, clip paths and opacity groups: `paintList` draws a group’s
-records into a pooled offscreen layer and composites it at the group’s
-alpha; the detail tier builds `<defs>` gradients, chained `<clipPath>`s
-and `<g opacity>` wrappers. The decoder (`srcts/dlist.ts`) accepts
-versions 1 and 2 and feature-detects the tables. With a vellum whose
-`scene_display_list()` takes `keys =` (VR-22,
+flow branches) serve `filter_by()` alone. In a composition `_hover`,
+`_click$key` and `_brush$keys` report the join too (VW-80, `inputKey()`
+in `features/pointer.ts`); `_click$element` and `_brush$elements` keep
+the element keys. A widget on the bus and crosstalk relays a selection
+that arrived on one onto the other (VW-81,
+`applyLinkedSelection(.., via)`), keyed by the broadcast id:
+`carriedBus`/`carriedCt` (page-wide, last id per group) stop a channel
+carrying one id twice, `ws.linkedMsg` stops a widget applying it twice,
+and an id-less crosstalk event (a DT table) is stamped by the first
+widget that hears it (crosstalk shares one event object across handles).
+Selected marks draw above their layer’s non-members (VW-53,
+`features/raise.ts`): in SVG mode and the detail tier member nodes move
+to the end of their run of keyed siblings (or of the layer’s last plain
+series group, `layer-<n>-g*`), with placeholder comments to restore
+them; the canvas paints `raiseOrder()` (`srcts/raise.ts`: members last
+within a stretch of same panel/group/kind unflagged records), cached by
+`ws.selRev`, and stands in for the mark PNG at the overview while it
+reorders anything. Exports (`exportSvgString()`) redraw an exact display
+list at export resolution with that state (`exportMarksImage()`,
+raster.ts `paintList`, the painter shared with the canvas) instead of
+embedding the mark PNG (VW-25). With a vellum that has display list
+version 2 (`.display_list_v2_supported()`, VW-23) the list also carries
+gradient fills, clip paths and opacity groups: `paintList` draws a
+group’s records into a pooled offscreen layer and composites it at the
+group’s alpha; the detail tier builds `<defs>` gradients, chained
+`<clipPath>`s and `<g opacity>` wrappers. The decoder (`srcts/dlist.ts`)
+accepts versions 1 and 2 and feature-detects the tables. With a vellum
+whose `scene_display_list()` takes `keys =` (VR-22,
 `.display_list_keys_supported()`), R passes the element table’s key
 column and the list’s records index it (`keys_given`; the list’s own
 `keys` holds only keys the table lacks): `dl.keys` is then the element

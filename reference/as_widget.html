@@ -241,7 +241,16 @@ that row in every cell. A click selects only the mark in its own cell
 but sends <code>"p1"</code>, so linked views (and this widget, should the selection
 come back) select <code>"p1"</code> in every cell. A plot that is not a composition
 sends its marks' keys as they are. A widget on both a linking <code>group</code> and a
-crosstalk group hears a linked vellumwidget's selection once. In raster mode without
+crosstalk group hears a linked vellumwidget's selection once, and passes
+a selection that reaches it on one channel on to the other, so a widget
+on the <code>group</code> alone hears a crosstalk peer (a DT table, say) and a
+crosstalk peer hears a widget on the <code>group</code> alone. A selection made in a
+widget on the <code>group</code> alone thus also sets <code>SharedData$selection()</code> and
+selects in crosstalk peers such as DT, and clearing it clears theirs.
+Such widgets merge the selections of the groups they join: a linking
+<code>group</code> that holds widgets on crosstalk groups <code>"X"</code> and <code>"Y"</code> makes
+<code>"X"</code> and <code>"Y"</code> one selection (and two linking groups bridged by one
+crosstalk group likewise). Filters are not passed on. In raster mode without
 the display list (an older vellum, or more marks than
 <code>render_options(max_marks)</code>), the image can't hide marks, so a filter
 leaves them all visible and pickable, as <code><a href="https://r-vellum.github.io/vellumplot/reference/filter_by.html" class="external-link">vellumplot::filter_by()</a></code> does.

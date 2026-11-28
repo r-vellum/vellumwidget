@@ -112,11 +112,18 @@ re-run.
 <dt><code>input$plot_click</code></dt>
 <dd><p>A list <code>list(key=)</code> for each click; <code>key</code> is <code>NULL</code>
 for a click on empty space. An event input — fires on every click, even the
-same mark twice.</p></dd>
+same mark twice. In a composition <code>key</code> is the mark's <code>data_id</code> without
+its cell prefix (<code>"p1"</code>), as in <code>_selected</code>, and the list also carries
+<code>element</code>, the mark's own key (<code>"cell-2:p1"</code>), so you can tell which
+cell was clicked; <code><a href="vellumwidget-proxy-verbs.html">vw_select()</a></code> takes either. A line, path or polygon
+series' <code>element</code> is its series key, its first row's key and the layer
+after U+241F (<code>"cell-2:r1\u241fs1"</code>), which <code><a href="vellumwidget-proxy-verbs.html">vw_select()</a></code> also takes.</p></dd>
 
 <dt><code>input$plot_hover</code></dt>
 <dd><p>The hovered key, or <code>NULL</code> when the pointer leaves a
-mark. Updates as state (re-fires only when the hovered key changes).</p></dd>
+mark. Updates as state (re-fires only when the hovered key changes). In
+a composition it is the mark's <code>data_id</code> without its cell prefix, so
+hovering <code>"p1"</code> in one cell and then in another does not re-fire.</p></dd>
 
 <dt>Legend swatches in <code>_click</code> and <code>_hover</code></dt>
 <dd><p>These two report the
@@ -129,7 +136,10 @@ reports the swatch's own key (<code>"legend:&lt;aes&gt;:&lt;value&gt;"</code>, e
 <dd><p>A list <code>list(keys=, x0=, y0=, x1=, y1=)</code> when a
 brush (or lasso) gesture completes: the selected keys and the region's
 bounding rectangle in the scene's device-pixel (viewBox) coordinates. A
-lasso gesture also carries <code>lasso = TRUE</code>. When the plot carries a cartesian
+lasso gesture also carries <code>lasso = TRUE</code>. In a composition <code>keys</code> are
+the marks' <code>data_id</code>s without their cell prefix, each once, and
+<code>elements</code> lists the brushed marks' own keys (a series key for a line,
+as in <code>_click$element</code>). When the plot carries a cartesian
 scale (a <code>vellumplot</code> plot), it <em>also</em> carries the region's <strong>data-space</strong>
 bounds <code>x0d,y0d,x1d,y1d</code> and the <code>panel</code> name. When the plot declares a
 <code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">vellumplot::select_interval()</a></code>, it also carries <code>selection</code> (the
