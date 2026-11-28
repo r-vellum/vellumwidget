@@ -49,8 +49,14 @@ id. All values are the element **data keys** (the `data_id` a
   keyboard, and any selection arriving from a linked widget). A selected
   line, path or polygon series reports all its rows' keys, as crosstalk
   and linked widgets get them; a legend swatch's key is never reported.
-  Updates as state — re-selecting the same set is a no-op.
-  `character(0)` when nothing is selected.
+  In a composition the keys are the marks' `data_id`s without their cell
+  prefix. After a selection from a linked widget or crosstalk it holds
+  the keys that arrived and that this widget draws (a mark's key, or a
+  row of a line it draws); keys it has no mark for are left out. So a
+  line widget that hears one row reports that row, not every row of the
+  line it selects. A state input: the widget may send the same set
+  again, and Shiny ignores a value equal to the current one, so
+  observers don't re-run. `character(0)` when nothing is selected.
 
 - `input$plot_click`:
 
@@ -62,6 +68,14 @@ id. All values are the element **data keys** (the `data_id` a
 
   The hovered key, or `NULL` when the pointer leaves a mark. Updates as
   state (re-fires only when the hovered key changes).
+
+- Legend swatches in `_click` and `_hover`:
+
+  These two report the element under the pointer, so a click on or hover
+  over a legend swatch reports the swatch's own key
+  (`"legend:<aes>:<value>"`, e.g. `"legend:color:s"`). Tell it apart
+  from a data key by that prefix. `_selected`, crosstalk and linked
+  widgets never carry it.
 
 - `input$plot_brush`:
 

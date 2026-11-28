@@ -122,7 +122,11 @@ as_widget(
   dims the series instead of removing it (its layout is kept). Hovering
   a swatch still highlights its series under every policy. Applies only
   where the plot draws an interactive legend (a discrete `color` /
-  `shape` scale in `vellumplot`).
+  `shape` scale in `vellumplot`). In Shiny, `input$<id>_click` and
+  `input$<id>_hover` report the swatch's own key (`"legend:color:s"`),
+  as they report whatever element is under the pointer;
+  `input$<id>_selected`, crosstalk and linked widgets get only the
+  series' data keys.
 
 - a11y:
 
@@ -186,9 +190,21 @@ as_widget(
   rows (`row_keys`), which it does up to 1000 runs of keys (`r1` to
   `r20000`, in any order, is one run); a series beyond that cap is
   matched by its first row only. A legend swatch's own key is never
-  sent. In raster mode without the display list (an older vellum, or
-  more marks than `render_options(max_marks)`), the image can't hide
-  marks, so a filter leaves them all visible and pickable, as
+  sent. In a composition
+  ([`hconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
+  [`vconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
+  [`wrap_plots()`](https://r-vellum.github.io/vellumplot/reference/concat.html))
+  the widget sends and matches each mark's `data_id` as given, without
+  the cell prefix its key carries (`"p1"`, not `"cell-1:p1"`), so a
+  filter or selection reaches that row in every cell. A click selects
+  only the mark in its own cell but sends `"p1"`, so linked views (and
+  this widget, should the selection come back) select `"p1"` in every
+  cell. A plot that is not a composition sends its marks' keys as they
+  are. A widget on both a linking `group` and a crosstalk group hears a
+  linked vellumwidget's selection once. In raster mode without the
+  display list (an older vellum, or more marks than
+  `render_options(max_marks)`), the image can't hide marks, so a filter
+  leaves them all visible and pickable, as
   [`vellumplot::filter_by()`](https://r-vellum.github.io/vellumplot/reference/filter_by.html)
   does. Requires the crosstalk package.
 

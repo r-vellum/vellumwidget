@@ -176,7 +176,10 @@ again to restore all) — the reflexive legend interaction in plotly / ECharts /
 Highcharts. <code>"mute"</code> is the same but dims the series instead of removing it
 (its layout is kept). Hovering a swatch still highlights its series under every
 policy. Applies only where the plot draws an interactive legend (a discrete
-<code>color</code> / <code>shape</code> scale in <code>vellumplot</code>).</p></dd>
+<code>color</code> / <code>shape</code> scale in <code>vellumplot</code>). In Shiny, <code>input$&lt;id&gt;_click</code> and
+<code>input$&lt;id&gt;_hover</code> report the swatch's own key (<code>"legend:color:s"</code>), as
+they report whatever element is under the pointer; <code>input$&lt;id&gt;_selected</code>,
+crosstalk and linked widgets get only the series' data keys.</p></dd>
 
 
 <dt id="arg-a-y">a11y<a class="anchor" aria-label="anchor" href="#arg-a-y"></a></dt>
@@ -230,7 +233,15 @@ any part of it) sends all its rows to the linked views and to
 <code>input$&lt;id&gt;_selected</code>. This needs a vellumplot that lists each series'
 rows (<code>row_keys</code>), which it does up to 1000 runs of keys (<code>r1</code> to
 <code>r20000</code>, in any order, is one run); a series beyond that cap is matched
-by its first row only. A legend swatch's own key is never sent. In raster mode without
+by its first row only. A legend swatch's own key is never sent. In a
+composition (<code><a href="https://r-vellum.github.io/vellumplot/reference/concat.html" class="external-link">hconcat()</a></code>, <code><a href="https://r-vellum.github.io/vellumplot/reference/concat.html" class="external-link">vconcat()</a></code>, <code><a href="https://r-vellum.github.io/vellumplot/reference/concat.html" class="external-link">wrap_plots()</a></code>) the widget sends
+and matches each mark's <code>data_id</code> as given, without the cell prefix its
+key carries (<code>"p1"</code>, not <code>"cell-1:p1"</code>), so a filter or selection reaches
+that row in every cell. A click selects only the mark in its own cell
+but sends <code>"p1"</code>, so linked views (and this widget, should the selection
+come back) select <code>"p1"</code> in every cell. A plot that is not a composition
+sends its marks' keys as they are. A widget on both a linking <code>group</code> and a
+crosstalk group hears a linked vellumwidget's selection once. In raster mode without
 the display list (an older vellum, or more marks than
 <code>render_options(max_marks)</code>), the image can't hide marks, so a filter
 leaves them all visible and pickable, as <code><a href="https://r-vellum.github.io/vellumplot/reference/filter_by.html" class="external-link">vellumplot::filter_by()</a></code> does.

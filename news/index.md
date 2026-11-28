@@ -4,6 +4,32 @@
 
 ### Bug fixes
 
+- Crosstalk and linked selections now work in compositions
+  ([`hconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
+  [`vconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
+  [`wrap_plots()`](https://r-vellum.github.io/vellumplot/reference/concat.html)).
+  A crosstalk filter used to hide every mark and selections never
+  matched, because the marks’ keys carry their cell’s prefix
+  (`"cell-1:p1"`). The widget now matches and sends each mark’s
+  `data_id` without it, so a filter or selection of `"p1"` reaches that
+  row in every cell, and `input$<id>_selected` reports `"p1"`. Other
+  plots send and match their marks’ keys as before (VW-74).
+
+- In raster mode, zoomed in on a plot with marks the display list can’t
+  draw itself (text, hatches, masks) and no per-run images for them
+  (more than 8 interleaved runs, or an older vellum), the sharp redraw
+  no longer paints marks over the labels drawn after them. It now
+  redraws only marks painted after every such mark and leaves the rest
+  to the image (VW-75).
+
+- A widget on both a linking `group` and a crosstalk group applies a
+  linked vellumwidget’s selection once instead of twice, so
+  `input$<id>_selected` no longer fires twice (VW-76).
+
+- After a selection from a linked widget or crosstalk,
+  `input$<id>_selected` holds only the keys this widget draws (a mark,
+  or a row of a line it draws), not every key that arrived (VW-77).
+
 - A crosstalk filter or
   [`vw_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
   no longer hides a whole line series because its first row was filtered
@@ -21,12 +47,15 @@
   1000 runs of keys per series (`r1` to `r20000`, in any order, is one
   run); a series beyond that cap, or an older vellumplot, is matched by
   its first row as before (X-15).
+
 - `input$<id>_selected` now reports the same keys as crosstalk and
   linked widgets get: a selected line series as all its rows (X-15).
+
 - Clicking a legend swatch no longer sends the swatch’s own key
   (`"legend:color:s"`) to crosstalk, linked widgets or
   `input$<id>_selected`. Only the series’ data keys go out; the swatch
   still shows as selected (VW-73).
+
 - In raster mode without the display list (more marks than
   `render_options(max_marks)`, or an older vellum), a crosstalk filter
   or
@@ -35,6 +64,7 @@
   [`vellumplot::filter_by()`](https://r-vellum.github.io/vellumplot/reference/filter_by.html)
   already did. The image can’t hide them, and they used to stay drawn
   but ignore hover, tooltips and clicks (VW-71).
+
 - A crosstalk filter (or
   [`vw_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
   or a
@@ -47,6 +77,7 @@
   hovering or clicking a partly filtered series’ swatch touches only its
   visible marks: it no longer selects and broadcasts the hidden rows
   (VW-67).
+
 - A widget sized from its scene (no `height =`) now takes the height of
   the plot when the page is narrower than the scene. An
   [`hconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html)
@@ -56,6 +87,7 @@
   ([`vellumwidgetOutput()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-shiny.md))
   keep their height; a static widget on a Shiny page fits like any other
   (VW-69).
+
 - The mouse wheel no longer zooms an animated widget. An animation has
   no toolbar and nothing to inspect up close, so a zoom could not be
   undone, and the wheel was taken from the page. Wheel and pinch zoom,
@@ -74,6 +106,11 @@
   blend mode the browser can’t composite) keep every mark one image, so
   that conditions, filters and legend hide/mute won’t show on them
   (VW-68).
+- [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md)
+  and `?vellumwidget-shiny` now say that `input$<id>_click` and
+  `input$<id>_hover` report a legend swatch’s own key
+  (`"legend:color:s"`) when the pointer is on the swatch, unlike
+  `input$<id>_selected` (VW-78).
 
 ## vellumwidget 0.20.1
 
