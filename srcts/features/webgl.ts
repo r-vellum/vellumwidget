@@ -37,7 +37,7 @@
 // draw. Browsers keep about 16 per page and drop the oldest beyond that; a
 // widget whose context is lost goes back to the canvas for good.
 
-import { DL_PATH, DL_POINT, DL_RECT } from "../dlist";
+import { DL_PATH, DL_POINT, DL_RECT, dlLeft } from "../dlist";
 import type { DisplayList } from "../dlist";
 import { GL_MAX_MESH_VERTS, MESH_F, glMesh, glMeshOrder, meshVerts, pathMeshable } from "./glmesh";
 import type { GLMesh } from "./glmesh";
@@ -119,10 +119,8 @@ export function glUnsupported(dl: DisplayList): string | null {
   }
   let verts = 0, switches = 0, last = -1;
   for (let i = 0; i < dl.n; i++) {
-    if (dl.flags[i]) {
-      if (dl.runImgs && dl.run[i] > 0) return "runs";
-      continue;
-    }
+    if (dl.flags[i] && dl.runImgs && dl.run[i] > 0) return "runs";
+    if (dlLeft(dl, i)) continue; // the image draws it
     const k = dl.kind[i];
     if (k !== DL_POINT && k !== DL_RECT && k !== DL_PATH) return "kinds";
     if (dl.group[i] > 0) return "groups";
@@ -149,7 +147,7 @@ export function glBatches(dl: DisplayList, ord: ArrayLike<number> | null, recRan
   let k = 0;
   for (let q = 0; q < dl.n; q++) {
     const i = ord ? ord[q] : q;
-    if (dl.flags[i]) continue;
+    if (dlLeft(dl, i)) continue;
     const last = out.length ? out[out.length - 1] : null;
     if (dl.kind[i] === DL_PATH) {
       const r = recRange.get(i);
@@ -193,14 +191,14 @@ export interface GLInstances {
 
 export function glInstances(dl: DisplayList, ord: Uint32Array | null): GLInstances {
   let n = 0;
-  for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] !== DL_PATH) n++;
+  for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] !== DL_PATH) n++;
   const pos = new Float32Array(2 * n), size = new Float32Array(2 * n);
   const meta = new Uint8Array(4 * n), width = new Float32Array(n), rec = new Uint32Array(n);
   const np = dl.panels.length;
   let m = 0;
   for (let q = 0; q < dl.n; q++) {
     const i = ord ? ord[q] : q;
-    if (dl.flags[i] || dl.kind[i] === DL_PATH) continue;
+    if (dlLeft(dl, i) || dl.kind[i] === DL_PATH) continue;
     const j = dl.row[i];
     if (dl.kind[i] === DL_POINT) {
       pos[2 * m] = dl.cx[j]; pos[2 * m + 1] = dl.cy[j];
@@ -247,7 +245,7 @@ export function glRecordColors(dl: DisplayList, st: GLStyle | null): { fill: Uin
   const fHex8: boolean[] = dl.paints.map((p) => p.fill != null && /^#[0-9a-fA-F]{8}$/.test(p.fill));
   const sHex8: boolean[] = dl.paints.map((p) => p.stroke != null && /^#[0-9a-fA-F]{8}$/.test(p.stroke));
   for (let i = 0; i < n; i++) {
-    if (dl.flags[i]) continue;
+    if (dlLeft(dl, i)) continue;
     const pi = dl.paint[i];
     let f = pf[pi], s = ps[pi], mult = 1;
     if (st) {
@@ -614,7 +612,7 @@ export function zOf(dl: DisplayList, ord: ArrayLike<number> | null): Float32Arra
 // MSAA for the mesh's edges; without paths MSAA only costs fill rate: about
 // 3x the frame time for a million points.)
 export function glHasPaths(dl: DisplayList): boolean {
-  for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] === DL_PATH) return true;
+  for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) return true;
   return false;
 }
 

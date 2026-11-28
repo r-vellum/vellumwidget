@@ -130,7 +130,10 @@ by its first row only. A legend swatch's own key is never sent. In a
 composition (\code{hconcat()}, \code{vconcat()}, \code{wrap_plots()}) the widget sends
 and matches each mark's \code{data_id} as given, without the cell prefix its
 key carries (\code{"p1"}, not \code{"cell-1:p1"}), so a filter or selection reaches
-that row in every cell. A widget on both a linking \code{group} and a
+that row in every cell. A click selects only the mark in its own cell
+but sends \code{"p1"}, so linked views (and this widget, should the selection
+come back) select \code{"p1"} in every cell. A plot that is not a composition
+sends its marks' keys as they are. A widget on both a linking \code{group} and a
 crosstalk group hears a linked vellumwidget's selection once. In raster mode without
 the display list (an older vellum, or more marks than
 \code{render_options(max_marks)}), the image can't hide marks, so a filter

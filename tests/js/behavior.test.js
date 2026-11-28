@@ -810,6 +810,9 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
         row_keys: { at: 6, v: [[["cell-2:p", 1, 3]]] },
         row_joins: { at: 6, v: [[["p", 1, 3]]] }
       },
+      // a composition names its panels' cells
+      panels: [{ name: "cell-1-panel-1-1", cell: "cell-1", px0: 0, py0: 0, px1: 28, py1: 30 },
+        { name: "cell-2-panel-1-1", cell: "cell-2", px0: 30, py0: 0, px1: 90, py1: 30 }],
       options: Object.assign({ tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple" }, opts)
     });
     return { el: e, inst: inst, q: (k) => e.querySelector('[data-key="' + k + '"]') };
@@ -827,6 +830,8 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     "VW-74: a line in a cell stays while any of its rows' joins is kept");
   f74.set(["cell-1:p2"]);
   ok(!isF("cell-1:p2") && isF("cell-2:p2"), "VW-74: an element key (vw_filter() with a prefixed key) still matches that mark alone");
+  f74.set(["cell-2:p3"]);
+  ok(!isF(line) && !isF("cell-2:p3") && isF("cell-1:p3"), "VW-74: a line stays when an element key of one of its rows is kept (vw_filter())");
   f74.set(null);
   const calls = [];
   window.Shiny = { setInputValue: (iid, v) => calls.push({ id: iid, v: v }) };
@@ -850,6 +855,54 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   // VW-77: Shiny hears only the incoming keys this widget draws
   s74.set(["p1", "p9", "legend:color:a"]);
   ok(JSON.stringify(last("vw74")) === '["p1"]', "VW-77: a linked selection reports only keys the widget draws (" + JSON.stringify(last("vw74")) + ")");
+
+  // VW-74: outside a composition a mark's join stays internal (facet
+  // default keys join their source row; a flow branch joins its edge): the
+  // keys go out and come in as the marks' own keys, as before
+  {
+    const e = document.createElement("div");
+    e.id = "vw74f";
+    document.body.appendChild(e);
+    const inst = widgetDef.factory(e, 100, 100);
+    // flow branches in vellumplot's current ("<edge>\u0001flow") and next
+    // ("<edge>\u241fflow", edge "v1\u241ev2\u241e1") formats
+    const keys = ["p1-1:l1:1", "p1-1:l2:1", "p1-2:l1:2", "e1\u0001flow", "e1", "v1\u241ev2\u241e1\u241fflow"];
+    inst.renderValue({
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
+        keys.map((k, i) => '<circle data-key="' + k + '" cx="' + (i * 15 + 5) + '" cy="5" r="3"/>').join("") + "</svg>",
+      elements: { key: keys, mark: ["point", "point", "point", "path", "path", "path"],
+        x0: [2, 17, 32, 47, 62, 77], y0: [2, 2, 2, 2, 2, 2], x1: [8, 23, 38, 53, 68, 83], y1: [8, 8, 8, 8, 8, 8],
+        join: ["1", "1", "2", "e1", null, "v1\u241ev2\u241e1"] },
+      panels: [{ name: "panel-1-1", px0: 0, py0: 0, px1: 45, py1: 30 }, { name: "panel-1-2", px0: 45, py0: 0, px1: 90, py1: 30 }],
+      options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: "VW74f" }
+    });
+    const qf = (k) => e.querySelector('[data-key="' + k + '"]');
+    const sf = new window.crosstalk.SelectionHandle("VW74f");
+    let got = null;
+    sf.on("change", (ev) => { if (ev.sender !== sf) got = ev.value; });
+    fireOn(e.querySelector("svg"), "click", qf("p1-1:l1:1"));
+    ok(JSON.stringify(got) === '["p1-1:l1:1"]' && JSON.stringify(last("vw74f")) === '["p1-1:l1:1"]',
+      "VW-74: a faceted plot sends a mark's own key, not its join (" + JSON.stringify(got) + ")");
+    inst._call("clearSelection");
+    inst._call("select", ["1"]);
+    ok(!qf("p1-1:l1:1").classList.contains("vellumwidget-selected") && !qf("p1-1:l2:1").classList.contains("vellumwidget-selected"),
+      "VW-74: vw_select() of a facet join selects nothing outside a composition");
+    inst._call("clearSelection");
+    fireOn(e.querySelector("svg"), "click", qf("e1\u0001flow"));
+    ok(got && got.length === 1 && got[0] === "e1\u0001flow", "VW-74: a flow branch sends its own key, not its edge's (" + JSON.stringify(got) + ")");
+    inst._call("clearSelection");
+    fireOn(e.querySelector("svg"), "click", qf("v1\u241ev2\u241e1\u241fflow"));
+    ok(got && got.length === 1 && got[0] === "v1\u241ev2\u241e1\u241fflow",
+      "VW-74: a flow branch in vellumplot's next key format sends its own key too (" + JSON.stringify(got) + ")");
+    inst._call("clearSelection");
+    const ff = new window.crosstalk.FilterHandle("VW74f");
+    ff.set(["1", "e1", "v1\u241ev2\u241e1"]);
+    ok(qf("p1-1:l1:1").classList.contains("vellumwidget-filtered") && qf("e1\u0001flow").classList.contains("vellumwidget-filtered") &&
+       qf("v1\u241ev2\u241e1\u241fflow").classList.contains("vellumwidget-filtered") &&
+       !qf("e1").classList.contains("vellumwidget-filtered"),
+      "VW-74: a filter matches a lone plot's marks by key only, not by join");
+    ff.set(null);
+  }
 
   // VW-76: two widgets on one bus group and one crosstalk group: a click in
   // A reaches B over both, and B applies and reports it once
@@ -7464,6 +7517,15 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
     "F-25: an instance carries its shape, clip slot and kind");
   ok(inst4.pos[4] === 5 && inst4.size[4] === 7 && inst4.size[5] === 8, "F-25: a rect instance is its corner and size");
   ok(inst4.width[0] === 0 && inst4.width[1] === 1.5, "F-25: the stroke width only where there is a stroke");
+  // VW-75: an inexact list (a painting flagged record, no run images) draws
+  // only the records after its last flagged one; the rest stay the image's
+  {
+    const dx = mkDl();
+    dx.flags[1] = 4; dx.exact = false; dx.above = 2;
+    const ix = t.glInstances(dx, null);
+    ok(t.glUnsupported(dx) === null && ix.n === 1 && ix.rec[0] === 2,
+      "VW-75: the GL painter takes an inexact list and draws only the records above its last flagged one");
+  }
   const ord = t.glInstances(dl, Uint32Array.from([1, 2, 0, 3]));
   ok(Array.from(ord.rec).join() === "1,2,0", "F-25: instances follow the raise order");
   let c = t.glColors(dl, inst4, null);

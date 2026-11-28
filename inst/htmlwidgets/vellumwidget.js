@@ -906,6 +906,9 @@
     }
     return dl;
   }
+  function dlLeft(dl, i) {
+    return dl.flags[i] !== 0 || !dl.exact && i < dl.above;
+  }
   function attachRuns(dl, imgs, hrefs, w, h) {
     if (!dl.covered || !dl.nRuns || imgs.length !== dl.nRuns || !(w > 0 && h > 0)) return false;
     dl.runImgs = imgs;
@@ -7880,7 +7883,7 @@
       return R.length - 1;
     };
     for (let i = 0; i < dl.n; i++) {
-      if (dl.flags[i] || dl.kind[i] !== DL_PATH) continue;
+      if (dlLeft(dl, i) || dl.kind[i] !== DL_PATH) continue;
       const j = dl.row[i], pt = dl.paints[dl.paint[i]];
       const panel = dl.panel[i] <= np ? dl.panel[i] : 0, clip = dl.clip[i];
       const rs = rings(dl, i);
@@ -8008,10 +8011,8 @@
     }
     let verts = 0, switches = 0, last = -1;
     for (let i = 0; i < dl.n; i++) {
-      if (dl.flags[i]) {
-        if (dl.runImgs && dl.run[i] > 0) return "runs";
-        continue;
-      }
+      if (dl.flags[i] && dl.runImgs && dl.run[i] > 0) return "runs";
+      if (dlLeft(dl, i)) continue;
       const k = dl.kind[i];
       if (k !== DL_POINT && k !== DL_RECT && k !== DL_PATH) return "kinds";
       if (dl.group[i] > 0) return "groups";
@@ -8035,7 +8036,7 @@
     let k = 0;
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
-      if (dl.flags[i]) continue;
+      if (dlLeft(dl, i)) continue;
       const last = out.length ? out[out.length - 1] : null;
       if (dl.kind[i] === DL_PATH) {
         const r = recRange.get(i);
@@ -8059,14 +8060,14 @@
   }
   function glInstances(dl, ord) {
     let n = 0;
-    for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] !== DL_PATH) n++;
+    for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] !== DL_PATH) n++;
     const pos = new Float32Array(2 * n), size = new Float32Array(2 * n);
     const meta = new Uint8Array(4 * n), width = new Float32Array(n), rec = new Uint32Array(n);
     const np = dl.panels.length;
     let m = 0;
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
-      if (dl.flags[i] || dl.kind[i] === DL_PATH) continue;
+      if (dlLeft(dl, i) || dl.kind[i] === DL_PATH) continue;
       const j = dl.row[i];
       if (dl.kind[i] === DL_POINT) {
         pos[2 * m] = dl.cx[j];
@@ -8103,7 +8104,7 @@
     const fHex8 = dl.paints.map((p) => p.fill != null && /^#[0-9a-fA-F]{8}$/.test(p.fill));
     const sHex8 = dl.paints.map((p) => p.stroke != null && /^#[0-9a-fA-F]{8}$/.test(p.stroke));
     for (let i = 0; i < n; i++) {
-      if (dl.flags[i]) continue;
+      if (dlLeft(dl, i)) continue;
       const pi = dl.paint[i];
       let f = pf[pi], s = ps[pi], mult = 1;
       if (st) {
@@ -8437,7 +8438,7 @@ void main() {
     return z;
   }
   function glHasPaths(dl) {
-    for (let i = 0; i < dl.n; i++) if (!dl.flags[i] && dl.kind[i] === DL_PATH) return true;
+    for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) return true;
     return false;
   }
   function createGLPainter(onLost, msaa = true) {
@@ -8948,7 +8949,6 @@ void main() {
         glPaths = !glWhy && glHasPaths(dl);
       }
       if (glWhy) return glWhy;
-      if (!dl.exact && dl.above > 0) return "flagged marks";
       if (ws.msActive && ws.msColor) {
         if (glStyleRev !== ws.msRev) {
           glStyleRev = ws.msRev;
@@ -9371,7 +9371,6 @@ void main() {
       let curGroup = 0;
       tgt.save();
       const ord = ws.fx.raiseOrder(dl);
-      const from = dl.exact ? 0 : dl.above;
       for (let q = 0; q < dl.n; q++) {
         const i = ord ? ord[q] : q;
         if (runImgs && dl.run[i] > 0) {
@@ -9404,8 +9403,7 @@ void main() {
           }
           continue;
         }
-        if (dl.flags[i]) continue;
-        if (i < from) continue;
+        if (dlLeft(dl, i)) continue;
         let ov = 0, alpha = 1;
         if (flags) {
           const k = dl.key[i], f = flags[k];
@@ -10028,6 +10026,7 @@ void main() {
       ws.condTagVals = {};
       ws.filtSelElems = {};
       ws.joinOf = {};
+      ws.composition = ws.panels.some((p) => p.cell != null);
       ws.byJoin = {};
       ws.dataIds = {};
       ws.linkedMsg = null;
@@ -10074,8 +10073,9 @@ void main() {
           }
         }
         if (e.legend_for != null) (ws.legendSwatch[e.legend_for] = ws.legendSwatch[e.legend_for] || []).push(e.key);
-        if (e.join != null) {
-          ws.joinOf[e.key] = e.join;
+        const cj = ws.composition && e.join != null;
+        if (e.join != null) ws.joinOf[e.key] = e.join;
+        if (cj) {
           const js = ws.byJoin[e.join] || (ws.byJoin[e.join] = []);
           if (js.indexOf(e.key) < 0) js.push(e.key);
         }
@@ -10088,13 +10088,13 @@ void main() {
           unionInto(ws.rowKeysOf, e.key, e.row_keys);
         }
         if (e.row_joins) {
-          for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
+          if (ws.composition) for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
           unionInto(ws.rowJoinsOf, e.key, e.row_joins);
         }
         if (e.legend_for == null) {
-          const rows = e.row_joins || e.row_keys;
+          const rows = ws.composition && e.row_joins || e.row_keys;
           if (rows) for (let r = 0; r < rows.length; r++) ws.dataIds[rows[r]] = true;
-          else ws.dataIds[e.join != null ? e.join : e.key] = true;
+          else ws.dataIds[cj ? e.join : e.key] = true;
         }
       }
       const sels = ws.interactions && ws.interactions.selections || [];
@@ -10321,11 +10321,11 @@ void main() {
       return m != null && m.legend_for != null || k.lastIndexOf("legend:", 0) === 0;
     }
     function dataId(k) {
-      const j = ws.joinOf[k];
+      const j = ws.composition ? ws.joinOf[k] : void 0;
       return j != null ? j : k;
     }
     function rowIds(k) {
-      return ws.rowJoinsOf[k] || ws.rowKeysOf[k];
+      return ws.composition && ws.rowJoinsOf[k] || ws.rowKeysOf[k];
     }
     function dataKeys(keys) {
       const out = [];
@@ -10443,8 +10443,8 @@ void main() {
             continue;
           }
           if (byKey) continue;
-          const rk = rowIds(e.key);
-          if (rk && anyShown(rk) || !rk && show[dataId(e.key)]) kept[e.key] = true;
+          const rk = ws.rowKeysOf[e.key], rj = ws.composition ? ws.rowJoinsOf[e.key] : void 0;
+          if (rk && anyShown(rk) || rj && anyShown(rj) || !rk && !rj && show[dataId(e.key)]) kept[e.key] = true;
         }
         for (let i = 0; i < ws.elements.length; i++) {
           const e = ws.elements[i];
@@ -10980,6 +10980,7 @@ void main() {
       condTagVals: {},
       filtSelElems: {},
       joinOf: {},
+      composition: false,
       byJoin: {},
       dataIds: {},
       linkedMsg: null,

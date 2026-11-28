@@ -7,7 +7,8 @@
   and selections never matched, because the marks' keys carry their cell's
   prefix (`"cell-1:p1"`). The widget now matches and sends each mark's
   `data_id` without it, so a filter or selection of `"p1"` reaches that row
-  in every cell, and `input$<id>_selected` reports `"p1"` (VW-74).
+  in every cell, and `input$<id>_selected` reports `"p1"`. Other plots
+  send and match their marks' keys as before (VW-74).
 * In raster mode, zoomed in on a plot with marks the display list can't
   draw itself (text, hatches, masks) and no per-run images for them (more
   than 8 interleaved runs, or an older vellum), the sharp redraw no longer

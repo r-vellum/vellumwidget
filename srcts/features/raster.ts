@@ -4,7 +4,7 @@
 import { LIVE_DRAW_MAX, OVERLAY_MARK_CAP, RUN_BOX_PAD, SETTLE_MS, SVGNS } from "./constants";
 import { asColumn, dlColumn } from "../elements";
 import { hasBbox, isRoundMark } from "../geometry";
-import { DL_POINT, DL_RECT, fillGradient, isLineGlyph, traceClipPath, tracePoint, traceShape } from "../dlist";
+import { DL_POINT, DL_RECT, dlLeft, fillGradient, isLineGlyph, traceClipPath, tracePoint, traceShape } from "../dlist";
 import { MS_DIM, MS_HIDDEN, MS_MUTED, MUTED_ALPHA } from "./markState";
 import type { Affine, DisplayList } from "../dlist";
 import type { WidgetFns, WidgetState } from "../state";
@@ -328,8 +328,6 @@ export function rasterFeature(
       glPaths = !glWhy && glHasPaths(dl);
     }
     if (glWhy) return glWhy;
-    // the GL painter draws every exact record: none may sit under a flagged one (VW-75)
-    if (!dl.exact && dl.above > 0) return "flagged marks";
     if (ws.msActive && ws.msColor) {
       if (glStyleRev !== ws.msRev) { glStyleRev = ws.msRev; glStyleOk = glStyleReadable(ws.msColor, ws.msPalette); }
       if (!glStyleOk) return "condition colours";
@@ -777,7 +775,6 @@ export function rasterFeature(
     tgt.save();
     // Selected marks after the rest of their segment (VW-53, raise.ts).
     const ord = ws.fx.raiseOrder(dl);
-    const from = dl.exact ? 0 : dl.above;
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
       if (runImgs && dl.run[i] > 0) {
@@ -808,8 +805,9 @@ export function rasterFeature(
         }
         continue;
       }
-      if (dl.flags[i]) continue; // not reproducible here: the image draws it
-      if (i < from) continue; // beneath a flagged mark the image draws (VW-75)
+      // flagged (not reproducible here), or beneath a flagged mark while the
+      // list is inexact (VW-75): the image draws it
+      if (dlLeft(dl, i)) continue;
       let ov = 0, alpha = 1;
       if (flags) {
         const k = dl.key[i], f = flags[k];

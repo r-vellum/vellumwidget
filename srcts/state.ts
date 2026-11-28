@@ -46,7 +46,10 @@ export interface WidgetState {
   condTagVals: Record<string, (string | null)[] | null>;
   filtSelElems: Record<string, string[]>; // filter selection -> keys of its target view
   joinOf: Record<string, string>; // key -> cross-view join id (compositions)
-  byJoin: Record<string, string[]>; // join id -> the element keys carrying it (VW-74)
+  // VW-74: a composition (its panels name their cell): only then do joins
+  // speak for the marks to crosstalk, the bus, vw_select() and Shiny.
+  composition: boolean;
+  byJoin: Record<string, string[]>; // join id -> the element keys carrying it (compositions, VW-74)
   // VW-77: the data ids the widget draws (a mark's join, else its key; a
   // multi-row mark's row joins, else its row keys), legend swatches aside.
   dataIds: Record<string, boolean>;
@@ -412,6 +415,7 @@ export function createState(el: HTMLElement): WidgetState {
     condTagVals: {},
     filtSelElems: {},
     joinOf: {},
+    composition: false,
     byJoin: {},
     dataIds: {},
     linkedMsg: null,

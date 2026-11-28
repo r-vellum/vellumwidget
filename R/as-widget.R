@@ -121,7 +121,10 @@
 #'   composition (`hconcat()`, `vconcat()`, `wrap_plots()`) the widget sends
 #'   and matches each mark's `data_id` as given, without the cell prefix its
 #'   key carries (`"p1"`, not `"cell-1:p1"`), so a filter or selection reaches
-#'   that row in every cell. A widget on both a linking `group` and a
+#'   that row in every cell. A click selects only the mark in its own cell
+#'   but sends `"p1"`, so linked views (and this widget, should the selection
+#'   come back) select `"p1"` in every cell. A plot that is not a composition
+#'   sends its marks' keys as they are. A widget on both a linking `group` and a
 #'   crosstalk group hears a linked vellumwidget's selection once. In raster mode without
 #'   the display list (an older vellum, or more marks than
 #'   `render_options(max_marks)`), the image can't hide marks, so a filter
@@ -2603,8 +2606,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     reported. In a composition the keys are the marks' `data_id`s without
 #'     their cell prefix. After a selection from a linked widget or crosstalk
 #'     it holds the keys that arrived and that this widget draws (a mark's key,
-#'     or a row of a line it draws); keys it has no mark for are left out.
-#'     Updates as state — re-selecting the same set is a no-op.
+#'     or a row of a line it draws); keys it has no mark for are left out. So
+#'     a line widget that hears one row reports that row, not every row of the
+#'     line it selects. A state input: the widget may send the same set again,
+#'     and Shiny ignores a value equal to the current one, so observers don't
+#'     re-run.
 #'     `character(0)` when nothing is selected.}
 #'   \item{`input$plot_click`}{A list `list(key=)` for each click; `key` is `NULL`
 #'     for a click on empty space. An event input — fires on every click, even the

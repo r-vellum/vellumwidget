@@ -63,17 +63,18 @@ export function selectionFeature(
     return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
   }
 
-  // A mark's data id outside the widget: its composition join (the data_id
-  // without the cell's key prefix, VW-74), else its key.
+  // A mark's data id outside the widget: in a composition its join (the
+  // data_id without the cell's key prefix, VW-74), else its key. A lone
+  // plot's joins (facet keys, graph nodes, flow branches) never leave it.
   function dataId(k: string): string {
-    const j = ws.joinOf[k];
+    const j = ws.composition ? ws.joinOf[k] : undefined;
     return j != null ? j : k;
   }
 
   // The rows a multi-row mark draws, as data ids (their joins in a
   // composition), or undefined for a one-row mark.
   function rowIds(k: string): string[] | undefined {
-    return ws.rowJoinsOf[k] || ws.rowKeysOf[k];
+    return (ws.composition && ws.rowJoinsOf[k]) || ws.rowKeysOf[k];
   }
 
   // The data keys a selection stands for when it leaves the widget: the
@@ -228,8 +229,10 @@ export function selectionFeature(
         const e = ws.elements[i];
         if (show[e.key]) { kept[e.key] = true; continue; }
         if (byKey) continue;
-        const rk = rowIds(e.key);
-        if ((rk && anyShown(rk)) || (!rk && show[dataId(e.key)])) kept[e.key] = true;
+        // a line by its rows' keys (vw_filter() with element keys) or, in a
+        // composition, their joins (crosstalk)
+        const rk = ws.rowKeysOf[e.key], rj = ws.composition ? ws.rowJoinsOf[e.key] : undefined;
+        if ((rk && anyShown(rk)) || (rj && anyShown(rj)) || (!rk && !rj && show[dataId(e.key)])) kept[e.key] = true;
       }
       for (let i = 0; i < ws.elements.length; i++) {
         const e = ws.elements[i];

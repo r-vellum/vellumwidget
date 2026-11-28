@@ -41,8 +41,11 @@ crosstalk and linked widgets get them; a legend swatch's key is never
 reported. In a composition the keys are the marks' \code{data_id}s without
 their cell prefix. After a selection from a linked widget or crosstalk
 it holds the keys that arrived and that this widget draws (a mark's key,
-or a row of a line it draws); keys it has no mark for are left out.
-Updates as state — re-selecting the same set is a no-op.
+or a row of a line it draws); keys it has no mark for are left out. So
+a line widget that hears one row reports that row, not every row of the
+line it selects. A state input: the widget may send the same set again,
+and Shiny ignores a value equal to the current one, so observers don't
+re-run.
 \code{character(0)} when nothing is selected.}
 \item{\code{input$plot_click}}{A list \code{list(key=)} for each click; \code{key} is \code{NULL}
 for a click on empty space. An event input — fires on every click, even the

@@ -307,6 +307,14 @@ export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: 
   return dl;
 }
 
+// Whether the runtime leaves record `i` to the mark image rather than
+// redrawing it: a flagged record, or, while the list is inexact, one painted
+// beneath a flagged record (before `above`, VW-75). Both painters (the
+// canvas and WebGL) skip these.
+export function dlLeft(dl: DisplayList, i: number): boolean {
+  return dl.flags[i] !== 0 || (!dl.exact && i < dl.above);
+}
+
 // Attach the loaded run rasters (VW-30): the list becomes exact (drawn in
 // full, the flagged runs as images) when every flagged record is in a run and
 // there is one image per run. Returns whether it did.

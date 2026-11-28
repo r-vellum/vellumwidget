@@ -299,6 +299,11 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.condTagVals = {};
     ws.filtSelElems = {};
     ws.joinOf = {};
+    // A composition (hconcat(), vconcat(), wrap_plots()): its panels name
+    // their cell. Only there does a mark's `join` stand for its data_id
+    // outside the widget (VW-74); a lone plot's joins (facet keys, graph
+    // nodes, flow branches) stay internal to filter_by().
+    ws.composition = ws.panels.some((p) => p.cell != null);
     ws.byJoin = {};
     ws.dataIds = {};
     ws.linkedMsg = null;
@@ -350,9 +355,10 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       // A composition cell's element carries its cross-view id (`join`, the
       // data_id without the cell's key prefix): crosstalk, the bus and
       // vw_select()/vw_filter() speak in those ids (VW-74).
-      if (e.join != null) {
-        ws.joinOf[e.key] = e.join;
-        const js = ws.byJoin[e.join] || (ws.byJoin[e.join] = []);
+      const cj = ws.composition && e.join != null;
+      if (e.join != null) ws.joinOf[e.key] = e.join;
+      if (cj) {
+        const js = ws.byJoin[e.join!] || (ws.byJoin[e.join!] = []);
         if (js.indexOf(e.key) < 0) js.push(e.key);
       }
       // A row is owned by its multi-row marks under its key and, in a
@@ -366,15 +372,15 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
         unionInto(ws.rowKeysOf, e.key, e.row_keys);
       }
       if (e.row_joins) {
-        for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
+        if (ws.composition) for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
         unionInto(ws.rowJoinsOf, e.key, e.row_joins);
       }
       // The data ids this widget draws (VW-77): a mark's id, or a multi-row
       // mark's rows; never a legend swatch.
       if (e.legend_for == null) {
-        const rows = e.row_joins || e.row_keys;
+        const rows = (ws.composition && e.row_joins) || e.row_keys;
         if (rows) for (let r = 0; r < rows.length; r++) ws.dataIds[rows[r]] = true;
-        else ws.dataIds[e.join != null ? e.join : e.key] = true;
+        else ws.dataIds[cj ? e.join! : e.key] = true;
       }
     }
     // A declared select_neighbours() selection turns on graph-neighbourhood
