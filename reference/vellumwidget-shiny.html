@@ -136,10 +136,12 @@ reports the swatch's own key (<code>"legend:&lt;aes&gt;:&lt;value&gt;"</code>, e
 <dd><p>A list <code>list(keys=, x0=, y0=, x1=, y1=)</code> when a
 brush (or lasso) gesture completes: the selected keys and the region's
 bounding rectangle in the scene's device-pixel (viewBox) coordinates. A
-lasso gesture also carries <code>lasso = TRUE</code>. In a composition <code>keys</code> are
-the marks' <code>data_id</code>s without their cell prefix, each once, and
-<code>elements</code> lists the brushed marks' own keys (a series key for a line,
-as in <code>_click$element</code>). When the plot carries a cartesian
+lasso gesture also carries <code>lasso = TRUE</code>. <code>keys</code> are the brushed
+marks' keys as <code>_click</code> reports them, each once (a line as its first
+row's key), and never a legend swatch's. In a composition they are the
+marks' <code>data_id</code>s without their cell prefix, and <code>elements</code> lists the
+brushed marks' own keys (a series key for a line, as in
+<code>_click$element</code>). When the plot carries a cartesian
 scale (a <code>vellumplot</code> plot), it <em>also</em> carries the region's <strong>data-space</strong>
 bounds <code>x0d,y0d,x1d,y1d</code> and the <code>panel</code> name. When the plot declares a
 <code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">vellumplot::select_interval()</a></code>, it also carries <code>selection</code> (the

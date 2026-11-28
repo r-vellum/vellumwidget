@@ -93,9 +93,11 @@ id. All values are the element **data keys** (the `data_id` a
   A list `list(keys=, x0=, y0=, x1=, y1=)` when a brush (or lasso)
   gesture completes: the selected keys and the region's bounding
   rectangle in the scene's device-pixel (viewBox) coordinates. A lasso
-  gesture also carries `lasso = TRUE`. In a composition `keys` are the
-  marks' `data_id`s without their cell prefix, each once, and `elements`
-  lists the brushed marks' own keys (a series key for a line, as in
+  gesture also carries `lasso = TRUE`. `keys` are the brushed marks'
+  keys as `_click` reports them, each once (a line as its first row's
+  key), and never a legend swatch's. In a composition they are the
+  marks' `data_id`s without their cell prefix, and `elements` lists the
+  brushed marks' own keys (a series key for a line, as in
   `_click$element`). When the plot carries a cartesian scale (a
   `vellumplot` plot), it *also* carries the region's **data-space**
   bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the plot declares

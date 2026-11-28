@@ -4,6 +4,24 @@
 
 ### Bug fixes
 
+- A brush or wheel over an inset now acts on the inset, not on the plot
+  under it. Where panels overlap, the widget picks the topmost one (the
+  last drawn), so a brush inside an
+  [`inset()`](https://r-vellum.github.io/vellumplot/reference/inset.html)
+  drives the inset’s interval selection and reports its `panel`, and
+  with
+  [`bind_scale()`](https://r-vellum.github.io/vellumplot/reference/bind_scale.html)
+  the inset zooms as its own cell. An inset drawn behind its base
+  (`on_top = FALSE`) still loses to the base. Before, the base under the
+  inset always won.
+
+- `input$<id>_brush$keys` now reports each brushed mark’s key as
+  `_click` does, once, and never a legend swatch’s key. Before, a plot
+  outside a composition reported a line’s raw series key
+  (`"r1\u241fs1"`, now `"r1"`) and the keys of the swatches the brush
+  covered (`"legend:color:a"`), and a composition reported swatch keys
+  too. Composition `elements` leave the swatches out as well (VW-82).
+
 - Crosstalk and linked selections now work in compositions
   ([`hconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
   [`vconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),

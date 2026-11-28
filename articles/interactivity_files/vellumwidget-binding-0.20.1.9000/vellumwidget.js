@@ -5003,7 +5003,7 @@
         const dx = x < p.px0 ? p.px0 - x : x > p.px1 ? x - p.px1 : 0;
         const dy = y < p.py0 ? p.py0 - y : y > p.py1 ? y - p.py1 : 0;
         const d = dx * dx + dy * dy;
-        if (d < bestD) {
+        if (d < bestD || d === 0 && bestD === 0) {
           bestD = d;
           best = ws.azPanels[i];
         }
@@ -5033,7 +5033,7 @@
       return ws.calib;
     }
     function panelOfScene(x, y) {
-      for (let i = 0; i < ws.panels.length; i++) {
+      for (let i = ws.panels.length - 1; i >= 0; i--) {
         const p = ws.panels[i];
         if (x >= p.px0 && x <= p.px1 && y >= p.py0 && y <= p.py1) return i;
       }
@@ -5157,7 +5157,7 @@
       return { x: f.ox + clientX * f.sx, y: f.oy + clientY * f.sy };
     }
     function panelAt(x, y) {
-      for (let i = 0; i < ws.panels.length; i++) {
+      for (let i = ws.panels.length - 1; i >= 0; i--) {
         const p = ws.panels[i];
         if (x >= p.px0 && x <= p.px1 && y >= p.py0 && y <= p.py1) return p;
       }
@@ -6912,11 +6912,15 @@
       const j = ws.composition ? ws.joinOf[k] : void 0;
       return j != null ? j : shownKey(k);
     }
+    function isSwatchKey(k) {
+      const m = ws.meta[k];
+      return m != null && m.legend_for != null || k.lastIndexOf("legend:", 0) === 0;
+    }
     function brushInputKeys(keys) {
-      if (!ws.composition) return keys;
       const out = [];
       const seen = {};
       for (let i = 0; i < keys.length; i++) {
+        if (isSwatchKey(keys[i])) continue;
         const id = inputKey(keys[i]);
         if (!seen[id]) {
           seen[id] = true;
@@ -6926,7 +6930,7 @@
       return out;
     }
     function brushElements(keys) {
-      return ws.composition ? { elements: keys } : {};
+      return ws.composition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
     }
     function positionBrush(x, y, w, h) {
       ws.brushBox.style.left = x + "px";
@@ -11316,6 +11320,11 @@ void main() {
           inert: ws.fx.inert,
           dropInert: ws.fx.dropInert,
           panelAt: ws.fx.panelAt,
+          // the axis-zoom panel at a point (its name), topmost where they overlap
+          azNearest: function(x, y) {
+            const a = ws.fx.azNearest(x, y);
+            return a ? a.p.name : null;
+          },
           dataRangeOf: ws.fx.dataRangeOf,
           // Interval selections: the active ranges/members, and a completed brush
           // driven directly (device-px scene rect), bypassing pointer calibration.
