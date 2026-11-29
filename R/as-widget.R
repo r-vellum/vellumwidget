@@ -639,13 +639,23 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # The declarative-interactivity block a vellumplot spec carries (selections,
 # conditional encodings, filters, scale binds). Read straight off the plot object
 # via vellumplot::interaction_model(); NULL for a raw vellum scene or a plot with
-# no declared interaction (so the payload field is simply absent).
+# no declared interaction (so the payload field is simply absent). An invalid
+# declaration (an undeclared selection, one name declared two ways) is an
+# error: it used to be swallowed here, which silently dropped every
+# interaction from the widget. `interaction_model()` itself returns NULL for
+# an object that has no interaction model (a raw vellum scene).
 .vellumwidget_interactions <- function(x) {
   if (!requireNamespace("vellumplot", quietly = TRUE)) {
     return(NULL)
   }
   im <- getExportedValue("vellumplot", "interaction_model")
-  ix <- tryCatch(im(x), error = function(e) NULL)
+  ix <- tryCatch(im(x), error = function(e) {
+    cli::cli_abort(
+      "The plot's interaction declarations are invalid.",
+      parent = e,
+      call = quote(as_widget())
+    )
+  })
   # A colour condition's `if_false` is an R colour ("grey80"), which the
   # runtime sets as a CSS fill/stroke: normalise it to hex, or the browser
   # drops it. A value R does not know (a CSS-only name) passes through. Other
