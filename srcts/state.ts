@@ -227,6 +227,7 @@ export interface WidgetState {
   // several panels share the brush; null when one owns it.
   intervalParts: { p: PanelInfo; rect: Bbox }[] | null;
   lassoPts: Pt[]; // in-progress lasso path (user/viewBox coords)
+  lassoBase: Pt[]; // the same path in the fixed base frame (multi-panel axis zoom only)
   lassoEl: SVGPolygonElement | null; // the drawn lasso outline (in crosshairLayer)
   // Linking state.
   selfToken: {}; // identity on the own bus
@@ -535,6 +536,7 @@ export function createState(el: HTMLElement): WidgetState {
     intervalExtra: [],
     intervalParts: null,
     lassoPts: [],
+    lassoBase: [],
     lassoEl: null,
     selfToken: {},
     group: null,

@@ -40,6 +40,14 @@ export function pointerFeature(
   // (VW-82), a plot outside a composition reported raw series keys
   // ("r1\u241fs1") and swatch keys ("legend:color:a"), and a composition
   // reported swatch keys too.
+  // The lasso path in the fixed base frame, kept beside the scene path under
+  // multi-panel axis zoom (clientToBase() is null otherwise), so the lasso's
+  // per-panel ranges follow each panel's zoom as a brush's do (VW-83).
+  function pushLassoBase(cx: number, cy: number): void {
+    const b = ws.fx.clientToBase(cx, cy);
+    if (b) ws.lassoBase.push(b);
+  }
+
   // The marks under a plain brush. A brush owned by a panel (an inset) skips
   // the marks of the panels drawn under it (VW-82, VW-83). Under multi-panel
   // axis zoom a brush across panels is hit-tested panel by panel, each part in
@@ -126,6 +134,7 @@ export function pointerFeature(
 
   function clearLasso(): void {
     ws.lassoPts = [];
+    ws.lassoBase = [];
     if (ws.lassoEl && ws.lassoEl.parentNode) ws.lassoEl.parentNode.removeChild(ws.lassoEl);
     ws.lassoEl = null;
   }
@@ -230,7 +239,11 @@ export function pointerFeature(
         : ws.mode === "lasso" && ws.opts.lasso ? "lasso"
         : ws.opts.brush ? "brush" : "";
       if (ws.dragging === "pan") ws.el.classList.add("vellumwidget-panning");
-      if (ws.dragging === "lasso") ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)]; // seed with the press point
+      if (ws.dragging === "lasso") {
+        ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)]; // seed with the press point
+        ws.lassoBase = [];
+        pushLassoBase(ws.down.cx, ws.down.cy);
+      }
       if (ws.dragging === "") return;
       ws.movedDuringDrag = true;
     }
@@ -244,6 +257,7 @@ export function pointerFeature(
       );
     } else if (ws.dragging === "lasso" && ws.vb) {
       ws.lassoPts.push(ws.fx.clientToScene(ev.clientX, ev.clientY));
+      pushLassoBase(ev.clientX, ev.clientY);
       updateLassoPath();
     } else if (ws.dragging === "pan" && ws.vb) {
       const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
@@ -352,7 +366,7 @@ export function pointerFeature(
         ws.fx.shinyInput("brush", Object.assign(
           { keys: brushInputKeys(hitKeys), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
           brushElements(hitKeys),
-          ws.fx.brushDataFields(b)
+          ws.fx.brushDataFields(b, ws.lassoBase.length >= 3 ? polyBounds(ws.lassoBase) : null)
         ), { priority: "event" });
       }
       clearLasso();

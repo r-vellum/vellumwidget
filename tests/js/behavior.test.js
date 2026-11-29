@@ -5260,6 +5260,23 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   const rP = iX._test.brushInterval(sceneRect, { x0: 100, y0: 20, x1: 300, y1: 80 });
   ok(rP && near(rP.fields.intervals[0].x[0], e1p[0]) && near(rP.fields.intervals[0].x[1], e1p[1]) && !near(e1p[0], e1[0]),
     "VW-83: after a pan the ranges follow the new transform");
+  // A real lasso across both (zoomed) cells: its `panels` go through each
+  // cell's own transform, from the lasso's bounds in the base frame.
+  iX._test.setMode("lasso");
+  const svgX = document.getElementById("vw83az").querySelector("svg");
+  delete captured["vw83az_brush"];
+  firePointer(svgX, "pointerdown", 1, 100, 20);
+  firePointer(svgX, "pointermove", 1, 300, 20, true);
+  firePointer(svgX, "pointermove", 1, 300, 80, true);
+  firePointer(svgX, "pointermove", 1, 100, 80, true);
+  firePointer(svgX, "pointerup", 1, 100, 80, true);
+  const lz = captured["vw83az_brush"];
+  const e2p = [dataAt("cell-2-panel-1-1", 220, 220), dataAt("cell-2-panel-1-1", 220, 300)];
+  ok(lz && lz.lasso === true && lz.panels && lz.panels.length === 2 &&
+    near(lz.panels[0].x0d, e1p[0]) && near(lz.panels[0].x1d, e1p[1]) &&
+    near(lz.panels[1].x0d, e2p[0]) && near(lz.panels[1].x1d, e2p[1]),
+    "VW-83: a lasso across zoomed cells reports each cell's range through its own transform (" + JSON.stringify(lz && lz.panels) + ")");
+  iX._test.setMode("brush");
   iX._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   iX._test.brushInterval({ x0: 100, y0: 20, x1: 300, y1: 80 });
   iX._test.clearSelection();

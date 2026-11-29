@@ -7097,6 +7097,10 @@
       const m = ws.meta[k];
       return m != null && m.legend_for != null || k.lastIndexOf("legend:", 0) === 0;
     }
+    function pushLassoBase(cx, cy) {
+      const b = ws.fx.clientToBase(cx, cy);
+      if (b) ws.lassoBase.push(b);
+    }
     function plainBrushKeys(rect, base) {
       if (ws.panels.length < 2) return ws.fx.brushKeysIn(rect);
       const bp = ws.fx.brushPanels(rect, base);
@@ -7168,6 +7172,7 @@
     }
     function clearLasso() {
       ws.lassoPts = [];
+      ws.lassoBase = [];
       if (ws.lassoEl && ws.lassoEl.parentNode) ws.lassoEl.parentNode.removeChild(ws.lassoEl);
       ws.lassoEl = null;
     }
@@ -7251,7 +7256,11 @@
         if (Math.abs(ev.clientX - ws.down.cx) + Math.abs(ev.clientY - ws.down.cy) <= DRAG_THRESHOLD) return;
         ws.dragging = ws.mode === "pan" && ws.opts.zoom ? "pan" : ws.mode === "lasso" && ws.opts.lasso ? "lasso" : ws.opts.brush ? "brush" : "";
         if (ws.dragging === "pan") ws.el.classList.add("vellumwidget-panning");
-        if (ws.dragging === "lasso") ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)];
+        if (ws.dragging === "lasso") {
+          ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)];
+          ws.lassoBase = [];
+          pushLassoBase(ws.down.cx, ws.down.cy);
+        }
         if (ws.dragging === "") return;
         ws.movedDuringDrag = true;
       }
@@ -7265,6 +7274,7 @@
         );
       } else if (ws.dragging === "lasso" && ws.vb) {
         ws.lassoPts.push(ws.fx.clientToScene(ev.clientX, ev.clientY));
+        pushLassoBase(ev.clientX, ev.clientY);
         updateLassoPath();
       } else if (ws.dragging === "pan" && ws.vb) {
         const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
@@ -7358,7 +7368,7 @@
           ws.fx.shinyInput("brush", Object.assign(
             { keys: brushInputKeys(hitKeys), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
             brushElements(hitKeys),
-            ws.fx.brushDataFields(b)
+            ws.fx.brushDataFields(b, ws.lassoBase.length >= 3 ? polyBounds(ws.lassoBase) : null)
           ), { priority: "event" });
         }
         clearLasso();
@@ -11370,6 +11380,7 @@ void main() {
       intervalExtra: [],
       intervalParts: null,
       lassoPts: [],
+      lassoBase: [],
       lassoEl: null,
       selfToken: {},
       group: null,
@@ -11536,6 +11547,7 @@ void main() {
           mode: function() {
             return ws.mode;
           },
+          setMode: ws.fx.setMode,
           inert: ws.fx.inert,
           dropInert: ws.fx.dropInert,
           panelAt: ws.fx.panelAt,

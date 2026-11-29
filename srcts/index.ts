@@ -164,6 +164,7 @@ HTMLWidgets.widget({
         lassoKeysIn: ws.fx.lassoKeysIn,
         availableModes: ws.fx.availableModes,
         mode: function () { return ws.mode; },
+        setMode: ws.fx.setMode,
         inert: ws.fx.inert,
         dropInert: ws.fx.dropInert,
         panelAt: ws.fx.panelAt,

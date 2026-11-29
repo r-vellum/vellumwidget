@@ -390,6 +390,8 @@ export function coordsFeature(
       if (!(x >= Math.min(p.px0, p.px1) && x <= Math.max(p.px0, p.px1) && y >= Math.min(p.py0, p.py1) && y <= Math.max(p.py0, p.py1))) continue;
       if (!top) top = p;
       const c = p.cell;
+      // Limitation: a user key (data_id) that itself looks like a scope, e.g.
+      // "inset-1:z" under cell-1, can be read as the inset's mark.
       if (c != null && c.length > bestLen && e.key.lastIndexOf(c + ":", 0) === 0) { best = p; bestLen = c.length; }
     }
     const out = best || top;
