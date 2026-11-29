@@ -5401,6 +5401,12 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     "VP-222: a lone plot's unscoped plot background is still found");
   ok(JSON.stringify(bg(shape("cell-1-panel-1-1", "#0d1121"))) === "[255,255,255,1]",
     "VP-222: without a plot background the device rect is used");
+  ok(JSON.stringify(bg(shape("cell-1-inset-1-plot-background", "#ff0000") + shape("cell-1-plot-background", "#0d1121"))) === "[13,17,33,1]",
+    "VP-222: an inset drawn behind the plot does not supply the plot background");
+  ok(JSON.stringify(bg(shape("cell-1-inset-1-plot-background", "#ff0000"))) === "[255,255,255,1]",
+    "VP-222: an inset's background alone falls back to the device rect");
+  ok(JSON.stringify(bg(shape("cell-1-plot-background", "#ff0000") + shape("plot-background", "#0d1121"))) === "[13,17,33,1]",
+    "VP-222: an exact plot-background wins over a cell-scoped one");
 }
 
 // ============ VW-14: split render in raster mode ============

@@ -39,9 +39,10 @@
 
 * The selection ink and wash now also follow the plot background of a
   composition cell, whose viewport vellumplot names
-  `"cell-<k>-plot-background"` since VP-222; the unscoped
-  `"plot-background"` of a lone plot (and of older vellumplot builds) is still
-  found (VP-222).
+  `"cell-<k>-plot-background"` since VP-222. A lone plot's unscoped
+  `"plot-background"` (also what older vellumplot builds emit) is preferred,
+  and an inset's background is never used, so an inset drawn behind the plot
+  does not set the ink (VP-222).
 
 * `as_widget()` now stops with an error when the plot's interaction
   declarations are invalid, such as a `condition()` or filter on a
