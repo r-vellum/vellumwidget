@@ -29,6 +29,21 @@
   (as before; VW-83). A zero-height or zero-width drag across panels still
   reports each panel it crosses.
 
+* In raster mode, a legend placed off the theme's position (for example
+  `guide_legend(position = "bottom")`, panel `"legend-bottom"`) and a
+  per-panel legend (`"legend-panel-<r>-<c>"`) were taken for data panels, so
+  their swatches went into the PNG mark layer instead of staying real nodes
+  in the furniture. Every panel with a `legend` name segment is now
+  furniture, including the cell- and inset-scoped legends of vellumplot's
+  VP-222 (`"cell-2-legend"`) (VW-84).
+
+* The selection ink and wash now also follow the plot background of a
+  composition cell, whose viewport vellumplot names
+  `"cell-<k>-plot-background"` since VP-222. A lone plot's unscoped
+  `"plot-background"` (also what older vellumplot builds emit) is preferred,
+  and an inset's background is never used, so an inset drawn behind the plot
+  does not set the ink (VP-222).
+
 * `as_widget()` now stops with an error when the plot's interaction
   declarations are invalid, such as a `condition()` or filter on a
   selection that no plot declares, or one selection name declared with

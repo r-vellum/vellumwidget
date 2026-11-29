@@ -2540,8 +2540,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # The panels whose keyed marks go into the mark layer: every panel that holds a
-# keyed mark, except the legend (its interactive swatches stay in the furniture
-# as real nodes). NULL -- every keyed mark -- when the scene names no panels (a
+# keyed mark, except the legends (their interactive swatches stay in the
+# furniture as real nodes). A legend panel is any name with a "legend" segment:
+# "legend", "legend-bottom" (a guide placed off the theme position, VW-84),
+# "legend-panel-1-2", and their cell / inset scoped forms ("cell-2-legend",
+# VP-222). NULL -- every keyed mark -- when the scene names no panels (a
 # raw vellum scene) or a keyed mark sits outside every panel; the runtime then
 # lays the mark layer over the whole scene instead of into the pan groups.
 .scene_panel_names <- function(model) {
@@ -2553,7 +2556,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   if (!length(pn) || anyNA(pn)) {
     return(NULL)
   }
-  nm <- setdiff(unique(pn), "legend")
+  nm <- unique(pn)
+  nm <- nm[!grepl("(^|-)legend(-|$)", nm)]
   if (length(nm)) nm else NULL
 }
 

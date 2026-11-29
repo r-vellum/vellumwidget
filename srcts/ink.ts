@@ -56,7 +56,23 @@ export function opaqueFill(n: Element | null): number[] | null {
 // The panel and plot backgrounds of a vellum scene. The panel background is the
 // un-roled shape vellumplot draws first in each pan group (moved just before it
 // under axis zoom, tagged data-vw-panel-bg); the plot background is the
-// plot-background group's shape, else the device rect at the top of the svg.
+// plot-background group's shape -- a lone plot's "plot-background", else the
+// first composition cell's "cell-<k>-plot-background" (VP-222; never an
+// inset's "cell-<k>-inset-<j>-plot-background", which an inset drawn behind
+// the plot would otherwise supply first) -- else the device rect at the top of
+// the svg.
+const CELL_PLOT_BG_RE = /^cell-\d+-plot-background$/;
+function plotBackground(svg: Element): number[] | null {
+  const shape = (g: Element | null) => (g ? g.querySelector("path, rect") : null);
+  const exact = svg.querySelector('[data-vellum-panel="plot-background"]');
+  if (exact) return opaqueFill(shape(exact));
+  const groups = svg.querySelectorAll('[data-vellum-panel$="-plot-background"]');
+  for (let i = 0; i < groups.length; i++) {
+    if (CELL_PLOT_BG_RE.test(groups[i].getAttribute("data-vellum-panel") || "")) return opaqueFill(shape(groups[i]));
+  }
+  return null;
+}
+
 export function sceneBackgrounds(svg: Element): { panel: number[] | null; plot: number[] | null } {
   let panel = opaqueFill(svg.querySelector("[data-vw-panel-bg]"));
   if (!panel) {
@@ -64,7 +80,7 @@ export function sceneBackgrounds(svg: Element): { panel: number[] | null; plot: 
     const first = pan ? pan.firstElementChild : null;
     if (first && !first.getAttribute("role") && /^(path|rect)$/i.test(first.tagName)) panel = opaqueFill(first);
   }
-  let plot = opaqueFill(svg.querySelector('[data-vellum-panel="plot-background"] path, [data-vellum-panel="plot-background"] rect'));
+  let plot = plotBackground(svg);
   if (!plot) {
     for (let i = 0; i < svg.children.length && !plot; i++) {
       const c = svg.children[i];
