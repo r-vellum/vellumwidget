@@ -1654,6 +1654,12 @@
   var MODE_ICON = { brush: "\u25AD", lasso: "\u25CC", pan: "\u270B" };
   var MODE_LABEL = { brush: "brush-select", lasso: "lasso-select", pan: "pan" };
   var RUN_BOX_PAD = 2;
+  var AXIS_GROUPS = '[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"], [data-vellum-panel*="-axis-x"], [data-vellum-panel*="-axis-y"]';
+  var AXIS_TEXT = '[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text, [data-vellum-panel*="-axis-x"] text, [data-vellum-panel*="-axis-y"] text';
+  var AXIS_TITLE_Y = '[data-vellum-panel^="axis-title-y"], [data-vellum-panel*="-axis-title-y"]';
+  var AXIS_X_RE = /(^|-)axis-x/;
+  var AXIS_SEC_RE = /(^|-)axis-[xy]2-/;
+  var AXIS_TITLE_Y2_RE = /(^|-)axis-title-y2/;
 
   // srcts/scales.ts
   var INVERTIBLE = { identity: true, log10: true, sqrt: true, reverse: true };
@@ -2464,7 +2470,7 @@
       for (let i = 0; i < ws.panels.length; i++) {
         if (!axisRetickable(ws.panels[i].x) || !axisRetickable(ws.panels[i].y)) return;
       }
-      if (!ws.svgEl.querySelector('[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text')) return;
+      if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
       const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
       for (let i = 0; i < pans.length; i++) {
         const nm = pans[i].getAttribute("data-vellum-pan");
@@ -2646,7 +2652,7 @@
     }
     function scrapeAxisStyle() {
       if (!ws.svgEl) return;
-      const xText = ws.svgEl.querySelector('[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text');
+      const xText = ws.svgEl.querySelector(AXIS_TEXT);
       if (xText) {
         ws.axisStyle.textFill = xText.getAttribute("fill") || ws.axisStyle.textFill;
         ws.axisStyle.fontFamily = xText.getAttribute("font-family") || ws.axisStyle.fontFamily;
@@ -2708,11 +2714,11 @@
     }
     function scrapeAxisAnchors() {
       if (!ws.svgEl) return;
-      const groups = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+      const groups = ws.svgEl.querySelectorAll(AXIS_GROUPS);
       for (let g = 0; g < groups.length; g++) {
         const gname = groups[g].getAttribute("data-vellum-panel") || "";
-        const isX = /^axis-x/.test(gname);
-        const isSec = /^axis-[xy]2-/.test(gname);
+        const isX = AXIS_X_RE.test(gname);
+        const isSec = AXIS_SEC_RE.test(gname);
         const texts = groups[g].querySelectorAll("text");
         if (!texts.length) continue;
         let sx = 0, sy = 0, n = 0, gap = 0;
@@ -2794,7 +2800,7 @@
     function scrapeAxisTitles() {
       if (!ws.svgEl || !ws.vb0) return;
       const vb0 = ws.vb0;
-      const groups = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-title-y"]');
+      const groups = ws.svgEl.querySelectorAll(AXIS_TITLE_Y);
       const titles = [];
       for (let g = 0; g < groups.length; g++) {
         const node = groups[g].querySelector("text");
@@ -2802,7 +2808,7 @@
         const at = anchorThrough(node);
         const fs = parseFloat(node.getAttribute("font-size") || "") || ws.axisStyle.fontSize;
         const half = rotationOf(node) ? fs / 2 : labelWidth(node) / 2;
-        const sec = /^axis-title-y2/.test(groups[g].getAttribute("data-vellum-panel") || "");
+        const sec = AXIS_TITLE_Y2_RE.test(groups[g].getAttribute("data-vellum-panel") || "");
         const room = sec ? vb0.x + vb0.w - (at.x + half) : at.x - half - vb0.x;
         titles.push({
           t: { node, orig: node.getAttribute("transform"), room: Math.max(0, room), dir: sec ? 1 : -1, need: 0, shift: 0 },
@@ -2904,7 +2910,7 @@
       if (!ws.svgEl) return;
       const grids = ws.svgEl.querySelectorAll('[role="grid"]');
       for (let i = 0; i < grids.length; i++) grids[i].style.display = "none";
-      const axes = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+      const axes = ws.svgEl.querySelectorAll(AXIS_GROUPS);
       for (let i = 0; i < axes.length; i++) {
         const kids = axes[i].children;
         let line = false;
@@ -5998,7 +6004,7 @@
     return { navToView, updateNav, buildNavigator };
   }
 
-  // node_modules/flatqueue/index.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatqueue/index.js
   var FlatQueue = class {
     /**
      * Creates an empty queue. If `capacity` is provided, the queue is backed by fixed-size typed
@@ -6104,7 +6110,7 @@
     }
   };
 
-  // node_modules/flatbush/index.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatbush/index.js
   var ARRAY_TYPES = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
   var VERSION = 3;
   var Flatbush = class _Flatbush {
@@ -7324,7 +7330,7 @@
     return { proxyCall };
   }
 
-  // node_modules/earcut/src/earcut.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/earcut/src/earcut.js
   function earcut(data, holeIndices, dim = 2) {
     const hasHoles = holeIndices && holeIndices.length;
     const outerLen = hasHoles ? holeIndices[0] * dim : data.length;
@@ -11418,7 +11424,7 @@ void main() {
           },
           staticAxesHidden: function() {
             if (!ws.svgEl) return null;
-            const nodes = ws.svgEl.querySelectorAll('[role="grid"], [data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+            const nodes = ws.svgEl.querySelectorAll('[role="grid"], ' + AXIS_GROUPS);
             if (!nodes.length) return null;
             return Array.prototype.every.call(nodes, function(n) {
               if (n.style.display === "none") return true;

@@ -3,7 +3,7 @@
 
 import { cssEscape } from "../css";
 import { applyAffine6, parseTransformList } from "../geometry";
-import { SVGNS } from "./constants";
+import { AXIS_GROUPS, AXIS_SEC_RE, AXIS_TEXT, AXIS_TITLE_Y, AXIS_TITLE_Y2_RE, AXIS_X_RE, SVGNS } from "./constants";
 import { GLYPH_MARKS } from "../scales";
 import type { WidgetFns, WidgetState } from "../state";
 import { axisRetickable, axisTicks, axisTicksAtDecimals, labelDecimals, minorBreaks, secAxisMap, secTicks, staticTicks } from "../ticks";
@@ -44,7 +44,7 @@ export function axisZoomFeature(
     // axes in the frozen scene. There is nothing to re-tick, and re-ticking would
     // invent axes the render never had; the independent-axis pan transform would
     // also shear an aspect-locked graph. Fall back to plain viewBox zoom.
-    if (!ws.svgEl.querySelector('[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text')) return;
+    if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
     // Every pannable group must belong to a described panel: one the widget can't
     // re-tick (e.g. a polar panel in a composition) would freeze while the rest zoom.
     const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
@@ -280,7 +280,7 @@ export function axisZoomFeature(
   // white gridlines) if a node is absent.
   function scrapeAxisStyle(): void {
     if (!ws.svgEl) return;
-    const xText = ws.svgEl.querySelector('[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text');
+    const xText = ws.svgEl.querySelector(AXIS_TEXT);
     if (xText) {
       ws.axisStyle.textFill = xText.getAttribute("fill") || ws.axisStyle.textFill;
       ws.axisStyle.fontFamily = xText.getAttribute("font-family") || ws.axisStyle.fontFamily;
@@ -360,13 +360,13 @@ export function axisZoomFeature(
   // re-ticked with gridlines only, exactly as the static render drew it.
   function scrapeAxisAnchors(): void {
     if (!ws.svgEl) return;
-    const groups = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+    const groups = ws.svgEl.querySelectorAll(AXIS_GROUPS);
     for (let g = 0; g < groups.length; g++) {
       const gname = groups[g].getAttribute("data-vellum-panel") || "";
-      const isX = /^axis-x/.test(gname);
+      const isX = AXIS_X_RE.test(gname);
       // A secondary axis (vellumplot names it axis-x2-* / axis-y2-*): re-ticked
       // through the transform its own static labels imply (VW-10b).
-      const isSec = /^axis-[xy]2-/.test(gname);
+      const isSec = AXIS_SEC_RE.test(gname);
       const texts = groups[g].querySelectorAll("text");
       if (!texts.length) continue;
       let sx = 0, sy = 0, n = 0, gap = 0;
@@ -451,7 +451,7 @@ export function axisZoomFeature(
   function scrapeAxisTitles(): void {
     if (!ws.svgEl || !ws.vb0) return;
     const vb0 = ws.vb0;
-    const groups = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-title-y"]');
+    const groups = ws.svgEl.querySelectorAll(AXIS_TITLE_Y);
     const titles: { t: AxisTitle; x: number; y: number }[] = [];
     for (let g = 0; g < groups.length; g++) {
       const node = groups[g].querySelector("text");
@@ -460,7 +460,7 @@ export function axisZoomFeature(
       const fs = parseFloat(node.getAttribute("font-size") || "") || ws.axisStyle.fontSize;
       // A rotated title is about one line tall across; a flat one its width.
       const half = rotationOf(node) ? fs / 2 : labelWidth(node as SVGTextElement) / 2;
-      const sec = /^axis-title-y2/.test(groups[g].getAttribute("data-vellum-panel") || "");
+      const sec = AXIS_TITLE_Y2_RE.test(groups[g].getAttribute("data-vellum-panel") || "");
       const room = sec ? vb0.x + vb0.w - (at.x + half) : at.x - half - vb0.x;
       titles.push({
         t: { node: node, orig: node.getAttribute("transform"), room: Math.max(0, room), dir: sec ? 1 : -1, need: 0, shift: 0 },
@@ -579,7 +579,7 @@ export function axisZoomFeature(
     if (!ws.svgEl) return;
     const grids = ws.svgEl.querySelectorAll('[role="grid"]');
     for (let i = 0; i < grids.length; i++) (grids[i] as SVGElement).style.display = "none";
-    const axes = ws.svgEl.querySelectorAll('[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+    const axes = ws.svgEl.querySelectorAll(AXIS_GROUPS);
     for (let i = 0; i < axes.length; i++) {
       const kids = axes[i].children;
       let line = false;

@@ -18,6 +18,7 @@ import { decodeDisplayList, fillBboxes, tracePoint, traceShape } from "./dlist";
 import { a11yFeature } from "./features/a11y";
 import { animFeature, frameAt, timeOfFrame } from "./features/anim";
 import { axisZoomFeature } from "./features/axisZoom";
+import { AXIS_GROUPS } from "./features/constants";
 import { markStateFeature } from "./features/markState";
 import { raiseFeature } from "./features/raise";
 import { runStyleFeature } from "./features/runStyle";
@@ -239,7 +240,7 @@ HTMLWidgets.widget({
           if (!ws.svgEl) return null;
           // Gridlines and axis label groups hidden; an axis group may stay shown
           // for its axis line, with everything else in it hidden.
-          const nodes = ws.svgEl.querySelectorAll('[role="grid"], [data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"]');
+          const nodes = ws.svgEl.querySelectorAll('[role="grid"], ' + AXIS_GROUPS);
           if (!nodes.length) return null;
           return Array.prototype.every.call(nodes, function (n: Element) {
             if ((n as SVGElement).style.display === "none") return true;

@@ -2681,6 +2681,23 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const tmR = /matrix\(([-\d.eE]+)/.exec(on.inst._test.panTransform());
   ok(tmR && Math.abs(parseFloat(tmR[1]) - 1) < 1e-6, "axis_zoom: reset to full view -> identity scale");
 
+  // VP-204: vellumplot scopes axis names by cell and inset in a composition
+  // ("cell-2-inset-1-axis-x-3"); they are found as the unscoped ones are.
+  {
+    const scoped = linSvg
+      .replace(/"panel-1-1"/g, '"cell-2-inset-1-panel-1-1"')
+      .replace('"axis-x-3"', '"cell-2-inset-1-axis-x-3"')
+      .replace('"axis-y-1"', '"cell-2-inset-1-axis-y-1"')
+      .replace('"axis-title-x"', '"cell-2-inset-1-axis-title-x"');
+    const sp = Object.assign({}, linPanels, { name: "cell-2-inset-1-panel-1-1" });
+    const sz = mountAZ({ axisZoom: true }, scoped, [sp]);
+    ok(sz.inst._test.axisZoomActive() === true, "VP-204: scoped axis names: axis zoom is active");
+    ok(sz.inst._test.staticAxesHidden() === true, "VP-204: scoped axis groups are hidden under axis zoom");
+    const unscopedN = on.inst._test.retickLabels().length;
+    ok(unscopedN > 0 && sz.inst._test.retickLabels().length === unscopedN,
+      "VP-204: scoped axis groups anchor the re-ticked labels as unscoped ones do");
+  }
+
   // VW-51: at deep zoom the re-ticked y labels ("25.0002") outgrow the static
   // ones ("25"); the y title moves out by the difference, never past the canvas
   // edge, and goes back home when the labels fit again. (jsdom has no text

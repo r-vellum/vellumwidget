@@ -2,6 +2,13 @@
 
 ## Bug fixes
 
+* Axis-aware zoom finds vellumplot's axis groups when their names carry a
+  composition cell or inset scope (`"cell-2-axis-x-3"`,
+  `"cell-2-inset-1-axis-title-y"`, vellumplot VP-204) as well as the
+  unscoped names a lone plot and older vellumplot versions emit. With the
+  scoped names and the old prefix match, a composition fell back to plain
+  viewBox zoom and its static axes stayed in place.
+
 * A brush or wheel over an inset now acts on the inset, not on the plot
   under it. Where panels overlap, the widget picks the topmost one (the last
   drawn), so a brush inside an `inset()` drives the inset's interval

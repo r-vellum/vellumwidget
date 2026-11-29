@@ -40,3 +40,20 @@ export const MODE_LABEL: Record<string, string> = { brush: "brush-select", lasso
 // A flagged run's marks in a panel with no transform of its own are clipped
 // to their record boxes, grown by this many scene px for antialiasing (VW-34).
 export const RUN_BOX_PAD = 2;
+// vellumplot's static axis groups: "axis-x-<col>" / "axis-y-<row>" (and the
+// secondary "axis-x2-*" / "axis-y2-*"), scoped by composition cell or inset
+// since VP-204 ("cell-2-axis-x-3", "cell-2-inset-1-axis-y-2"). Match both, so
+// an older vellumplot's unscoped names still work.
+export const AXIS_GROUPS =
+  '[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"], ' +
+  '[data-vellum-panel*="-axis-x"], [data-vellum-panel*="-axis-y"]';
+export const AXIS_TEXT =
+  '[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text, ' +
+  '[data-vellum-panel*="-axis-x"] text, [data-vellum-panel*="-axis-y"] text';
+// The y axis titles: "axis-title-y" / "axis-title-y2", scoped the same way.
+export const AXIS_TITLE_Y =
+  '[data-vellum-panel^="axis-title-y"], [data-vellum-panel*="-axis-title-y"]';
+// An axis group's name, scoped or not: x vs y, and secondary.
+export const AXIS_X_RE = /(^|-)axis-x/;
+export const AXIS_SEC_RE = /(^|-)axis-[xy]2-/;
+export const AXIS_TITLE_Y2_RE = /(^|-)axis-title-y2/;
