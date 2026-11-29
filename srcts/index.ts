@@ -178,8 +178,8 @@ HTMLWidgets.widget({
         intervals: function () { return ws.intervals; },
         // Scale binds (bind_scale()): each bound panel's native domain + its driver.
         scaleBinds: function () { return { domains: ws.scaleBinds, by: ws.scaleBoundBy }; },
-        brushInterval: function (rect: Bbox) {
-          const iv = ws.fx.applyIntervalBrush(rect);
+        brushInterval: function (rect: Bbox, base?: Bbox) {
+          const iv = ws.fx.applyIntervalBrush(rect, base);
           if (!iv) return null;
           ws.lastBrush = iv.band;
           if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(iv.keys, iv.band));
@@ -202,7 +202,9 @@ HTMLWidgets.widget({
           }));
         },
         clearSelection: ws.fx.clearSelection,
-        brushDataFields: ws.fx.brushDataFields,
+        brushDataFields: function (bb: Bbox) { return ws.fx.brushDataFields(bb); },
+        brushDataFieldsBase: ws.fx.brushDataFields,
+        plainBrushKeys: function (rect: Bbox, base?: Bbox) { return ws.fx.plainBrushKeys(rect, base || null); },
         hasNavigator: function () { return !!ws.navEl; },
         navToView: ws.fx.navToView,
         hasColorbar: function () { return !!ws.colorbarLayer; },

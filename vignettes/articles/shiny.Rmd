@@ -79,12 +79,21 @@ reverse) is omitted from the data-space fields.
 
 In a faceted plot or a composition the brush can cover several panels, each
 with its own scales. `input$plot_brush$panels` then lists every panel it
-touches, with the bounds of the part inside that panel, so a brush across two
-facets with free scales reports two ranges. The top-level `x0d`/… and `panel`
-are present only when the brush belongs to one panel (it lies inside it, or
-touches no other); a brush in the gap between panels reports none. A declared
-`select_interval()` does the same: `intervals` holds the range per panel, and
-`interval` the single panel's range.
+touches, with the bounds of the part inside that panel (through its current
+zoom), so a brush across two facets with free scales reports two ranges. The
+top-level `x0d`/… and `panel` are present only when one panel owns the brush:
+the topmost panel holding all of it, such as an inset, or the only panel it
+touches. Panels under the owner are left out. A brush in the gap between panels
+reports no data-space fields, and with several panels the part of a brush in
+the margin is clipped off (a single-panel plot extrapolates instead).
+
+A declared `select_interval()` follows the same rule. `intervals` holds the
+range per panel, and `interval` the owner's range, present exactly when the
+top-level `panel` is. An owned brush selects by data value in every panel, as
+a linked brush does. A brush shared by several panels applies each panel's
+range only to that panel's marks, so free facet scales do not leak into one
+another. A `bind_scale()` follows the owner's range, or for a shared brush the
+panel holding most of it (the first drawn on a tie).
 
 ```r
 observeEvent(input$plot_brush, {

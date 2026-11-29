@@ -12,7 +12,7 @@ export function pointerFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey"
+  "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
 > {
   // The key the hover, click and brush inputs report for a mark (VW-80): in a
   // composition its join (the data_id without the cell's key prefix, as
@@ -40,6 +40,35 @@ export function pointerFeature(
   // (VW-82), a plot outside a composition reported raw series keys
   // ("r1\u241fs1") and swatch keys ("legend:color:a"), and a composition
   // reported swatch keys too.
+  // The marks under a plain brush. A brush owned by a panel (an inset) skips
+  // the marks of the panels drawn under it (VW-82, VW-83). Under multi-panel
+  // axis zoom a brush across panels is hit-tested panel by panel, each part in
+  // its own scene coords.
+  function plainBrushKeys(rect: Bbox, base: Bbox | null): string[] {
+    if (ws.panels.length < 2) return ws.fx.brushKeysIn(rect);
+    const bp = ws.fx.brushPanels(rect, base);
+    let ks: string[];
+    if (base && bp.hits.length > 1) {
+      ks = [];
+      const seen: Record<string, boolean> = {};
+      for (let i = 0; i < bp.hits.length; i++) {
+        const hk = ws.fx.brushKeysIn(bp.hits[i].clip);
+        for (let j = 0; j < hk.length; j++) if (!seen[hk[j]]) { seen[hk[j]] = true; ks.push(hk[j]); }
+      }
+    } else ks = ws.fx.brushKeysIn(rect);
+    if (bp.primary < 0) return ks;
+    // Panels the brush reaches: the owner and those drawn over it.
+    const reach: Record<string, boolean> = {};
+    for (let i = 0; i < bp.hits.length; i++) reach[bp.hits[i].p.name] = true;
+    const ok: Record<string, boolean> = {};
+    for (let i = 0; i < ws.elements.length; i++) {
+      const e = ws.elements[i];
+      const n = ws.fx.elemPanel(e);
+      if (n == null || reach[n]) ok[e.key] = true;
+    }
+    return ks.filter((k) => ok[k]);
+  }
+
   function brushInputKeys(keys: string[]): string[] {
     const out: string[] = [];
     const seen: Record<string, boolean> = {};
@@ -281,11 +310,20 @@ export function pointerFeature(
         x0: Math.min(p1.x, p2.x), y0: Math.min(p1.y, p2.y),
         x1: Math.max(p1.x, p2.x), y1: Math.max(p1.y, p2.y)
       };
+      // Under multi-panel axis zoom the corners can sit in panels with
+      // different transforms: the same rect in the fixed base frame lets each
+      // panel take its own part (VW-83).
+      const b1 = ws.fx.clientToBase(ws.down.cx, ws.down.cy);
+      const b2 = ws.fx.clientToBase(ev.clientX, ev.clientY);
+      const base: Bbox | null = b1 && b2 ? {
+        x0: Math.min(b1.x, b2.x), y0: Math.min(b1.y, b2.y),
+        x1: Math.max(b1.x, b2.x), y1: Math.max(b1.y, b2.y)
+      } : null;
       // A declared select_interval() turns the brush into a data-value interval:
       // its members are the elements whose data fall in the brushed range.
-      const iv = ws.fx.applyIntervalBrush(rect);
+      const iv = ws.fx.applyIntervalBrush(rect, base);
       ws.lastBrush = iv ? iv.band : rect;
-      const hitKeys = iv ? iv.keys : ws.fx.dropInert(ws.fx.brushKeysIn(rect)); // never (re-)select hidden/filtered marks
+      const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base)); // never (re-)select hidden/filtered marks
       // A partly brushed line/area is a member (conditions, filters, `_brush`)
       // but is not selected: the selected style would restroke it (VW-19).
       if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect)); // also pushes _selected
@@ -296,7 +334,7 @@ export function pointerFeature(
       ws.fx.shinyInput("brush", Object.assign(
         { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
         brushElements(hitKeys),
-        ws.fx.brushDataFields(rect),
+        ws.fx.brushDataFields(rect, base),
         iv ? iv.fields : {}
       ), { priority: "event" });
       hideBrush();
@@ -461,5 +499,5 @@ export function pointerFeature(
     }
   }
 
-  return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey };
+  return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
 }

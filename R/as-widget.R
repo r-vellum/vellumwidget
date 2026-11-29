@@ -2660,19 +2660,29 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     scale (a `vellumplot` plot), it *also* carries `panels`, one entry per
 #'     panel the region covers, each `list(panel=, x0d=, y0d=, x1d=, y1d=)`: the
 #'     **data-space** bounds of the part of the region inside that panel,
-#'     through that panel's own scales. When the region belongs to one panel
-#'     (it touches only that panel, or lies wholly inside it, such as an inset),
-#'     that panel's `panel` and `x0d,y0d,x1d,y1d` are also given at the top
-#'     level; a region across several facets or composition cells has only
-#'     `panels`, and one in the gap between panels has no data-space fields. A
-#'     single-panel plot keeps the whole region at the top level, even where it
-#'     runs past the panel edge. When the plot declares a
-#'     `vellumplot::select_interval()`, it also carries `selection` (the
-#'     selection's name), `intervals` (one entry per panel the region covers,
-#'     `list(panel=, x=, y=)`, each encoding's brushed data range `c(lo, hi)`,
-#'     or the brushed levels on a discrete axis) and, when the region belongs
-#'     to one panel, that panel's ranges as `interval`. Clearing the brush sets
-#'     it to `NULL`. An event input.}
+#'     through that panel's own scales (and its current zoom). When one panel
+#'     owns the region, that panel's `panel` and `x0d,y0d,x1d,y1d` are also
+#'     given at the top level. A panel owns the region when it is the topmost
+#'     panel holding all of it (such as an inset), or the only panel it
+#'     touches. Panels under the owner are left out: a brush inside an inset
+#'     never reaches the plot beneath it. A region across several facets or
+#'     composition cells has only `panels`, and one in the gap between panels
+#'     has no data-space fields. With several panels, the part of a region
+#'     that runs into the margin is clipped off; a single-panel plot keeps the
+#'     whole region at the top level and extrapolates its scales past the
+#'     panel edge. When the plot declares a `vellumplot::select_interval()`,
+#'     the event also carries `selection` (the selection's name), `intervals`
+#'     (one `list(panel=, x=, y=)` per panel, each encoding's brushed data
+#'     range `c(lo, hi)`, or the brushed levels on a discrete axis) and, when a
+#'     panel owns the brush, that panel's ranges as `interval`: `interval` and
+#'     the top-level `panel` are always present together and describe the same
+#'     panel. An owned brush selects by data value across every panel, as a
+#'     linked brush does; a brush shared by several panels applies each panel's
+#'     range only to the marks drawn in that panel. A brush owned by a panel in
+#'     a cell that does not register the selection leaves it alone. The range
+#'     a `vellumplot::bind_scale()` follows is the owner's; for a shared brush,
+#'     the panel holding the largest part of it (the first drawn on a tie).
+#'     Clearing the brush sets the input to `NULL`. An event input.}
 #'   \item{`input$plot_colorfilter`}{A length-2 numeric `c(lo, hi)` — the value
 #'     range selected on a continuous colorbar (see the interactive colorbar
 #'     filter); `NULL` when the full range is shown. State input.}
