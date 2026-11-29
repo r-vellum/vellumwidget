@@ -2209,6 +2209,48 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   ok(Object.keys(iN._test.brushDataFields({ x0: 0, y0: 0, x1: 5, y1: 5 })).length === 0, "no panels: brushDataFields is empty (pixel-only)");
 }
 {
+  // VW-83: a brush over several panels (facets / composition cells) reports a
+  // range per panel it covers, clipped to that panel; the top-level fields only
+  // when the brush belongs to one panel.
+  const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
+  const elM = document.createElement("div");
+  document.body.appendChild(elM);
+  const iM = widgetDef.factory(elM);
+  iM.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300"><path data-key="a" d="M100 100h4v4z"/><path data-key="b" d="M400 100h4v4z"/></svg>',
+    elements: { key: ["a", "b"], x0: [100, 400], y0: [100, 100], x1: [104, 404], y1: [104, 104] },
+    panels: [
+      { name: "c1::panel-1-1", px0: 20, py0: 10, px1: 280, py1: 290, x: ax(0, 10), y: ax(0, 10) },
+      { name: "c2::panel-1-1", px0: 320, py0: 10, px1: 580, py1: 290, x: ax(100, 200), y: ax(0, 1) },
+      // an inset over cell 2's top-right corner, drawn last (topmost)
+      { name: "inset", px0: 500, py0: 20, px1: 570, py1: 90, x: ax(0, 7), y: ax(0, 7) }
+    ],
+    options: { hover: true, select: true, brush: true, selectMode: "multiple" }
+  });
+  const B = (r) => iM._test.brushDataFields(r);
+  const across = B({ x0: 20, y0: 150, x1: 450, y1: 290 }); // centre in cell 1, spills into cell 2
+  ok(across.panel === undefined && across.x0d === undefined && across.panels.length === 2,
+    "VW-83: a brush across two panels has no top-level fields, one entry per panel");
+  ok(across.panels[0].panel === "c1::panel-1-1" && across.panels[0].x0d === 0 && across.panels[0].x1d === 10,
+    "VW-83: cell 1's entry is clipped to its own axis (no extrapolation past 10)");
+  ok(across.panels[1].panel === "c2::panel-1-1" && across.panels[1].x0d === 100 && across.panels[1].x1d === 150,
+    "VW-83: cell 2's entry is the part of the brush inside it, through its own scale");
+  const gap = B({ x0: 250, y0: 150, x1: 350, y1: 290 }); // centre in the gap
+  ok(gap.panels && gap.panels.length === 2 && gap.panel === undefined,
+    "VW-83: a brush centred in the gap still reports both panels it touches");
+  ok(Object.keys(B({ x0: 285, y0: 50, x1: 315, y1: 60 })).length === 0,
+    "VW-83: a brush wholly in the gap carries no data fields");
+  const one = B({ x0: 200, y0: 150, x1: 300, y1: 290 }); // cell 1 + gap only
+  ok(one.panel === "c1::panel-1-1" && one.x1d === 10 && one.panels.length === 1,
+    "VW-83: a brush touching one panel keeps the top-level fields, clipped to it");
+  const inside = B({ x0: 346, y0: 150, x1: 450, y1: 290 });
+  ok(inside.panel === "c2::panel-1-1" && inside.x1d === 150 && inside.panels.length === 1,
+    "VW-83: a brush inside one panel reports it at the top level");
+  const ins = B({ x0: 510, y0: 30, x1: 560, y1: 80 });
+  ok(ins.panel === "inset" && ins.panels.length === 2 && ins.panels[1].panel === "inset",
+    "VW-83: a brush inside an inset belongs to the inset; the base under it is listed too");
+}
+{
   // _zoom carries the visible data range (deterministic via resetZoom)
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
@@ -4736,6 +4778,53 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   ok(!q("1").style.fill && iI._test.intervalBand() === null && Object.keys(iI._test.intervals()).length === 0,
     "interval: clearing the brush empties the selection, restores colours, removes the band");
 }
+// VW-83: an interval brush over two facets resolves each panel's part through
+// that panel's own scale; one inside a single panel keeps the top-level range.
+{
+  const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
+  const elF = document.createElement("div");
+  document.body.appendChild(elF);
+  const iF = widgetDef.factory(elF, 600, 300);
+  iF.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
+      '<path data-key="l1" d="M50 100h4v4z"/><path data-key="l9" d="M250 100h4v4z"/>' +
+      '<path data-key="r120" d="M370 100h4v4z"/><path data-key="r190" d="M550 100h4v4z"/></svg>',
+    // facet 1 shows x 0..10, facet 2 x 100..200 (free scales)
+    elements: [
+      { key: "l1", x0: 50, y0: 100, x1: 54, y1: 104, ix: 1 },
+      { key: "l9", x0: 250, y0: 100, x1: 254, y1: 104, ix: 9 },
+      { key: "r120", x0: 370, y0: 100, x1: 374, y1: 104, ix: 120 },
+      { key: "r190", x0: 550, y0: 100, x1: 554, y1: 104, ix: 190 }
+    ],
+    panels: [
+      { name: "panel-1-1", px0: 20, py0: 10, px1: 280, py1: 290, x: ax(0, 10), y: ax(0, 10) },
+      { name: "panel-1-2", px0: 320, py0: 10, px1: 580, py1: 290, x: ax(100, 200), y: ax(0, 10) }
+    ],
+    interactions: {
+      selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }],
+      conditions: [], filters: []
+    },
+    options: { hover: true, select: true, brush: true, selectMode: "multiple" }
+  });
+  // px 150..450: facet 1 data 5..10, facet 2 data 100..150
+  const r2 = iF._test.brushInterval({ x0: 150, y0: 50, x1: 450, y1: 150 });
+  ok(r2 && JSON.stringify(r2.keys.slice().sort()) === '["l9","r120"]',
+    "VW-83 interval: members come from each facet's own range (not facet 1's scale stretched to 450 px)");
+  ok(r2.fields.interval === undefined && r2.fields.intervals.length === 2 &&
+    r2.fields.intervals[0].panel === "panel-1-1" && JSON.stringify(r2.fields.intervals[0].x) === "[5,10]" &&
+    r2.fields.intervals[1].panel === "panel-1-2" && JSON.stringify(r2.fields.intervals[1].x) === "[100,150]",
+    "VW-83 interval: a brush across facets reports one range per panel and no top-level interval");
+  const bandF = iF._test.intervalBand();
+  ok(bandF && bandF.x === 150 && bandF.w === 300 && bandF.y === 10 && bandF.h === 280,
+    "VW-83 interval: the band spans both facets' locked parts");
+  const r1 = iF._test.brushInterval({ x0: 450, y0: 50, x1: 600, y1: 150 }); // facet 2 + margin
+  ok(r1 && JSON.stringify(r1.keys) === '["r190"]' && JSON.stringify(r1.fields.interval.x) === "[150,200]" &&
+    r1.fields.intervals.length === 1 && iF._test.intervals().br.range.panel === "panel-1-2",
+    "VW-83 interval: a brush touching one facet keeps the top-level range, clipped to it");
+  const r0 = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 }); // the gap
+  ok(r0 && r0.keys.length === 0 && r0.fields.interval === undefined && r0.fields.intervals === undefined,
+    "VW-83 interval: a brush in the gap selects nothing and carries no range");
+}
 // filter_by + a discrete axis + Shiny read-back through real pointer events.
 {
   const calls = [];
@@ -5033,6 +5122,24 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   iSc._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   ok(!iSc._test.intervals().z && tOf(iSc, "cell-2-panel-1-1") === "matrix(1 0 0 1 0 0)",
     "bind = scales: resetting the zoom empties the selection and unbinds the detail");
+  // VW-83: under multi-panel axis zoom a band across both cells is drawn once
+  // per panel (each through its own transform), and a band in one cell once.
+  const iX = mountOD("vw83az", {
+    selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }],
+    conditions: [], filters: []
+  });
+  const rX = iX._test.brushInterval({ x0: 100, y0: 20, x1: 300, y1: 80 });
+  const bandsX = iX._test.intervalBands();
+  ok(rX && rX.fields.intervals.length === 2 && JSON.stringify(rX.fields.intervals[0].x) === "[50,100]" &&
+    JSON.stringify(rX.fields.intervals[1].x) === "[0,50]",
+    "VW-83: an axis-zoom brush across two cells takes each cell's own range");
+  ok(bandsX.length === 2 && bandsX[0].x === 100 && bandsX[0].w === 80 && bandsX[1].x === 220 && bandsX[1].w === 80,
+    "VW-83: the band is drawn once per cell, clipped to it (" + JSON.stringify(bandsX) + ")");
+  iX._test.brushInterval({ x0: 60, y0: 20, x1: 100, y1: 80 });
+  ok(iX._test.intervalBands().length === 1, "VW-83: a brush in one cell draws one band");
+  iX._test.brushInterval({ x0: 100, y0: 20, x1: 300, y1: 80 });
+  iX._test.clearSelection();
+  ok(iX._test.intervalBands().length === 0, "VW-83: clearing removes every band rect");
   window.Shiny = savedShiny; window.HTMLWidgets.shinyMode = savedMode;
 }
 

@@ -5181,23 +5181,57 @@
       }
       return out.x || out.y ? out : null;
     }
-    function brushDataFields(bb) {
-      const p = panelAt((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2);
-      if (!p) return {};
-      const d = dataRangeOf(p, bb.x0, bb.y0, bb.x1, bb.y1);
-      if (!d) return {};
-      const f = { panel: d.panel };
-      if (d.x) {
-        f.x0d = d.x[0];
-        f.x1d = d.x[1];
+    function brushPanels(bb) {
+      const hits = [];
+      if (ws.panels.length === 1) return { hits: [{ p: ws.panels[0], clip: bb }], primary: 0 };
+      let owner = null;
+      for (let i = 0; i < ws.panels.length; i++) {
+        const p = ws.panels[i];
+        const lx = Math.min(p.px0, p.px1), hx = Math.max(p.px0, p.px1);
+        const ly = Math.min(p.py0, p.py1), hy = Math.max(p.py0, p.py1);
+        const inside = bb.x0 >= lx && bb.x1 <= hx && bb.y0 >= ly && bb.y1 <= hy;
+        const clip = {
+          x0: Math.max(bb.x0, lx),
+          y0: Math.max(bb.y0, ly),
+          x1: Math.min(bb.x1, hx),
+          y1: Math.min(bb.y1, hy)
+        };
+        if (!inside && !(clip.x1 > clip.x0 && clip.y1 > clip.y0)) continue;
+        hits.push({ p, clip });
+        if (inside) owner = p;
       }
-      if (d.y) {
-        f.y0d = d.y[0];
-        f.y1d = d.y[1];
-      }
-      return f;
+      let primary = -1;
+      if (owner) {
+        for (let i = 0; i < hits.length; i++) if (hits[i].p === owner) primary = i;
+      } else if (hits.length === 1) primary = 0;
+      return { hits, primary };
     }
-    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushDataFields };
+    function brushDataFields(bb) {
+      const bp = brushPanels(bb);
+      const list = [];
+      let top = null;
+      for (let i = 0; i < bp.hits.length; i++) {
+        const c = bp.hits[i].clip;
+        const d = dataRangeOf(bp.hits[i].p, c.x0, c.y0, c.x1, c.y1);
+        if (!d) continue;
+        const f = { panel: d.panel };
+        if (d.x) {
+          f.x0d = d.x[0];
+          f.x1d = d.x[1];
+        }
+        if (d.y) {
+          f.y0d = d.y[0];
+          f.y1d = d.y[1];
+        }
+        list.push(f);
+        if (i === bp.primary) top = f;
+      }
+      if (!list.length) return {};
+      const out = top ? Object.assign({}, top) : {};
+      out.panels = list;
+      return out;
+    }
+    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields };
   }
 
   // srcts/types.ts
@@ -5536,7 +5570,7 @@
       if (!ws.crosshairLayer) return;
       const kids = Array.prototype.slice.call(ws.crosshairLayer.childNodes);
       for (let i = 0; i < kids.length; i++) {
-        if (kids[i] !== ws.intervalEl) ws.crosshairLayer.removeChild(kids[i]);
+        if (kids[i] !== ws.intervalEl && ws.intervalExtra.indexOf(kids[i]) < 0) ws.crosshairLayer.removeChild(kids[i]);
       }
     }
     function drawCrosshair(k, hm) {
@@ -5728,41 +5762,89 @@
       };
     }
     function applyIntervalBrush(rect) {
-      const p = ws.fx.panelAt((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2);
-      const sels = rectIntervalSels().filter((s) => {
+      const bp = ws.fx.brushPanels(rect);
+      const inCells = (s, p) => {
         const cells = s.cells != null ? asColumn(s.cells) : [];
-        return !cells.length || !p || p.cell == null || cells.indexOf(p.cell) >= 0;
+        return !cells.length || p.cell == null || cells.indexOf(p.cell) >= 0;
+      };
+      const sels = rectIntervalSels().filter((s) => {
+        if (!bp.hits.length) return true;
+        for (let i = 0; i < bp.hits.length; i++) if (inCells(s, bp.hits[i].p)) return true;
+        return false;
       });
       if (!sels.length) return null;
       const eligible = (k) => !ws.hiddenKeySet[k] && !ws.colorHiddenSet[k];
       ws.intervals = scalesIntervals();
       const union = [];
       const seen = {};
-      const ranges = {};
-      let band = rect;
-      for (let i = 0; i < sels.length; i++) {
-        const encs = selEncodings(sels[i]);
-        const locked = lockRect(p, rect, encs);
-        if (i === 0) band = locked;
-        const r = p ? intervalRangeOf(p, rect, encs) : null;
-        const ks = r ? intervalKeys(ws.elements, r).filter(eligible) : ws.fx.dropInert(ws.fx.brushKeysIn(locked));
-        ws.intervals[sels[i].name] = { keys: ks, range: r };
-        ranges[sels[i].name] = r;
+      const addTo = (out, had, ks) => {
         for (let j = 0; j < ks.length; j++) {
-          if (!seen[ks[j]]) {
-            seen[ks[j]] = true;
-            union.push(ks[j]);
+          if (!had[ks[j]]) {
+            had[ks[j]] = true;
+            out.push(ks[j]);
           }
         }
+      };
+      let band = rect;
+      let ranges0 = [];
+      let top0 = null;
+      for (let i = 0; i < sels.length; i++) {
+        const encs = selEncodings(sels[i]);
+        const hs = bp.hits.filter((h) => inCells(sels[i], h.p));
+        const owner = bp.primary >= 0 && inCells(sels[i], bp.hits[bp.primary].p) ? bp.hits[bp.primary] : null;
+        const primary = owner || (hs.length === 1 ? hs[0] : null);
+        const keys = [];
+        const kseen = {};
+        const ranges = [];
+        let top = null, biggest = null, area2 = -1;
+        let selBand = null;
+        if (!hs.length) {
+          addTo(keys, kseen, ws.fx.dropInert(ws.fx.brushKeysIn(rect)));
+          selBand = rect;
+        }
+        for (let h = 0; h < hs.length; h++) {
+          const p = hs[h].p, clip = hs[h].clip;
+          const locked = lockRect(p, clip, encs);
+          const r = intervalRangeOf(p, clip, encs);
+          const ks = r ? intervalKeys(ws.elements, r).filter(eligible) : ws.fx.dropInert(ws.fx.brushKeysIn(locked));
+          addTo(keys, kseen, ks);
+          if (r) {
+            ranges.push(r);
+            if (hs[h] === primary) top = r;
+            const a = (clip.x1 - clip.x0) * (clip.y1 - clip.y0);
+            if (a > area2) {
+              area2 = a;
+              biggest = r;
+            }
+          }
+          if (hs[h] === primary) selBand = locked;
+          else if (!primary) {
+            selBand = selBand ? {
+              x0: Math.min(selBand.x0, locked.x0),
+              y0: Math.min(selBand.y0, locked.y0),
+              x1: Math.max(selBand.x1, locked.x1),
+              y1: Math.max(selBand.y1, locked.y1)
+            } : locked;
+          }
+        }
+        ws.intervals[sels[i].name] = { keys, range: top || biggest };
+        addTo(union, seen, keys);
+        if (i === 0) {
+          band = selBand || rect;
+          ranges0 = ranges;
+          top0 = top;
+        }
       }
-      const first = sels[0].name;
-      const fields = { selection: first };
-      const r0 = ranges[first];
-      if (r0) {
+      const fields = { selection: sels[0].name };
+      const ivOf = (r) => {
         const iv = {};
-        if (r0.x) iv.x = r0.x.levels ? r0.x.levels : [r0.x.lo, r0.x.hi];
-        if (r0.y) iv.y = r0.y.levels ? r0.y.levels : [r0.y.lo, r0.y.hi];
-        fields.interval = iv;
+        if (r.x) iv.x = r.x.levels ? r.x.levels : [r.x.lo, r.x.hi];
+        if (r.y) iv.y = r.y.levels ? r.y.levels : [r.y.lo, r.y.hi];
+        return iv;
+      };
+      if (top0) fields.interval = ivOf(top0);
+      if (ranges0.length) {
+        fields.intervals = ranges0.map((r) => Object.assign({ panel: r.panel }, ivOf(r)));
       }
       drawIntervalBand(band);
       return { keys: union, band, fields };
@@ -5774,30 +5856,56 @@
     function placeIntervalBand() {
       const sb = ws.intervalBand;
       if (!ws.crosshairLayer || !sb) return;
-      let b = sb;
+      const parts = [];
       if (ws.fx.azMulti()) {
-        const a = ws.fx.azNearest((sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2);
-        if (a) {
+        const through = (a) => {
           const t = ws.fx.azT(a);
           const p = a.p;
-          b = {
+          return {
             x0: Math.max(Math.min(p.px0, p.px1), t.sx * sb.x0 + t.tx),
             x1: Math.min(Math.max(p.px0, p.px1), t.sx * sb.x1 + t.tx),
             y0: Math.max(Math.min(p.py0, p.py1), t.sy * sb.y0 + t.ty),
             y1: Math.min(Math.max(p.py0, p.py1), t.sy * sb.y1 + t.ty)
           };
+        };
+        const over = [];
+        let owner = null;
+        for (let i = 0; i < ws.azPanels.length; i++) {
+          const p = ws.azPanels[i].p;
+          const lx = Math.min(p.px0, p.px1), hx = Math.max(p.px0, p.px1);
+          const ly = Math.min(p.py0, p.py1), hy = Math.max(p.py0, p.py1);
+          if (sb.x0 >= lx && sb.x1 <= hx && sb.y0 >= ly && sb.y1 <= hy) owner = ws.azPanels[i];
+          if (Math.min(sb.x1, hx) > Math.max(sb.x0, lx) && Math.min(sb.y1, hy) > Math.max(sb.y0, ly)) over.push(ws.azPanels[i]);
         }
+        if (!owner && over.length > 1) {
+          for (let i = 0; i < over.length; i++) parts.push(through(over[i]));
+        } else {
+          const a = owner || ws.fx.azNearest((sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2);
+          parts.push(a ? through(a) : sb);
+        }
+      } else parts.push(sb);
+      const rects = [];
+      for (let i = 0; i < parts.length; i++) {
+        let el = i === 0 ? ws.intervalEl : ws.intervalExtra[i - 1];
+        if (!el) {
+          el = document.createElementNS(SVGNS, "rect");
+          el.setAttribute("class", "vellumwidget-interval");
+          el.setAttribute("vector-effect", "non-scaling-stroke");
+        }
+        if (el.parentNode !== ws.crosshairLayer) ws.crosshairLayer.appendChild(el);
+        const b = parts[i];
+        el.setAttribute("x", String(b.x0));
+        el.setAttribute("y", String(b.y0));
+        el.setAttribute("width", String(Math.max(0, b.x1 - b.x0)));
+        el.setAttribute("height", String(Math.max(0, b.y1 - b.y0)));
+        rects.push(el);
       }
-      if (!ws.intervalEl) {
-        ws.intervalEl = document.createElementNS(SVGNS, "rect");
-        ws.intervalEl.setAttribute("class", "vellumwidget-interval");
-        ws.intervalEl.setAttribute("vector-effect", "non-scaling-stroke");
+      ws.intervalEl = rects[0];
+      for (let i = parts.length - 1; i < ws.intervalExtra.length; i++) {
+        const el = ws.intervalExtra[i];
+        if (el.parentNode) el.parentNode.removeChild(el);
       }
-      if (ws.intervalEl.parentNode !== ws.crosshairLayer) ws.crosshairLayer.appendChild(ws.intervalEl);
-      ws.intervalEl.setAttribute("x", String(b.x0));
-      ws.intervalEl.setAttribute("y", String(b.y0));
-      ws.intervalEl.setAttribute("width", String(Math.max(0, b.x1 - b.x0)));
-      ws.intervalEl.setAttribute("height", String(Math.max(0, b.y1 - b.y0)));
+      ws.intervalExtra = rects.slice(1);
     }
     function clearIntervals() {
       const keep = scalesIntervals();
@@ -5805,6 +5913,11 @@
       ws.intervals = keep;
       ws.intervalBand = null;
       if (ws.intervalEl && ws.intervalEl.parentNode) ws.intervalEl.parentNode.removeChild(ws.intervalEl);
+      for (let i = 0; i < ws.intervalExtra.length; i++) {
+        const el = ws.intervalExtra[i];
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }
+      ws.intervalExtra = [];
       return had;
     }
     return { applyIntervalBrush, placeIntervalBand, clearIntervals };
@@ -10085,6 +10198,7 @@ void main() {
       ws.lastBrush = null;
       ws.intervals = {};
       ws.intervalEl = null;
+      ws.intervalExtra = [];
       ws.intervalBand = null;
       ws.mode = "brush";
       ws.group = ws.opts.group || null;
@@ -11156,6 +11270,7 @@ void main() {
       activeCell: null,
       intervalEl: null,
       intervalBand: null,
+      intervalExtra: [],
       lassoPts: [],
       lassoEl: null,
       selfToken: {},
@@ -11357,6 +11472,16 @@ void main() {
               w: parseFloat(ws.intervalEl.getAttribute("width") || "NaN"),
               h: parseFloat(ws.intervalEl.getAttribute("height") || "NaN")
             };
+          },
+          // every band rect (several when a band spans axis-zoomed panels, VW-83)
+          intervalBands: function() {
+            const els = (ws.intervalEl ? [ws.intervalEl] : []).concat(ws.intervalExtra);
+            return els.filter((e) => !!e.parentNode).map((e) => ({
+              x: parseFloat(e.getAttribute("x") || "NaN"),
+              y: parseFloat(e.getAttribute("y") || "NaN"),
+              w: parseFloat(e.getAttribute("width") || "NaN"),
+              h: parseFloat(e.getAttribute("height") || "NaN")
+            }));
           },
           clearSelection: ws.fx.clearSelection,
           brushDataFields: ws.fx.brushDataFields,

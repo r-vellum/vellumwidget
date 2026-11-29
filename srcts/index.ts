@@ -193,6 +193,14 @@ HTMLWidgets.widget({
             w: parseFloat(ws.intervalEl.getAttribute("width") || "NaN"), h: parseFloat(ws.intervalEl.getAttribute("height") || "NaN")
           };
         },
+        // every band rect (several when a band spans axis-zoomed panels, VW-83)
+        intervalBands: function () {
+          const els = (ws.intervalEl ? [ws.intervalEl] : []).concat(ws.intervalExtra);
+          return els.filter((e) => !!e.parentNode).map((e) => ({
+            x: parseFloat(e.getAttribute("x") || "NaN"), y: parseFloat(e.getAttribute("y") || "NaN"),
+            w: parseFloat(e.getAttribute("width") || "NaN"), h: parseFloat(e.getAttribute("height") || "NaN")
+          }));
+        },
         clearSelection: ws.fx.clearSelection,
         brushDataFields: ws.fx.brushDataFields,
         hasNavigator: function () { return !!ws.navEl; },

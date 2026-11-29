@@ -14,7 +14,7 @@ export function coordsFeature(
   WidgetFns,
   "currentViewBox" | "toUser" | "toView" | "toAnchor" | "azNearest" | "azT" | "azMulti"
   | "fmtPan" | "calibrateXform" | "sceneToClient" | "clientToScene" | "panelAt" | "dataRangeOf"
-  | "brushDataFields"
+  | "brushDataFields" | "brushPanels"
 > {
  // crosstalk filter handle
 
@@ -298,19 +298,63 @@ export function coordsFeature(
     return (out.x || out.y) ? out : null;
   }
 
-  // Data-space fields to attach to a `_brush` event for a device-px region:
-  // `panel` + `x0d,x1d,y0d,y1d` (data-space bounds), or `{}` when no panel scale
-  // applies (raw scene, non-cartesian, or an ambiguous multi-panel region).
-  function brushDataFields(bb: Bbox): Record<string, number | string> {
-    const p = panelAt((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2);
-    if (!p) return {};
-    const d = dataRangeOf(p, bb.x0, bb.y0, bb.x1, bb.y1);
-    if (!d) return {};
-    const f: Record<string, number | string> = { panel: d.panel };
-    if (d.x) { f.x0d = d.x[0]; f.x1d = d.x[1]; }
-    if (d.y) { f.y0d = d.y[0]; f.y1d = d.y[1]; }
-    return f;
+  // The panels a device-px rect covers, in drawing order, each with the part of
+  // the rect inside it (VW-83), and the index in `hits` of the one panel the rect
+  // belongs to, or -1 when that is ambiguous. A single-panel scene keeps the
+  // whole rect, even past the panel edge (the original contract, as `_zoom`).
+  // With several panels the owner is the topmost panel holding the whole rect
+  // (so a brush inside an inset belongs to the inset, not the base under it),
+  // else the only panel the rect touches. Before, the panel under the rect's
+  // centre took the whole rect: a centre in a gap gave nothing, and a centre in
+  // one cell stretched that cell's scale across its neighbours.
+  function brushPanels(bb: Bbox): { hits: { p: PanelInfo; clip: Bbox }[]; primary: number } {
+    const hits: { p: PanelInfo; clip: Bbox }[] = [];
+    if (ws.panels.length === 1) return { hits: [{ p: ws.panels[0], clip: bb }], primary: 0 };
+    let owner: PanelInfo | null = null;
+    for (let i = 0; i < ws.panels.length; i++) {
+      const p = ws.panels[i];
+      const lx = Math.min(p.px0, p.px1), hx = Math.max(p.px0, p.px1);
+      const ly = Math.min(p.py0, p.py1), hy = Math.max(p.py0, p.py1);
+      const inside = bb.x0 >= lx && bb.x1 <= hx && bb.y0 >= ly && bb.y1 <= hy;
+      const clip = {
+        x0: Math.max(bb.x0, lx), y0: Math.max(bb.y0, ly),
+        x1: Math.min(bb.x1, hx), y1: Math.min(bb.y1, hy)
+      };
+      if (!inside && !(clip.x1 > clip.x0 && clip.y1 > clip.y0)) continue;
+      hits.push({ p: p, clip: clip });
+      if (inside) owner = p; // the last (topmost) holder wins
+    }
+    let primary = -1;
+    if (owner) {
+      for (let i = 0; i < hits.length; i++) if (hits[i].p === owner) primary = i;
+    } else if (hits.length === 1) primary = 0;
+    return { hits: hits, primary: primary };
   }
 
-  return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushDataFields };
+  // Data-space fields to attach to a `_brush` event for a device-px region:
+  // `panels`, one entry per panel the region covers (`panel` + data-space
+  // `x0d,x1d,y0d,y1d` of the part inside it), plus those fields at the top level
+  // when the region belongs to one panel (see brushPanels()); `{}` when no panel
+  // scale applies (raw scene, non-cartesian, a region in a gap between panels).
+  function brushDataFields(bb: Bbox): Record<string, unknown> {
+    const bp = brushPanels(bb);
+    const list: Record<string, number | string>[] = [];
+    let top: Record<string, number | string> | null = null;
+    for (let i = 0; i < bp.hits.length; i++) {
+      const c = bp.hits[i].clip;
+      const d = dataRangeOf(bp.hits[i].p, c.x0, c.y0, c.x1, c.y1);
+      if (!d) continue;
+      const f: Record<string, number | string> = { panel: d.panel };
+      if (d.x) { f.x0d = d.x[0]; f.x1d = d.x[1]; }
+      if (d.y) { f.y0d = d.y[0]; f.y1d = d.y[1]; }
+      list.push(f);
+      if (i === bp.primary) top = f;
+    }
+    if (!list.length) return {};
+    const out: Record<string, unknown> = top ? Object.assign({}, top) : {};
+    out.panels = list;
+    return out;
+  }
+
+  return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields };
 }

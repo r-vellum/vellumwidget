@@ -220,6 +220,9 @@ export interface WidgetState {
   activeCell: string | null;
   intervalEl: SVGRectElement | null; // the persistent brush band (in crosshairLayer)
   intervalBand: Bbox | null; // that band in scene (device-px) coords
+  // Further band rects when the band spans several axis-zoomed panels, one per
+  // panel through its own transform (VW-83); `intervalEl` is the first.
+  intervalExtra: SVGRectElement[];
   lassoPts: Pt[]; // in-progress lasso path (user/viewBox coords)
   lassoEl: SVGPolygonElement | null; // the drawn lasso outline (in crosshairLayer)
   // Linking state.
@@ -280,7 +283,8 @@ export interface WidgetFns {
   azMulti: () => boolean;
   azNearest: (x: number, y: number) => AzPanel | null;
   azT: (a: AzPanel) => PanTransform;
-  brushDataFields: (bb: Bbox) => Record<string, number | string>;
+  brushDataFields: (bb: Bbox) => Record<string, unknown>;
+  brushPanels: (bb: Bbox) => { hits: { p: PanelInfo; clip: Bbox }[]; primary: number };
   brushKeysIn: (rect: Bbox) => string[];
   brushSelectable: (keys: string[], region: Bbox | Pt[]) => string[];
   buildColorbar: () => void;
@@ -522,6 +526,7 @@ export function createState(el: HTMLElement): WidgetState {
     activeCell: null,
     intervalEl: null,
     intervalBand: null,
+    intervalExtra: [],
     lassoPts: [],
     lassoEl: null,
     selfToken: {},

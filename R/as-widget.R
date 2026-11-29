@@ -2657,12 +2657,22 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     marks' `data_id`s without their cell prefix, and `elements` lists the
 #'     brushed marks' own keys (a series key for a line, as in
 #'     `_click$element`). When the plot carries a cartesian
-#'     scale (a `vellumplot` plot), it *also* carries the region's **data-space**
-#'     bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the plot declares a
+#'     scale (a `vellumplot` plot), it *also* carries `panels`, one entry per
+#'     panel the region covers, each `list(panel=, x0d=, y0d=, x1d=, y1d=)`: the
+#'     **data-space** bounds of the part of the region inside that panel,
+#'     through that panel's own scales. When the region belongs to one panel
+#'     (it touches only that panel, or lies wholly inside it, such as an inset),
+#'     that panel's `panel` and `x0d,y0d,x1d,y1d` are also given at the top
+#'     level; a region across several facets or composition cells has only
+#'     `panels`, and one in the gap between panels has no data-space fields. A
+#'     single-panel plot keeps the whole region at the top level, even where it
+#'     runs past the panel edge. When the plot declares a
 #'     `vellumplot::select_interval()`, it also carries `selection` (the
-#'     selection's name) and `interval` (per encoding, the brushed data range
-#'     `c(lo, hi)`, or the brushed levels on a discrete axis), and clearing the
-#'     brush sets it to `NULL`. An event input.}
+#'     selection's name), `intervals` (one entry per panel the region covers,
+#'     `list(panel=, x=, y=)`, each encoding's brushed data range `c(lo, hi)`,
+#'     or the brushed levels on a discrete axis) and, when the region belongs
+#'     to one panel, that panel's ranges as `interval`. Clearing the brush sets
+#'     it to `NULL`. An event input.}
 #'   \item{`input$plot_colorfilter`}{A length-2 numeric `c(lo, hi)` — the value
 #'     range selected on a continuous colorbar (see the interactive colorbar
 #'     filter); `NULL` when the full range is shown. State input.}

@@ -73,12 +73,22 @@ row's key), and never a legend swatch's. In a composition they are the
 marks' \code{data_id}s without their cell prefix, and \code{elements} lists the
 brushed marks' own keys (a series key for a line, as in
 \verb{_click$element}). When the plot carries a cartesian
-scale (a \code{vellumplot} plot), it \emph{also} carries the region's \strong{data-space}
-bounds \verb{x0d,y0d,x1d,y1d} and the \code{panel} name. When the plot declares a
+scale (a \code{vellumplot} plot), it \emph{also} carries \code{panels}, one entry per
+panel the region covers, each \code{list(panel=, x0d=, y0d=, x1d=, y1d=)}: the
+\strong{data-space} bounds of the part of the region inside that panel,
+through that panel's own scales. When the region belongs to one panel
+(it touches only that panel, or lies wholly inside it, such as an inset),
+that panel's \code{panel} and \verb{x0d,y0d,x1d,y1d} are also given at the top
+level; a region across several facets or composition cells has only
+\code{panels}, and one in the gap between panels has no data-space fields. A
+single-panel plot keeps the whole region at the top level, even where it
+runs past the panel edge. When the plot declares a
 \code{vellumplot::select_interval()}, it also carries \code{selection} (the
-selection's name) and \code{interval} (per encoding, the brushed data range
-\code{c(lo, hi)}, or the brushed levels on a discrete axis), and clearing the
-brush sets it to \code{NULL}. An event input.}
+selection's name), \code{intervals} (one entry per panel the region covers,
+\code{list(panel=, x=, y=)}, each encoding's brushed data range \code{c(lo, hi)},
+or the brushed levels on a discrete axis) and, when the region belongs
+to one panel, that panel's ranges as \code{interval}. Clearing the brush sets
+it to \code{NULL}. An event input.}
 \item{\code{input$plot_colorfilter}}{A length-2 numeric \code{c(lo, hi)} — the value
 range selected on a continuous colorbar (see the interactive colorbar
 filter); \code{NULL} when the full range is shown. State input.}

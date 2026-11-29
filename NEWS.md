@@ -2,6 +2,21 @@
 
 ## Bug fixes
 
+* A brush over several panels (facets or composition cells) reports a
+  data-space range for each panel it covers (VW-83). `input$<id>_brush`
+  gains `panels`, one `list(panel=, x0d=, y0d=, x1d=, y1d=)` per panel,
+  each the part of the brush inside that panel through its own scales. The
+  top-level `panel` and `x0d`..`y1d` are kept only when the brush belongs
+  to one panel (it lies inside it or touches no other). Before, the panel
+  under the brush centre took the whole rectangle: a centre in the gap
+  between panels gave no data fields, and a centre in one cell stretched
+  its scale across the neighbour (`x1d = 16.5` on a 0 to 10 axis). A
+  `select_interval()` brush works the same way: its members come from
+  each panel's own range, the event carries `intervals` (one range per
+  panel), and `interval` only when one panel owns the brush; under
+  axis-aware zoom its band is drawn in each panel it covers. A
+  single-panel plot reports as before, plus the one-entry `panels`.
+
 * `as_widget()` now stops with an error when the plot's interaction
   declarations are invalid, such as a `condition()` or filter on a
   selection that no plot declares, or one selection name declared with

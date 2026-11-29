@@ -64,7 +64,7 @@ data by that key.
 | `input$plot_selected` | character vector of selected keys (`character(0)` if none) | state |
 | `input$plot_click` | `list(key=)` — `key` is `NULL` for an empty-space click | event |
 | `input$plot_hover` | the hovered key, or `NULL` on leave | state |
-| `input$plot_brush` | `list(keys=, x0=, y0=, x1=, y1=)` — keys + region rectangle (device px); a lasso adds `lasso=TRUE`; a cartesian plot adds data-space bounds `x0d,y0d,x1d,y1d` + `panel` | event |
+| `input$plot_brush` | `list(keys=, x0=, y0=, x1=, y1=)` — keys + region rectangle (device px); a lasso adds `lasso=TRUE`; a cartesian plot adds `panels`, one `list(panel=, x0d=, y0d=, x1d=, y1d=)` per panel the region covers (the data-space bounds of its part in that panel), and the same `panel` + `x0d,y0d,x1d,y1d` at the top level when the region belongs to one panel | event |
 | `input$plot_zoom` | `list(x=, y=, w=, h=, zoomed=)` — the current view (viewBox, device px) + a zoomed flag; a cartesian plot adds `panels`, keyed by panel id, each `list(x=, y=, panel=)` (that panel's visible range in data coordinates; facets zoom per panel); a single-panel plot also keeps `data`, the same range | state |
 | `input$plot_colorfilter` | `c(lo, hi)` — value range selected on a continuous colorbar; `NULL` at the full range | state |
 
@@ -76,6 +76,23 @@ the numeric epoch (days for `Date`, seconds for `POSIXct`) — map back with
 `as.Date()` / `.POSIXct()`. A discrete axis reports fractional band positions, and
 an axis with a custom `scales::transform_*()` (beyond identity / log10 / sqrt /
 reverse) is omitted from the data-space fields.
+
+In a faceted plot or a composition the brush can cover several panels, each
+with its own scales. `input$plot_brush$panels` then lists every panel it
+touches, with the bounds of the part inside that panel, so a brush across two
+facets with free scales reports two ranges. The top-level `x0d`/… and `panel`
+are present only when the brush belongs to one panel (it lies inside it, or
+touches no other); a brush in the gap between panels reports none. A declared
+`select_interval()` does the same: `intervals` holds the range per panel, and
+`interval` the single panel's range.
+
+```r
+observeEvent(input$plot_brush, {
+  for (p in input$plot_brush$panels) {
+    message(p$panel, ": x ", p$x0d, " to ", p$x1d)
+  }
+})
+```
 
 **State vs event.** *State* inputs (`_selected`, `_hover`, `_zoom`) update only
 when the value changes, so re-selecting the same set (or settling on the same
