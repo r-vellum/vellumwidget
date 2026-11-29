@@ -99,14 +99,35 @@ id. All values are the element **data keys** (the `data_id` a
   marks' `data_id`s without their cell prefix, and `elements` lists the
   brushed marks' own keys (a series key for a line, as in
   `_click$element`). When the plot carries a cartesian scale (a
-  `vellumplot` plot), it *also* carries the region's **data-space**
-  bounds `x0d,y0d,x1d,y1d` and the `panel` name. When the plot declares
-  a
+  `vellumplot` plot), it *also* carries `panels`, one entry per panel
+  the region covers, each `list(panel=, x0d=, y0d=, x1d=, y1d=)`: the
+  **data-space** bounds of the part of the region inside that panel,
+  through that panel's own scales (and its current zoom). When one panel
+  owns the region, that panel's `panel` and `x0d,y0d,x1d,y1d` are also
+  given at the top level. A panel owns the region when it is the topmost
+  panel holding all of it (such as an inset), or the only panel it
+  touches. Panels under the owner are left out: a brush inside an inset
+  never reaches the plot beneath it. A region across several facets or
+  composition cells has only `panels`, and one in the gap between panels
+  has no data-space fields. With several panels, the part of a region
+  that runs into the margin is clipped off; a single-panel plot keeps
+  the whole region at the top level and extrapolates its scales past the
+  panel edge. When the plot declares a
   [`vellumplot::select_interval()`](https://r-vellum.github.io/vellumplot/reference/select_interval.html),
-  it also carries `selection` (the selection's name) and `interval` (per
-  encoding, the brushed data range `c(lo, hi)`, or the brushed levels on
-  a discrete axis), and clearing the brush sets it to `NULL`. An event
-  input.
+  the event also carries `selection` (the selection's name), `intervals`
+  (one `list(panel=, x=, y=)` per panel, each encoding's brushed data
+  range `c(lo, hi)`, or the brushed levels on a discrete axis) and, when
+  a panel owns the brush, that panel's ranges as `interval`: `interval`
+  and the top-level `panel` are always present together and describe the
+  same panel. An owned brush selects by data value across every panel,
+  as a linked brush does; a brush shared by several panels applies each
+  panel's range only to the marks drawn in that panel. A brush owned by
+  a panel in a cell that does not register the selection leaves it
+  alone. The range a
+  [`vellumplot::bind_scale()`](https://r-vellum.github.io/vellumplot/reference/bind_scale.html)
+  follows is the owner's; for a shared brush, the panel holding the
+  largest part of it (the first drawn on a tie). Clearing the brush sets
+  the input to `NULL`. An event input.
 
 - `input$plot_colorfilter`:
 

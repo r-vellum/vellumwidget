@@ -175,9 +175,11 @@ an empty-space click</td>
 <td>
 <code>list(keys=, x0=, y0=, x1=, y1=)</code> — keys + region
 rectangle (device px); a lasso adds <code>lasso=TRUE</code>; a cartesian
-plot adds data-space bounds <code>x0d,y0d,x1d,y1d</code> +
-<code>panel</code>
-</td>
+plot adds <code>panels</code>, one
+<code>list(panel=, x0d=, y0d=, x1d=, y1d=)</code> per panel the region
+covers (the data-space bounds of its part in that panel), and the same
+<code>panel</code> + <code>x0d,y0d,x1d,y1d</code> at the top level when
+the region belongs to one panel</td>
 <td>event</td>
 </tr>
 <tr class="odd">
@@ -212,6 +214,32 @@ for <code>Date</code>, seconds for <code>POSIXct</code>) — map back with
 reports fractional band positions, and an axis with a custom
 <code>scales::transform_*()</code> (beyond identity / log10 / sqrt /
 reverse) is omitted from the data-space fields.</p>
+<p>In a faceted plot or a composition the brush can cover several
+panels, each with its own scales. <code>input$plot_brush$panels</code>
+then lists every panel it touches, with the bounds of the part inside
+that panel (through its current zoom), so a brush across two facets with
+free scales reports two ranges. The top-level <code>x0d</code>/… and
+<code>panel</code> are present only when one panel owns the brush: the
+topmost panel holding all of it, such as an inset, or the only panel it
+touches. Panels under the owner are left out. A brush in the gap between
+panels reports no data-space fields, and with several panels the part of
+a brush in the margin is clipped off (a single-panel plot extrapolates
+instead).</p>
+<p>A declared <code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">select_interval()</a></code> follows the same rule.
+<code>intervals</code> holds the range per panel, and
+<code>interval</code> the owner’s range, present exactly when the
+top-level <code>panel</code> is. An owned brush selects by data value in
+every panel, as a linked brush does. A brush shared by several panels
+applies each panel’s range only to that panel’s marks, so free facet
+scales do not leak into one another. A <code><a href="https://r-vellum.github.io/vellumplot/reference/bind_scale.html" class="external-link">bind_scale()</a></code> follows
+the owner’s range, or for a shared brush the panel holding most of it
+(the first drawn on a tie).</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/observeEvent.html" class="external-link">observeEvent</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">plot_brush</span>, <span class="op">{</span></span>
+<span>  <span class="kw">for</span> <span class="op">(</span><span class="va">p</span> <span class="kw">in</span> <span class="va">input</span><span class="op">$</span><span class="va">plot_brush</span><span class="op">$</span><span class="va">panels</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">panel</span>, <span class="st">": x "</span>, <span class="va">p</span><span class="op">$</span><span class="va">x0d</span>, <span class="st">" to "</span>, <span class="va">p</span><span class="op">$</span><span class="va">x1d</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 <p><strong>State vs event.</strong> <em>State</em> inputs
 (<code>_selected</code>, <code>_hover</code>, <code>_zoom</code>) update
 only when the value changes, so re-selecting the same set (or settling
@@ -225,19 +253,19 @@ even a repeat; pair them with <code><a href="https://rdrr.io/pkg/shiny/man/obser
 </h2>
 <p>Because everything is keyed, the common patterns are one-liners.
 Filter a table to the brushed points:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">output</span><span class="op">$</span><span class="va">table</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/renderTable.html" class="external-link">renderTable</a></span><span class="op">(</span><span class="op">{</span></span>
 <span>  <span class="va">keys</span> <span class="op">&lt;-</span> <span class="va">input</span><span class="op">$</span><span class="va">plot_brush</span><span class="op">$</span><span class="va">keys</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">keys</span><span class="op">)</span><span class="op">)</span> <span class="va">mtcars</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">mtcars</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">keys</span>, <span class="op">]</span> <span class="kw">else</span> <span class="va">mtcars</span><span class="op">[</span><span class="fl">0</span>, <span class="op">]</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 <p>Show the hovered car:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">output</span><span class="op">$</span><span class="va">detail</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/renderPrint.html" class="external-link">renderText</a></span><span class="op">(</span><span class="op">{</span></span>
 <span>  <span class="va">k</span> <span class="op">&lt;-</span> <span class="va">input</span><span class="op">$</span><span class="va">plot_hover</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">k</span><span class="op">)</span><span class="op">)</span> <span class="st">"Hover a point"</span> <span class="kw">else</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">k</span>, <span class="st">"-"</span>, <span class="va">mtcars</span><span class="op">[</span><span class="va">k</span>, <span class="st">"hp"</span><span class="op">]</span>, <span class="st">"hp"</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 <p>Respond to each click:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/observeEvent.html" class="external-link">observeEvent</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">plot_click</span>, <span class="op">{</span></span>
 <span>  <span class="va">key</span> <span class="op">&lt;-</span> <span class="va">input</span><span class="op">$</span><span class="va">plot_click</span><span class="op">$</span><span class="va">key</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">key</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/showNotification.html" class="external-link">showNotification</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"clicked"</span>, <span class="va">key</span><span class="op">)</span><span class="op">)</span></span>
@@ -294,7 +322,7 @@ very same identifiers you get back through
 <code>input$plot_selected</code>. For example, a
 <code>selectInput</code> that highlights cars on the plot, and a button
 that clears everything:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ui</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/fluidPage.html" class="external-link">fluidPage</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/selectInput.html" class="external-link">selectInput</a></span><span class="op">(</span><span class="st">"pick"</span>, <span class="st">"Highlight"</span>, choices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">mtcars</span><span class="op">)</span>, multiple <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>  <span class="fu"><a href="https://rdrr.io/pkg/shiny/man/actionButton.html" class="external-link">actionButton</a></span><span class="op">(</span><span class="st">"reset"</span>, <span class="st">"Reset"</span><span class="op">)</span>,</span>
