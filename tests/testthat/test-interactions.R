@@ -379,3 +379,29 @@ test_that("each composition cell's panel carries its gridline flags (VW-66)", {
   expect_identical(p[[2]]$x$grid, list(major = FALSE, minor = FALSE))
   expect_identical(p[[2]]$y$grid, list(major = FALSE, minor = FALSE))
 })
+
+test_that("invalid interaction declarations are errors, not dropped (VP-206)", {
+  skip_if_not_installed("vellumplot")
+  pc <- vellumplot::vplot(mtcars) |>
+    vellumplot::mark_point(
+      x = wt,
+      y = mpg,
+      color = vellumplot::condition("s", factor(cyl), "grey")
+    )
+  # one name declared two ways (an error from vellumplot > 0.25.1, VP-206)
+  if (exists(".check_selection_conflicts", asNamespace("vellumplot"))) {
+    expect_error(
+      as_widget(vellumplot::hconcat(
+        pc |> vellumplot::select_point("s"),
+        pc |> vellumplot::select_point("s", on = "hover")
+      )),
+      "interaction declarations are invalid"
+    )
+  }
+  # a condition on a selection nobody declares
+  expect_error(as_widget(pc), "interaction declarations are invalid")
+  # a valid one still ships its block, a raw scene none
+  w <- as_widget(pc |> vellumplot::select_point("s"))
+  expect_length(w$x$interactions$selections, 1L)
+  expect_null(as_widget(vellum::vl_scene(2, 2))$x$interactions)
+})
