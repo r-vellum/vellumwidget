@@ -9972,6 +9972,7 @@ void main() {
     if (isFinite(fo) && fo < 0.5) return null;
     return c;
   }
+  var PLOT_BG_SHAPE = ["path", "rect"].map((t) => '[data-vellum-panel="plot-background"] ' + t + ', [data-vellum-panel$="-plot-background"] ' + t).join(", ");
   function sceneBackgrounds(svg) {
     let panel = opaqueFill(svg.querySelector("[data-vw-panel-bg]"));
     if (!panel) {
@@ -9979,7 +9980,7 @@ void main() {
       const first = pan ? pan.firstElementChild : null;
       if (first && !first.getAttribute("role") && /^(path|rect)$/i.test(first.tagName)) panel = opaqueFill(first);
     }
-    let plot = opaqueFill(svg.querySelector('[data-vellum-panel="plot-background"] path, [data-vellum-panel="plot-background"] rect'));
+    let plot = opaqueFill(svg.querySelector(PLOT_BG_SHAPE));
     if (!plot) {
       for (let i = 0; i < svg.children.length && !plot; i++) {
         const c = svg.children[i];

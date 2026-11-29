@@ -56,7 +56,13 @@ export function opaqueFill(n: Element | null): number[] | null {
 // The panel and plot backgrounds of a vellum scene. The panel background is the
 // un-roled shape vellumplot draws first in each pan group (moved just before it
 // under axis zoom, tagged data-vw-panel-bg); the plot background is the
-// plot-background group's shape, else the device rect at the top of the svg.
+// plot-background group's shape (the first in document order: a lone plot's
+// "plot-background", or a composition cell's / inset's scoped
+// "cell-2-plot-background", VP-222), else the device rect at the top of the svg.
+const PLOT_BG_SHAPE = ["path", "rect"]
+  .map((t) => '[data-vellum-panel="plot-background"] ' + t + ', [data-vellum-panel$="-plot-background"] ' + t)
+  .join(", ");
+
 export function sceneBackgrounds(svg: Element): { panel: number[] | null; plot: number[] | null } {
   let panel = opaqueFill(svg.querySelector("[data-vw-panel-bg]"));
   if (!panel) {
@@ -64,7 +70,7 @@ export function sceneBackgrounds(svg: Element): { panel: number[] | null; plot: 
     const first = pan ? pan.firstElementChild : null;
     if (first && !first.getAttribute("role") && /^(path|rect)$/i.test(first.tagName)) panel = opaqueFill(first);
   }
-  let plot = opaqueFill(svg.querySelector('[data-vellum-panel="plot-background"] path, [data-vellum-panel="plot-background"] rect'));
+  let plot = opaqueFill(svg.querySelector(PLOT_BG_SHAPE));
   if (!plot) {
     for (let i = 0; i < svg.children.length && !plot; i++) {
       const c = svg.children[i];

@@ -5382,6 +5382,27 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     "VW-20: no OS-scheme rule restyles the selection any more");
 }
 
+// ============ VP-222: a composition cell's scoped plot background ============
+// vellumplot names a composition cell's plot background "cell-<k>-plot-background";
+// sceneBackgrounds() finds the first one, as it finds a lone plot's.
+{
+  const T = window.__vellumwidgetTest;
+  const bg = (inner) => {
+    const d = document.createElement("div");
+    d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
+      '<rect width="200" height="100" fill="#ffffff"/>' + inner + "</svg>";
+    return T.sceneBackgrounds(d.firstChild).plot;
+  };
+  const shape = (name, fill) =>
+    '<g data-vellum-panel="' + name + '"><g role="presentation"><path d="M0 0h1v1z" fill="' + fill + '"/></g></g>';
+  ok(JSON.stringify(bg(shape("cell-1-plot-background", "#0d1121") + shape("cell-2-plot-background", "#ff0000"))) === "[13,17,33,1]",
+    "VP-222: the first cell-scoped plot background is the plot background");
+  ok(JSON.stringify(bg(shape("plot-background", "#0d1121"))) === "[13,17,33,1]",
+    "VP-222: a lone plot's unscoped plot background is still found");
+  ok(JSON.stringify(bg(shape("cell-1-panel-1-1", "#0d1121"))) === "[255,255,255,1]",
+    "VP-222: without a plot background the device rect is used");
+}
+
 // ============ VW-14: split render in raster mode ============
 // Raster mode with vellum's split render ships SVG furniture plus a PNG of the
 // keyed marks (`marks`), which the runtime places in each panel's pan group so

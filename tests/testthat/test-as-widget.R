@@ -947,6 +947,36 @@ test_that("raster mode uses the split render when vellum has it (VW-14)", {
   expect_match(wr$x$marks$href, "^data:image/png;base64,")
 })
 
+test_that("every legend panel stays in the furniture (VW-84, VP-222)", {
+  # a legend is any panel with a "legend" name segment, scoped or not
+  el <- data.frame(
+    key = c("a", "b", "s1", "s2", "s3", "s4", "s5", "c"),
+    panel = c(
+      "panel-1-1",
+      "cell-2-panel-1-1",
+      "legend",
+      "legend-bottom",
+      "legend-panel-1-2",
+      "cell-2-legend",
+      "cell-1-inset-1-legend-inside",
+      "cell-1-inset-1-panel-1-1"
+    )
+  )
+  expect_identical(
+    .scene_panel_names(list(elements = el)),
+    c("panel-1-1", "cell-2-panel-1-1", "cell-1-inset-1-panel-1-1")
+  )
+  # a legend placed off the theme position ("legend-bottom") is not a data panel
+  skip_if_not(.split_render_supported(), "vellum without the split render")
+  d <- data.frame(x = 1:20, y = 1:20, g = rep(c("a", "b"), 10), id = 1:20)
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_point(x = x, y = y, color = g, data_id = id) |>
+    vellumplot::guides(color = vellumplot::guide_legend(position = "bottom"))
+  w <- as_widget(p, render = render_options(mode = "raster"))
+  expect_identical(as.character(w$x$marks$panels), "panel-1-1")
+  expect_match(w$x$svg, 'data-key="legend:', fixed = TRUE)
+})
+
 test_that("raster mode falls back to one image with an older vellum (VW-14)", {
   local_single_raster()
   df <- data.frame(x = 1:30, y = 1:30, id = 1:30)
