@@ -107,7 +107,7 @@ export function hoverFeature(
     // Keep the persistent interval-selection band; it is cleared with its selection.
     const kids = Array.prototype.slice.call(ws.crosshairLayer.childNodes) as Node[];
     for (let i = 0; i < kids.length; i++) {
-      if (kids[i] !== ws.intervalEl) ws.crosshairLayer.removeChild(kids[i]);
+      if (kids[i] !== ws.intervalEl && ws.intervalExtra.indexOf(kids[i] as SVGRectElement) < 0) ws.crosshairLayer.removeChild(kids[i]);
     }
   }
 

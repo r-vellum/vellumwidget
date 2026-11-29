@@ -329,6 +329,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.lastBrush = null;
     ws.intervals = {};
     ws.intervalEl = null;
+    ws.intervalExtra = [];
+    ws.intervalParts = null;
     ws.intervalBand = null;
     ws.mode = "brush";
     ws.group = ws.opts.group || null;

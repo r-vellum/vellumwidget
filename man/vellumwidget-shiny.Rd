@@ -73,12 +73,32 @@ row's key), and never a legend swatch's. In a composition they are the
 marks' \code{data_id}s without their cell prefix, and \code{elements} lists the
 brushed marks' own keys (a series key for a line, as in
 \verb{_click$element}). When the plot carries a cartesian
-scale (a \code{vellumplot} plot), it \emph{also} carries the region's \strong{data-space}
-bounds \verb{x0d,y0d,x1d,y1d} and the \code{panel} name. When the plot declares a
-\code{vellumplot::select_interval()}, it also carries \code{selection} (the
-selection's name) and \code{interval} (per encoding, the brushed data range
-\code{c(lo, hi)}, or the brushed levels on a discrete axis), and clearing the
-brush sets it to \code{NULL}. An event input.}
+scale (a \code{vellumplot} plot), it \emph{also} carries \code{panels}, one entry per
+panel the region covers, each \code{list(panel=, x0d=, y0d=, x1d=, y1d=)}: the
+\strong{data-space} bounds of the part of the region inside that panel,
+through that panel's own scales (and its current zoom). When one panel
+owns the region, that panel's \code{panel} and \verb{x0d,y0d,x1d,y1d} are also
+given at the top level. A panel owns the region when it is the topmost
+panel holding all of it (such as an inset), or the only panel it
+touches. Panels under the owner are left out: a brush inside an inset
+never reaches the plot beneath it. A region across several facets or
+composition cells has only \code{panels}, and one in the gap between panels
+has no data-space fields. With several panels, the part of a region
+that runs into the margin is clipped off; a single-panel plot keeps the
+whole region at the top level and extrapolates its scales past the
+panel edge. When the plot declares a \code{vellumplot::select_interval()},
+the event also carries \code{selection} (the selection's name), \code{intervals}
+(one \code{list(panel=, x=, y=)} per panel, each encoding's brushed data
+range \code{c(lo, hi)}, or the brushed levels on a discrete axis) and, when a
+panel owns the brush, that panel's ranges as \code{interval}: \code{interval} and
+the top-level \code{panel} are always present together and describe the same
+panel. An owned brush selects by data value across every panel, as a
+linked brush does; a brush shared by several panels applies each panel's
+range only to the marks drawn in that panel. A brush owned by a panel in
+a cell that does not register the selection leaves it alone. The range
+a \code{vellumplot::bind_scale()} follows is the owner's; for a shared brush,
+the panel holding the largest part of it (the first drawn on a tie).
+Clearing the brush sets the input to \code{NULL}. An event input.}
 \item{\code{input$plot_colorfilter}}{A length-2 numeric \code{c(lo, hi)} — the value
 range selected on a continuous colorbar (see the interactive colorbar
 filter); \code{NULL} when the full range is shown. State input.}

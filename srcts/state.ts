@@ -220,7 +220,14 @@ export interface WidgetState {
   activeCell: string | null;
   intervalEl: SVGRectElement | null; // the persistent brush band (in crosshairLayer)
   intervalBand: Bbox | null; // that band in scene (device-px) coords
+  // Further band rects when the band spans several axis-zoomed panels, one per
+  // panel through its own transform (VW-83); `intervalEl` is the first.
+  intervalExtra: SVGRectElement[];
+  // The band's per-panel parts (scene coords, each in its panel's frame) when
+  // several panels share the brush; null when one owns it.
+  intervalParts: { p: PanelInfo; rect: Bbox }[] | null;
   lassoPts: Pt[]; // in-progress lasso path (user/viewBox coords)
+  lassoBase: Pt[]; // the same path in the fixed base frame (multi-panel axis zoom only)
   lassoEl: SVGPolygonElement | null; // the drawn lasso outline (in crosshairLayer)
   // Linking state.
   selfToken: {}; // identity on the own bus
@@ -264,7 +271,7 @@ export interface WidgetFns {
   announce: (msg: string) => void;
   applyAspect: () => void;
   applyFilter: (showKeys: string[] | null, byKey?: boolean) => void;
-  applyIntervalBrush: (rect: Bbox) => { keys: string[]; band: Bbox; fields: Record<string, unknown> } | null;
+  applyIntervalBrush: (rect: Bbox, base?: Bbox | null) => { keys: string[]; band: Bbox; fields: Record<string, unknown> } | null;
   applyLegend: () => void;
   applyScaleBinds: () => void;
   boundT: (a: AzPanel, t: PanTransform) => PanTransform;
@@ -280,7 +287,11 @@ export interface WidgetFns {
   azMulti: () => boolean;
   azNearest: (x: number, y: number) => AzPanel | null;
   azT: (a: AzPanel) => PanTransform;
-  brushDataFields: (bb: Bbox) => Record<string, number | string>;
+  brushDataFields: (bb: Bbox, base?: Bbox | null) => Record<string, unknown>;
+  brushPanels: (bb: Bbox, base?: Bbox | null) => { hits: { p: PanelInfo; clip: Bbox }[]; primary: number };
+  clientToBase: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  elemPanel: (e: ElemMeta) => string | null;
+  plainBrushKeys: (rect: Bbox, base: Bbox | null) => string[];
   brushKeysIn: (rect: Bbox) => string[];
   brushSelectable: (keys: string[], region: Bbox | Pt[]) => string[];
   buildColorbar: () => void;
@@ -522,7 +533,10 @@ export function createState(el: HTMLElement): WidgetState {
     activeCell: null,
     intervalEl: null,
     intervalBand: null,
+    intervalExtra: [],
+    intervalParts: null,
     lassoPts: [],
+    lassoBase: [],
     lassoEl: null,
     selfToken: {},
     group: null,

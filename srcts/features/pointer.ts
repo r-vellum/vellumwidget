@@ -12,7 +12,7 @@ export function pointerFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey"
+  "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
 > {
   // The key the hover, click and brush inputs report for a mark (VW-80): in a
   // composition its join (the data_id without the cell's key prefix, as
@@ -40,6 +40,43 @@ export function pointerFeature(
   // (VW-82), a plot outside a composition reported raw series keys
   // ("r1\u241fs1") and swatch keys ("legend:color:a"), and a composition
   // reported swatch keys too.
+  // The lasso path in the fixed base frame, kept beside the scene path under
+  // multi-panel axis zoom (clientToBase() is null otherwise), so the lasso's
+  // per-panel ranges follow each panel's zoom as a brush's do (VW-83).
+  function pushLassoBase(cx: number, cy: number): void {
+    const b = ws.fx.clientToBase(cx, cy);
+    if (b) ws.lassoBase.push(b);
+  }
+
+  // The marks under a plain brush. A brush owned by a panel (an inset) skips
+  // the marks of the panels drawn under it (VW-82, VW-83). Under multi-panel
+  // axis zoom a brush across panels is hit-tested panel by panel, each part in
+  // its own scene coords.
+  function plainBrushKeys(rect: Bbox, base: Bbox | null): string[] {
+    if (ws.panels.length < 2) return ws.fx.brushKeysIn(rect);
+    const bp = ws.fx.brushPanels(rect, base);
+    let ks: string[];
+    if (base && bp.hits.length > 1) {
+      ks = [];
+      const seen: Record<string, boolean> = {};
+      for (let i = 0; i < bp.hits.length; i++) {
+        const hk = ws.fx.brushKeysIn(bp.hits[i].clip);
+        for (let j = 0; j < hk.length; j++) if (!seen[hk[j]]) { seen[hk[j]] = true; ks.push(hk[j]); }
+      }
+    } else ks = ws.fx.brushKeysIn(rect);
+    if (bp.primary < 0) return ks;
+    // Panels the brush reaches: the owner and those drawn over it.
+    const reach: Record<string, boolean> = {};
+    for (let i = 0; i < bp.hits.length; i++) reach[bp.hits[i].p.name] = true;
+    const ok: Record<string, boolean> = {};
+    for (let i = 0; i < ws.elements.length; i++) {
+      const e = ws.elements[i];
+      const n = ws.fx.elemPanel(e);
+      if (n == null || reach[n]) ok[e.key] = true;
+    }
+    return ks.filter((k) => ok[k]);
+  }
+
   function brushInputKeys(keys: string[]): string[] {
     const out: string[] = [];
     const seen: Record<string, boolean> = {};
@@ -97,6 +134,7 @@ export function pointerFeature(
 
   function clearLasso(): void {
     ws.lassoPts = [];
+    ws.lassoBase = [];
     if (ws.lassoEl && ws.lassoEl.parentNode) ws.lassoEl.parentNode.removeChild(ws.lassoEl);
     ws.lassoEl = null;
   }
@@ -201,7 +239,11 @@ export function pointerFeature(
         : ws.mode === "lasso" && ws.opts.lasso ? "lasso"
         : ws.opts.brush ? "brush" : "";
       if (ws.dragging === "pan") ws.el.classList.add("vellumwidget-panning");
-      if (ws.dragging === "lasso") ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)]; // seed with the press point
+      if (ws.dragging === "lasso") {
+        ws.lassoPts = [ws.fx.clientToScene(ws.down.cx, ws.down.cy)]; // seed with the press point
+        ws.lassoBase = [];
+        pushLassoBase(ws.down.cx, ws.down.cy);
+      }
       if (ws.dragging === "") return;
       ws.movedDuringDrag = true;
     }
@@ -215,6 +257,7 @@ export function pointerFeature(
       );
     } else if (ws.dragging === "lasso" && ws.vb) {
       ws.lassoPts.push(ws.fx.clientToScene(ev.clientX, ev.clientY));
+      pushLassoBase(ev.clientX, ev.clientY);
       updateLassoPath();
     } else if (ws.dragging === "pan" && ws.vb) {
       const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
@@ -281,11 +324,20 @@ export function pointerFeature(
         x0: Math.min(p1.x, p2.x), y0: Math.min(p1.y, p2.y),
         x1: Math.max(p1.x, p2.x), y1: Math.max(p1.y, p2.y)
       };
+      // Under multi-panel axis zoom the corners can sit in panels with
+      // different transforms: the same rect in the fixed base frame lets each
+      // panel take its own part (VW-83).
+      const b1 = ws.fx.clientToBase(ws.down.cx, ws.down.cy);
+      const b2 = ws.fx.clientToBase(ev.clientX, ev.clientY);
+      const base: Bbox | null = b1 && b2 ? {
+        x0: Math.min(b1.x, b2.x), y0: Math.min(b1.y, b2.y),
+        x1: Math.max(b1.x, b2.x), y1: Math.max(b1.y, b2.y)
+      } : null;
       // A declared select_interval() turns the brush into a data-value interval:
       // its members are the elements whose data fall in the brushed range.
-      const iv = ws.fx.applyIntervalBrush(rect);
+      const iv = ws.fx.applyIntervalBrush(rect, base);
       ws.lastBrush = iv ? iv.band : rect;
-      const hitKeys = iv ? iv.keys : ws.fx.dropInert(ws.fx.brushKeysIn(rect)); // never (re-)select hidden/filtered marks
+      const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base)); // never (re-)select hidden/filtered marks
       // A partly brushed line/area is a member (conditions, filters, `_brush`)
       // but is not selected: the selected style would restroke it (VW-19).
       if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect)); // also pushes _selected
@@ -296,7 +348,7 @@ export function pointerFeature(
       ws.fx.shinyInput("brush", Object.assign(
         { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
         brushElements(hitKeys),
-        ws.fx.brushDataFields(rect),
+        ws.fx.brushDataFields(rect, base),
         iv ? iv.fields : {}
       ), { priority: "event" });
       hideBrush();
@@ -314,7 +366,7 @@ export function pointerFeature(
         ws.fx.shinyInput("brush", Object.assign(
           { keys: brushInputKeys(hitKeys), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, lasso: true },
           brushElements(hitKeys),
-          ws.fx.brushDataFields(b)
+          ws.fx.brushDataFields(b, ws.lassoBase.length >= 3 ? polyBounds(ws.lassoBase) : null)
         ), { priority: "event" });
       }
       clearLasso();
@@ -461,5 +513,5 @@ export function pointerFeature(
     }
   }
 
-  return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey };
+  return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
 }
