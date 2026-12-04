@@ -41,7 +41,10 @@ renderVellumwidget(expr, env = parent.frame(), quoted = FALSE)
 A widget rendered as `vellumwidgetOutput("plot")` reports the user's
 interactions back to the server as reactive inputs, keyed by the output
 id. All values are the element **data keys** (the `data_id` a
-`vellumplot` mark declares); map them back to your data by that key.
+`vellumplot` mark declares); map them back to your data by that key. An
+array in an input arrives as an atomic vector (`keys`, a range
+`c(lo, hi)`); an array of records (`panels`, `intervals`) as a list of
+named lists.
 
 - `input$plot_selected`:
 

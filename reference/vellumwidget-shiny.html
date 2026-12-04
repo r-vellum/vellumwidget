@@ -93,7 +93,9 @@ render function.</p>
     <p>A widget rendered as <code>vellumwidgetOutput("plot")</code> reports the user's interactions back
 to the server as reactive inputs, keyed by the output id. All values are the
 element <strong>data keys</strong> (the <code>data_id</code> a <code>vellumplot</code> mark declares); map them back to
-your data by that key.</p>
+your data by that key. An array in an input arrives as an atomic vector
+(<code>keys</code>, a range <code>c(lo, hi)</code>); an array of records (<code>panels</code>, <code>intervals</code>)
+as a list of named lists.</p>
 <dl><dt><code>input$plot_selected</code></dt>
 <dd><p>Character vector of the currently selected keys
 (click / brush / keyboard, and any selection arriving from a linked widget).

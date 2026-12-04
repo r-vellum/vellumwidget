@@ -119,14 +119,15 @@ as_widget(
   hides/shows the series, a double-click isolates it (hides every other
   series; double-click again to restore all) — the reflexive legend
   interaction in plotly / ECharts / Highcharts. `"mute"` is the same but
-  dims the series instead of removing it (its layout is kept). Hovering
-  a swatch still highlights its series under every policy. Applies only
-  where the plot draws an interactive legend (a discrete `color` /
-  `shape` scale in `vellumplot`). In Shiny, `input$<id>_click` and
-  `input$<id>_hover` report the swatch's own key (`"legend:color:s"`),
-  as they report whatever element is under the pointer;
-  `input$<id>_selected`, crosstalk and linked widgets get only the
-  series' data keys.
+  dims the series instead of removing it (its layout is kept). A single
+  click toggles once the double-click window (300 ms) has passed, so a
+  double-click never hides the series it isolates. Hovering a swatch
+  still highlights its series under every policy. Applies only where the
+  plot draws an interactive legend (a discrete `color` / `shape` scale
+  in `vellumplot`). In Shiny, `input$<id>_click` and `input$<id>_hover`
+  report the swatch's own key (`"legend:color:s"`), as they report
+  whatever element is under the pointer; `input$<id>_selected`,
+  crosstalk and linked widgets get only the series' data keys.
 
 - a11y:
 
