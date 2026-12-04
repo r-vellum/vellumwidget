@@ -66,15 +66,22 @@ local_single_raster <- function(env = parent.frame()) {
   if (!is.null(col$tpl)) {
     tc <- .dl_col(col$tc)
     tn <- if (is.list(col$tn)) col$tn else list(col$tn)
-    key_int <- regmatches(keys, regexpr("(0|[1-9][0-9]{0,14})$", keys, perl = TRUE))
+    key_int <- regmatches(
+      keys,
+      regexpr("(0|[1-9][0-9]{0,14})$", keys, perl = TRUE)
+    )
     at <- rep(0L, length(tn))
     out <- rep(NA_character_, n)
     ki <- 0L
     for (i in seq_len(n)) {
-      if (tc[i] == 0L) next
+      if (tc[i] == 0L) {
+        next
+      }
       p <- col$tpl[[tc[i]]]
       s <- p[1]
-      if (length(p) > 1L) ki <- ki + 1L
+      if (length(p) > 1L) {
+        ki <- ki + 1L
+      }
       for (j in seq_len(length(p) - 1L)) {
         st <- tn[[j]]
         num <- if (identical(st, "key") || (is.list(st) && !is.null(st$key))) {
@@ -88,7 +95,12 @@ local_single_raster <- function(env = parent.frame()) {
         } else {
           at[j] <- at[j] + 1L
           vals <- if (!is.null(st$d) || !is.null(st$db)) {
-            cumsum(.key_deltas_r(list(delta = st$d, db = st$db, dx = st$dx, dv = st$dv)))
+            cumsum(.key_deltas_r(list(
+              delta = st$d,
+              db = st$db,
+              dx = st$dx,
+              dv = st$dv
+            )))
           } else if (!is.null(st$vb)) {
             .dl_col(st$vb)
           } else {

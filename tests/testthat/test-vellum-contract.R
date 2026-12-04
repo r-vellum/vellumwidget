@@ -4,12 +4,16 @@
 # the nightly run against vellum's `main`) fails loudly here. The contract is
 # specified in vellum's `vignette("scene-contract")`.
 
-vellumwidget_elements <- getFromNamespace(".vellumwidget_elements", "vellumwidget")
+vellumwidget_elements <- getFromNamespace(
+  ".vellumwidget_elements",
+  "vellumwidget"
+)
 
 keyed_scene <- function() {
   vellum::vl_scene(3, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(
-      x = c(0.25, 0.75), y = c(0.5, 0.5),
+      x = c(0.25, 0.75),
+      y = c(0.5, 0.5),
       size = vellum::vl_unit(6, "mm"),
       gp = vellum::vl_gpar(fill = "steelblue", col = NA),
       key = c("a", "b"),
@@ -51,7 +55,13 @@ test_that("vellumwidget_elements() turns the contract into a columnar interactio
 
 test_that("an unkeyed scene yields no interaction records (contract additivity)", {
   plain <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5,
-                                     gp = vellum::vl_gpar(fill = "steelblue", col = NA)))
-  expect_length(vellumwidget_elements(vellum::scene_model(plain, meta = "columns")), 0L)
+    vellum::draw(vellum::points_grob(
+      c(0.25, 0.75),
+      0.5,
+      gp = vellum::vl_gpar(fill = "steelblue", col = NA)
+    ))
+  expect_length(
+    vellumwidget_elements(vellum::scene_model(plain, meta = "columns")),
+    0L
+  )
 })

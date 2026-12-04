@@ -657,7 +657,11 @@ test_that("raster mode ships the element index in the compact encoding (VW-13)",
   # one number stream is the key (VW-38); free text stays plain
   expect_identical(e$join$tn, list("key"))
   expect_identical(.decode_column_r(e$join, n, cols$key), cols$join)
-  words <- vapply(seq_len(n), function(i) paste(letters[(i + 0:4) %% 26 + 1], collapse = ""), "")
+  words <- vapply(
+    seq_len(n),
+    function(i) paste(letters[(i + 0:4) %% 26 + 1], collapse = ""),
+    ""
+  )
   expect_identical(encode(list(key = cols$key, w = words))$w, words)
   # bboxes rounded outward to 1/100 px
   expect_equal(e$x0[[1]], 1.23)
@@ -915,7 +919,12 @@ test_that("the raster shell is the same size as the SVG mode's, at any page size
 test_that("raster mode uses the split render when vellum has it (VW-14)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(1)
-  df <- data.frame(x = rnorm(60), y = rnorm(60), g = rep(c("a", "b"), 30), id = 1:60)
+  df <- data.frame(
+    x = rnorm(60),
+    y = rnorm(60),
+    g = rep(c("a", "b"), 30),
+    id = 1:60
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
   w <- as_widget(p, render = render_options(mode = "raster"))
@@ -1063,7 +1072,12 @@ test_that("raster mode ships the marks-only display list when vellum has it (VW-
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(.display_list_supported(), "vellum without the display list")
   set.seed(1)
-  df <- data.frame(x = rnorm(60), y = rnorm(60), g = rep(c("a", "b"), 30), id = 1:60)
+  df <- data.frame(
+    x = rnorm(60),
+    y = rnorm(60),
+    g = rep(c("a", "b"), 30),
+    id = 1:60
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
   w <- as_widget(p, render = render_options(mode = "raster"))
@@ -1073,7 +1087,10 @@ test_that("raster mode ships the marks-only display list when vellum has it (VW-
   expect_identical(as.character(dl$panels), "panel-1-1")
   # the covered marks ship no bbox: only the legend swatches keep theirs
   el <- w$x$elements
-  expect_identical(el$x0$at, which(grepl("^legend:", .decode_keys_r(el$key))) - 1L)
+  expect_identical(
+    el$x0$at,
+    which(grepl("^legend:", .decode_keys_r(el$key))) - 1L
+  )
   # the list's keys are the plot's data_id
   rk <- .dl_key_table(dl, .decode_keys_r(el$key))[.dl_col(dl$record$key) + 1]
   expect_setequal(rk, as.character(1:60))
@@ -1081,7 +1098,10 @@ test_that("raster mode ships the marks-only display list when vellum has it (VW-
   expect_null(as_widget(p, render = render_options(mode = "svg"))$x$displayList)
   # above max_marks: no list, the bbox index instead, and a message saying why
   expect_message(
-    w2 <- as_widget(p, render = render_options(mode = "raster", max_marks = 10)),
+    w2 <- as_widget(
+      p,
+      render = render_options(mode = "raster", max_marks = 10)
+    ),
     "mark_datashade"
   )
   expect_null(w2$x$displayList)
@@ -1091,7 +1111,10 @@ test_that("raster mode ships the marks-only display list when vellum has it (VW-
 
 test_that("above max_marks each element ships its mark colour for the dots (VW-50)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_keys_supported(), "vellum without display-list keys")
+  skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
+  )
   set.seed(1)
   df <- data.frame(
     x = rnorm(60),
@@ -1126,13 +1149,18 @@ test_that("above max_marks each element ships its mark colour for the dots (VW-5
   fill <- dl$paints$fill[.dl_col(dl$record$paint) + 1L]
   expect_identical(unname(col), fill[match(keys[pt], rk)])
   # at or under max_marks the list itself ships, and no colours
-  expect_null(as_widget(p, render = render_options(mode = "raster"))$x$markColors)
+  expect_null(
+    as_widget(p, render = render_options(mode = "raster"))$x$markColors
+  )
   expect_null(as_widget(p, render = render_options(mode = "svg"))$x$markColors)
 })
 
 test_that("above max_marks each element ships its point marker for the dots (VW-58)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_keys_supported(), "vellum without display-list keys")
+  skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
+  )
   set.seed(58)
   df <- data.frame(
     x = rnorm(60),
@@ -1156,7 +1184,10 @@ test_that("above max_marks each element ships its point marker for the dots (VW-
   kind <- .dl_col(dl$record$kind)
   rk <- .dl_key_table(dl, keys)[.dl_col(dl$record$key) + 1L][kind == 0L]
   dsh <- .dl_col(dl$point$shape)
-  expect_identical(as.integer(sh[pt]), as.integer(dsh[match(keys[pt], rk)] + 1L))
+  expect_identical(
+    as.integer(sh[pt]),
+    as.integer(dsh[match(keys[pt], rk)] + 1L)
+  )
   # one marker per group, three in all, at least one not a circle
   grp <- df$g[match(keys[pt], df$id)]
   expect_true(all(tapply(sh[pt], grp, function(v) length(unique(v))) == 1L))
@@ -1174,12 +1205,21 @@ test_that("above max_marks each element ships its point marker for the dots (VW-
 
 test_that("above max_marks hollow marks are flagged for the dots (VW-63)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_keys_supported(), "vellum without display-list keys")
+  skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
+  )
   set.seed(63)
   df <- data.frame(x = round(rnorm(80), 1), g = rep(c("a", "b"), 40), id = 1:80)
   # a dot plot's transparent fill under a mapped colour: stroke-only dots
   p <- vellumplot::vplot(df) |>
-    vellumplot::mark_dotplot(x = x, color = g, fill = "transparent", data_id = id, binwidth = 0.1)
+    vellumplot::mark_dotplot(
+      x = x,
+      color = g,
+      fill = "transparent",
+      data_id = id,
+      binwidth = 0.1
+    )
   w <- suppressMessages(
     as_widget(p, render = render_options(mode = "raster", max_marks = 10))
   )
@@ -1203,7 +1243,10 @@ test_that("above max_marks hollow marks are flagged for the dots (VW-63)", {
 
 test_that("raster geometry leaves the listed keys to the display list (VW-49)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_keys_supported(), "vellum without display-list keys")
+  skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
+  )
   set.seed(49)
   d <- data.frame(
     t = rep(1:40, 3),
@@ -1284,12 +1327,20 @@ test_that("a big bbox index ships as integers on the 1/100 px grid (VW-43)", {
   cx <- runif(n, -20, 900)
   cy <- runif(n, 5, 600)
   r <- sample(c(2.5, 3.75, 7), n, TRUE)
-  cols <- list(key = as.character(seq_len(n)), x0 = cx - r, y0 = cy - r, x1 = cx + r, y1 = cy + r)
+  cols <- list(
+    key = as.character(seq_len(n)),
+    x0 = cx - r,
+    y0 = cy - r,
+    x1 = cx + r,
+    y1 = cy + r
+  )
   cols$x0[c(7, 4000)] <- NA # rows with no box
   cols$x1[c(10, 20)] <- cols$x1[c(10, 20)] + c(150, 900) # odd extents (legend swatches)
   plain <- list(
-    x0 = floor(cols$x0 * 100) / 100, y0 = floor(cols$y0 * 100) / 100,
-    x1 = ceiling(cols$x1 * 100) / 100, y1 = ceiling(cols$y1 * 100) / 100
+    x0 = floor(cols$x0 * 100) / 100,
+    y0 = floor(cols$y0 * 100) / 100,
+    x1 = ceiling(cols$x1 * 100) / 100,
+    y1 = ceiling(cols$y1 * 100) / 100
   )
   e <- encode(cols)
   expect_null(e$x0)
@@ -1300,21 +1351,32 @@ test_that("a big bbox index ships as integers on the 1/100 px grid (VW-43)", {
   gx <- b$lo[1] + .dl_col(b$x0)
   gy <- b$lo[2] + .dl_col(b$y0)
   got <- list(
-    x0 = gx / 100, y0 = gy / 100,
+    x0 = gx / 100,
+    y0 = gy / 100,
     x1 = (gx + b$lo[3] + .dl_col(b$w)) / 100,
     y1 = (gy + b$lo[4] + .dl_col(b$h)) / 100
   )
   # the odd extents ship plain, so they don't widen every row's `w`
   expect_equal(as.vector(b$ex$at), c(9L, 19L))
-  for (f in names(got)) got[[f]][b$ex$at + 1L] <- b$ex[[f]]
+  for (f in names(got)) {
+    got[[f]][b$ex$at + 1L] <- b$ex[[f]]
+  }
   expect_lte(b$w$bits, 10L)
   set <- !is.na(cols$x0)
-  for (f in names(got)) expect_identical(got[[f]][set], plain[[f]][set], label = f)
+  for (f in names(got)) {
+    expect_identical(got[[f]][set], plain[[f]][set], label = f)
+  }
   # under a third of the plain JSON, with three mark sizes
   json <- function(x) nchar(htmlwidgets:::toJSON(x), "bytes")
   expect_lt(json(b), json(plain) / 3)
   # constant-size marks: the extents take a bit or two, or one run
-  same <- encode(list(key = cols$key, x0 = cx, y0 = cy, x1 = cx + 5, y1 = cy + 5))$bbox
+  same <- encode(list(
+    key = cols$key,
+    x0 = cx,
+    y0 = cy,
+    x1 = cx + 5,
+    y1 = cy + 5
+  ))$bbox
   expect_true(!is.null(same$w$rle) || same$w$bits <= 2L)
   expect_lt(json(same), json(plain) / 4)
   # small tables, and tables a display list mostly covers, keep the plain form
@@ -1322,19 +1384,35 @@ test_that("a big bbox index ships as integers on the 1/100 px grid (VW-43)", {
   expect_null(small$bbox)
   expect_equal(small$x0[[1]], plain$x0[[1]])
   covered <- cols
-  for (f in c("x0", "y0", "x1", "y1")) covered[[f]][-(1:10)] <- NA
+  for (f in c("x0", "y0", "x1", "y1")) {
+    covered[[f]][-(1:10)] <- NA
+  }
   ce <- encode(covered)
   expect_null(ce$bbox)
   expect_identical(ce$x0$at, setdiff(0:9, 6L))
 })
 
 test_that("covered bboxes are dropped only for exactly listed marks (VW-15)", {
-  cols <- list(key = c("1", "2", "3"), x0 = 1:3 + 0, y0 = 1:3 + 0, x1 = 2:4 + 0, y1 = 2:4 + 0)
+  cols <- list(
+    key = c("1", "2", "3"),
+    x0 = 1:3 + 0,
+    y0 = 1:3 + 0,
+    x1 = 2:4 + 0,
+    y1 = 2:4 + 0
+  )
   dl <- list(
     keys = c("1", "2", "3"),
     record = list(
-      key = list(type = "u8", n = 4L, rle = list(values = c(0, 1, 2), lengths = c(1, 1, 2))),
-      flags = list(type = "u8", n = 4L, rle = list(values = c(0, 1, 0, 1), lengths = c(1, 1, 1, 1)))
+      key = list(
+        type = "u8",
+        n = 4L,
+        rle = list(values = c(0, 1, 2), lengths = c(1, 1, 2))
+      ),
+      flags = list(
+        type = "u8",
+        n = 4L,
+        rle = list(values = c(0, 1, 0, 1), lengths = c(1, 1, 1, 1))
+      )
     )
   )
   out <- .drop_listed_bboxes(cols, dl)
@@ -1344,12 +1422,22 @@ test_that("covered bboxes are dropped only for exactly listed marks (VW-15)", {
 })
 
 test_that("pick-only records count as exactly listed (VW-23)", {
-  cols <- list(key = c("1", "2"), x0 = c(1, 2), y0 = c(1, 2), x1 = c(2, 3), y1 = c(2, 3))
+  cols <- list(
+    key = c("1", "2"),
+    x0 = c(1, 2),
+    y0 = c(1, 2),
+    x1 = c(2, 3),
+    y1 = c(2, 3)
+  )
   dl <- list(
     keys = c("1", "2"),
     record = list(
       key = list(type = "u8", n = 2L, seq = c(0, 1)),
-      flags = list(type = "u8", n = 2L, data = base64enc::base64encode(as.raw(c(16, 17))))
+      flags = list(
+        type = "u8",
+        n = 2L,
+        data = base64enc::base64encode(as.raw(c(16, 17)))
+      )
     )
   )
   out <- .drop_listed_bboxes(cols, dl)
@@ -1359,10 +1447,18 @@ test_that("pick-only records count as exactly listed (VW-23)", {
 
 test_that("raster mode asks for display list v2 when vellum has it (VW-23)", {
   skip_if_not_installed("vellumplot")
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   d <- data.frame(g = c("a", "b", "c"), v = c(3, 5, 2), id = 1:3)
   p <- vellumplot::vplot(d) |>
-    vellumplot::mark_bar(x = g, y = v, data_id = id, fill = vellumplot::linear_gradient(c("red", "blue")))
+    vellumplot::mark_bar(
+      x = g,
+      y = v,
+      data_id = id,
+      fill = vellumplot::linear_gradient(c("red", "blue"))
+    )
   w <- as_widget(p, render = render_options(mode = "raster"))
   dl <- w$x$displayList
   if (.display_list_v2_supported()) {
@@ -1386,7 +1482,9 @@ test_that("raster mode asks for display list v2 when vellum has it (VW-23)", {
   vellum::vl_scene(3, 2, dpi = 72, bg = "white") |>
     vellum::draw(vellum::points_grob(c(0.2, 0.4), 0.5, key = c("a1", "a2"))) |>
     vellum::push(vellum::vl_viewport(
-      mask = vellum::as_mask(vellum::rect_grob(gp = vellum::vl_gpar(fill = "black")))
+      mask = vellum::as_mask(vellum::rect_grob(
+        gp = vellum::vl_gpar(fill = "black")
+      ))
     )) |>
     vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
     vellum::pop() |>
@@ -1395,7 +1493,10 @@ test_that("raster mode asks for display list v2 when vellum has it (VW-23)", {
 }
 
 test_that("raster mode ships one PNG per flagged run when vellum has the layer (VW-30)", {
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   w <- as_widget(.flagged_scene(), render = render_options(mode = "raster"))
   dl <- w$x$displayList
   expect_identical(dl$runs, 2L)
@@ -1406,26 +1507,47 @@ test_that("raster mode ships one PNG per flagged run when vellum has the layer (
   # each run also as SVG, its marks keyed, for restyling in the browser (VW-33)
   expect_length(f$svg, 2L)
   expect_true(all(grepl("<svg", f$svg, fixed = TRUE)))
-  expect_true(grepl('data-key="m"', f$svg[[1]], fixed = TRUE) && !grepl('data-key="t"', f$svg[[1]], fixed = TRUE))
-  expect_true(grepl('data-key="t"', f$svg[[2]], fixed = TRUE) && !grepl('data-key="a1"', f$svg[[2]], fixed = TRUE))
+  expect_true(
+    grepl('data-key="m"', f$svg[[1]], fixed = TRUE) &&
+      !grepl('data-key="t"', f$svg[[1]], fixed = TRUE)
+  )
+  expect_true(
+    grepl('data-key="t"', f$svg[[2]], fixed = TRUE) &&
+      !grepl('data-key="a1"', f$svg[[2]], fixed = TRUE)
+  )
   # no flagged mark: no layer
   plain <- vellum::vl_scene(2, 2, dpi = 72) |>
     vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
-  expect_null(as_widget(plain, render = render_options(mode = "raster"))$x$flagged)
+  expect_null(
+    as_widget(plain, render = render_options(mode = "raster"))$x$flagged
+  )
   # SVG mode never ships it
-  expect_null(as_widget(.flagged_scene(), render = render_options(mode = "svg"))$x$flagged)
+  expect_null(
+    as_widget(.flagged_scene(), render = render_options(mode = "svg"))$x$flagged
+  )
 })
 
 test_that("the flagged layer falls back to the PNG path when it can't be used (VW-30)", {
   # an older vellum
   local({
     local_mocked_bindings(.flagged_layer_supported = function() FALSE)
-    expect_null(as_widget(.flagged_scene(), render = render_options(mode = "raster"))$x$flagged)
+    expect_null(
+      as_widget(
+        .flagged_scene(),
+        render = render_options(mode = "raster")
+      )$x$flagged
+    )
   })
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   marks <- list(width = 10, height = 10)
   # a list without runs (older vellum), or too many runs
-  dl <- list(record = list(flags = list(type = "u8", n = 1L, const = 4)), runs = NULL)
+  dl <- list(
+    record = list(flags = list(type = "u8", n = 1L, const = 4)),
+    runs = NULL
+  )
   expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks))
   dl$record$run <- list(type = "u8", n = 1L, const = 1)
   dl$runs <- .MAX_FLAGGED_RUNS + 1L
@@ -1439,17 +1561,38 @@ test_that("the flagged layer falls back to the PNG path when it can't be used (V
   # doesn't know (VW-32)
   dl$runs <- 1L
   dl$record$flags <- list(type = "u8", n = 1L, const = 36)
-  expect_message(expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)), "blend mode")
+  expect_message(
+    expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)),
+    "blend mode"
+  )
   dl$run_blend <- ""
-  expect_message(expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)), "blend mode")
+  expect_message(
+    expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)),
+    "blend mode"
+  )
   dl$run_blend <- "plus-lighter"
-  expect_message(expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)), "blend mode")
+  expect_message(
+    expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)),
+    "blend mode"
+  )
   expect_true(.run_blend_ok(modifyList(dl, list(run_blend = "multiply")), 1L))
-  expect_true(.run_blend_ok(modifyList(dl, list(run_blend = NULL, record = list(flags = list(type = "u8", n = 1L, const = 4)))), 1L))
+  expect_true(.run_blend_ok(
+    modifyList(
+      dl,
+      list(
+        run_blend = NULL,
+        record = list(flags = list(type = "u8", n = 1L, const = 4))
+      )
+    ),
+    1L
+  ))
 })
 
 test_that("a blend-mode mark ships its run with the run's blend mode (VW-32)", {
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   blend <- vellum::vl_scene(2, 2, dpi = 72) |>
     vellum::draw(vellum::points_grob(0.3, 0.5, key = "a")) |>
     vellum::push(vellum::vl_viewport(blend = "multiply")) |>
@@ -1466,7 +1609,10 @@ test_that("a blend-mode mark ships its run with the run's blend mode (VW-32)", {
 })
 
 test_that("a blend root inside a plain group gets the mixed tier with a vellum that doesn't isolate it (VR-21)", {
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   # vellum's compile() never opens a group without a mask, opacity, blend or
   # effect; wrap the blend viewport in one by hand (the compiled backend is
   # cached by content id, so the cache is off)
@@ -1474,7 +1620,9 @@ test_that("a blend root inside a plain group gets the mixed tier with a vellum t
   orig <- get("compile", asNamespace("vellum"))
   testthat::local_mocked_bindings(
     compile = function(node, scene) {
-      blend <- isTRUE(tryCatch(!is.null(node@vp@blend), error = function(e) FALSE))
+      blend <- isTRUE(tryCatch(!is.null(node@vp@blend), error = function(e) {
+        FALSE
+      }))
       if (!blend) {
         return(orig(node, scene))
       }
@@ -1502,7 +1650,10 @@ test_that("a blend root inside a plain group gets the mixed tier with a vellum t
 })
 
 test_that("the flagged runs' SVGs are dropped past the size cap, with a message (VW-33)", {
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   local_mocked_bindings(.MAX_FLAGGED_SVG_CHARS = 10)
   expect_message(
     w <- as_widget(.flagged_scene(), render = render_options(mode = "raster")),
@@ -1518,7 +1669,10 @@ test_that("render_options(detail_marks) reaches the runtime (VW-16)", {
   expect_error(render_options(detail_marks = NA), "detail_marks")
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
-  w <- as_widget(scene, render = render_options(mode = "raster", detail_marks = 500))
+  w <- as_widget(
+    scene,
+    render = render_options(mode = "raster", detail_marks = 500)
+  )
   expect_equal(w$x$options$detailMarks, 500)
 })
 
@@ -1698,9 +1852,17 @@ test_that("as_widget() argument count is a tripwire (prefer the spec; see CLAUDE
 
 test_that("the display list indexes the element table's keys (VR-22)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_keys_supported(), "vellum without scene_display_list(keys =)")
+  skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without scene_display_list(keys =)"
+  )
   set.seed(1)
-  df <- data.frame(x = rnorm(60), y = rnorm(60), g = rep(c("a", "b"), 30), id = 1:60)
+  df <- data.frame(
+    x = rnorm(60),
+    y = rnorm(60),
+    g = rep(c("a", "b"), 30),
+    id = 1:60
+  )
   df$lbl <- paste0("pt ", df$id)
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = lbl)
@@ -1718,7 +1880,10 @@ test_that("the display list indexes the element table's keys (VR-22)", {
   w_old <- as_widget(p, render = ro)
   dl_old <- w_old$x$displayList
   expect_null(dl_old$keys_given)
-  expect_identical(new_keys, .dl_key_table(dl_old)[.dl_col(dl_old$record$key) + 1])
+  expect_identical(
+    new_keys,
+    .dl_key_table(dl_old)[.dl_col(dl_old$record$key) + 1]
+  )
   # Everything else in the payload is unchanged: the same elements (and so
   # the same hover tooltips), panels and list geometry.
   expect_identical(w$x$elements, w_old$x$elements)
@@ -1733,13 +1898,24 @@ test_that("the display list indexes the element table's keys (VR-22)", {
 
 test_that("the display list ships compact coordinates by default (VR-18)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(.display_list_precision_supported(), "vellum without scene_display_list(precision =)")
+  skip_if_not(
+    .display_list_precision_supported(),
+    "vellum without scene_display_list(precision =)"
+  )
   set.seed(1)
-  df <- data.frame(x = rnorm(300), y = rnorm(300), g = rep(c("a", "b", "c"), 100), id = 1:300)
+  df <- data.frame(
+    x = rnorm(300),
+    y = rnorm(300),
+    g = rep(c("a", "b", "c"), 100),
+    id = 1:300
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, size = 1)
   w <- as_widget(p, render = render_options(mode = "raster"))
-  w32 <- as_widget(p, render = render_options(mode = "raster", precision = "f32"))
+  w32 <- as_widget(
+    p,
+    render = render_options(mode = "raster", precision = "f32")
+  )
   dl <- w$x$displayList
   dl32 <- w32$x$displayList
   expect_identical(dl$point$cx$type, "u16")
@@ -1748,7 +1924,10 @@ test_that("the display list ships compact coordinates by default (VR-18)", {
   # Within 0.005 px of the floats; everything else (records, keys, paints,
   # elements, panels) is the same.
   for (f in c("cx", "cy")) {
-    expect_lte(max(abs(.dl_col(dl$point[[f]]) - .dl_col(dl32$point[[f]]))), 0.005 + 1e-4)
+    expect_lte(
+      max(abs(.dl_col(dl$point[[f]]) - .dl_col(dl32$point[[f]]))),
+      0.005 + 1e-4
+    )
     expect_lte(dl$point[[f]]$step / 2, .COMPACT_COORD_ERROR)
   }
   strip <- function(d) {
@@ -1766,24 +1945,57 @@ test_that("the display list ships compact coordinates by default (VR-18)", {
   )
   # An older vellum (no `precision`) ships floats.
   local_mocked_bindings(.display_list_precision_supported = function() FALSE)
-  expect_identical(as_widget(p, render = render_options(mode = "raster"))$x$displayList, dl32)
+  expect_identical(
+    as_widget(p, render = render_options(mode = "raster"))$x$displayList,
+    dl32
+  )
 })
 
 test_that(".dl_col() decodes quantised columns (VR-18)", {
   u <- c(0L, 1L, 300L, 65535L)
-  col <- list(type = "u16", n = 4L, lo = 10, step = 0.25, data = base64enc::base64encode(
-    writeBin(u, raw(), size = 2, endian = "little")
-  ))
+  col <- list(
+    type = "u16",
+    n = 4L,
+    lo = 10,
+    step = 0.25,
+    data = base64enc::base64encode(
+      writeBin(u, raw(), size = 2, endian = "little")
+    )
+  )
   expect_equal(.dl_col(col), 10 + u * 0.25)
   b <- as.raw(c(1, 0, 0, 255, 255, 255))
-  expect_equal(.dl_col(list(type = "u24", n = 2L, lo = 0, step = 1, data = base64enc::base64encode(b))), c(1, 2^24 - 1))
-  expect_equal(.dl_col(list(type = "u8", n = 2L, lo = -1, step = 2, data = base64enc::base64encode(as.raw(c(0, 3))))), c(-1, 5))
+  expect_equal(
+    .dl_col(list(
+      type = "u24",
+      n = 2L,
+      lo = 0,
+      step = 1,
+      data = base64enc::base64encode(b)
+    )),
+    c(1, 2^24 - 1)
+  )
+  expect_equal(
+    .dl_col(list(
+      type = "u8",
+      n = 2L,
+      lo = -1,
+      step = 2,
+      data = base64enc::base64encode(as.raw(c(0, 3)))
+    )),
+    c(-1, 5)
+  )
 })
 
 test_that("integer display-list keys read back without scientific notation", {
-  dl <- list(keys = list(type = "u32", n = 3L, data = base64enc::base64encode(
-    writeBin(c(5L, 100000L, 2000000L), raw(), size = 4, endian = "little")
-  )))
+  dl <- list(
+    keys = list(
+      type = "u32",
+      n = 3L,
+      data = base64enc::base64encode(
+        writeBin(c(5L, 100000L, 2000000L), raw(), size = 4, endian = "little")
+      )
+    )
+  )
   expect_identical(.dl_key_table(dl), c("5", "100000", "2000000"))
   dl2 <- list(keys = character(0), keys_given = 2L)
   expect_identical(.dl_key_table(dl2, c("a", "b")), c("a", "b"))
@@ -1800,8 +2012,13 @@ test_that(".uint_column() round-trips in every form (VW-38)", {
       col <- .uint_column(x, pack = pack)
       # `.dl_col()` reads the packed form too (VW-64); a u32 comes back double
       expect_equal(.dl_col(col), x)
-      if (pack || top <= 65535L) expect_identical(.dl_col(col), x)
-      expect_identical(!is.null(col$bits), pack && !ceiling(log2(top + 1)) %in% c(8, 16, 32))
+      if (pack || top <= 65535L) {
+        expect_identical(.dl_col(col), x)
+      }
+      expect_identical(
+        !is.null(col$bits),
+        pack && !ceiling(log2(top + 1)) %in% c(8, 16, 32)
+      )
     }
   }
   r <- .uint_column(rep(c(3L, 0L), each = 100))
@@ -1820,17 +2037,37 @@ test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
       c(paste0("<b>pt ", 1:6000, "</b> é"), "a", "b 7"),
       "key"
     ),
-    prefixed_key = list(paste0("p1-1:l2:", 1:n), paste0("<b>pt ", 1:n, "</b><br>of ", n), "key+vb"),
+    prefixed_key = list(
+      paste0("p1-1:l2:", 1:n),
+      paste0("<b>pt ", 1:n, "</b><br>of ", n),
+      "key+vb"
+    ),
     # (VW-40: binary values)
     values = list(as.character(1:n), paste0("pt ", ids), "vb"),
-    html = list(as.character(1:n), paste0("<i>", sample(letters, n, TRUE), "</i> x = ", round(rnorm(n), 2)), NULL),
-    unicode_na = list(as.character(1:n), ifelse(1:n %% 5 == 0, NA, paste0("café ", 1:n, " 日本 😀")), "key"),
+    html = list(
+      as.character(1:n),
+      paste0("<i>", sample(letters, n, TRUE), "</i> x = ", round(rnorm(n), 2)),
+      NULL
+    ),
+    unicode_na = list(
+      as.character(1:n),
+      ifelse(1:n %% 5 == 0, NA, paste0("café ", 1:n, " 日本 😀")),
+      "key"
+    ),
     leading_zero = list(as.character(1:n), sprintf("id %06d", ids), NULL),
     # every number zero-padded: a template with a fixed width (VW-40)
     all_leading_zero = list(as.character(1:n), sprintf("id 0%06d", ids), NULL),
-    free_text = list(as.character(1:n), vapply(1:n, function(i) paste(sample(letters, 6), collapse = ""), ""), "plain"),
+    free_text = list(
+      as.character(1:n),
+      vapply(1:n, function(i) paste(sample(letters, 6), collapse = ""), ""),
+      "plain"
+    ),
     sentinel = list(as.character(1:n), paste0("a\001", 1:n), "plain"),
-    repeated = list(as.character(1:n), sample(c("north", "south", NA, "east"), n, TRUE), "dict")
+    repeated = list(
+      as.character(1:n),
+      sample(c("north", "south", NA, "east"), n, TRUE),
+      "dict"
+    )
   )
   for (nm in names(cases)) {
     cs <- cases[[nm]]
@@ -1843,11 +2080,20 @@ test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
       "dict"
     } else if (!is.null(tp$tpl)) {
       tn <- if (is.list(tp$tn)) tp$tn else list(tp$tn)
-      paste(vapply(tn, function(t) if (is.list(t)) paste(names(t), collapse = "") else t, ""), collapse = "+")
+      paste(
+        vapply(
+          tn,
+          function(t) if (is.list(t)) paste(names(t), collapse = "") else t,
+          ""
+        ),
+        collapse = "+"
+      )
     } else {
       "other"
     }
-    if (!is.null(cs[[3]])) expect_identical(form, cs[[3]], label = nm)
+    if (!is.null(cs[[3]])) {
+      expect_identical(form, cs[[3]], label = nm)
+    }
     expect_identical(.decode_column_r(tp, n, cs[[1]]), cs[[2]], label = nm)
     expect_lte(
       nchar(htmlwidgets:::toJSON(tp), "bytes"),
@@ -1868,7 +2114,14 @@ test_that("zero-padded and decimal numbers template byte for byte (VW-40)", {
       return("dict")
     }
     tn <- if (is.list(tp$tn)) tp$tn else list(tp$tn)
-    paste(vapply(tn, function(t) if (is.list(t)) paste(names(t), collapse = "") else t, ""), collapse = "+")
+    paste(
+      vapply(
+        tn,
+        function(t) if (is.list(t)) paste(names(t), collapse = "") else t,
+        ""
+      ),
+      collapse = "+"
+    )
   }
   cases <- list(
     # one width for the whole stream
@@ -1879,10 +2132,42 @@ test_that("zero-padded and decimal numbers template byte for byte (VW-40)", {
     mixed_width = list(sprintf("%0*d", 1:n %% 4 + 1, ids %% 1000), NULL),
     # decimals with leading zeros in the fraction ("0.05")
     decimals = list(sprintf("t = %.2f s", (1:n) * 0.05), NULL),
-    scientific = list(format(rnorm(n) * 10^sample(-12:12, n, TRUE), scientific = TRUE, digits = 4), NULL),
-    negative = list(paste0("v = ", sample(-50000:50000, n), ".", sprintf("%02d", sample(0:99, n, TRUE))), NULL),
-    dates = list(format(as.POSIXct("2024-03-05", tz = "UTC") + sample(1e7, n), "%Y-%m-%d %H:%M:%S"), NULL),
-    mixed = list(paste0("<b>id ", sprintf("%04d", 1:n), "</b> x = ", round(rnorm(n), 3), " (", format(runif(n) * 1e-6, scientific = TRUE, digits = 2), ")"), NULL),
+    scientific = list(
+      format(
+        rnorm(n) * 10^sample(-12:12, n, TRUE),
+        scientific = TRUE,
+        digits = 4
+      ),
+      NULL
+    ),
+    negative = list(
+      paste0(
+        "v = ",
+        sample(-50000:50000, n),
+        ".",
+        sprintf("%02d", sample(0:99, n, TRUE))
+      ),
+      NULL
+    ),
+    dates = list(
+      format(
+        as.POSIXct("2024-03-05", tz = "UTC") + sample(1e7, n),
+        "%Y-%m-%d %H:%M:%S"
+      ),
+      NULL
+    ),
+    mixed = list(
+      paste0(
+        "<b>id ",
+        sprintf("%04d", 1:n),
+        "</b> x = ",
+        round(rnorm(n), 3),
+        " (",
+        format(runif(n) * 1e-6, scientific = TRUE, digits = 2),
+        ")"
+      ),
+      NULL
+    ),
     zeros = list(strrep("0", 1:n %% 9 + 1), NULL)
   )
   for (nm in names(cases)) {
@@ -1890,22 +2175,43 @@ test_that("zero-padded and decimal numbers template byte for byte (VW-40)", {
     key <- as.character(1:n)
     tp <- .encode_elements(list(key = key, tooltip = tip))$tooltip
     expect_identical(.decode_column_r(tp, n, key), tip, label = nm)
-    if (!is.null(cases[[nm]][[2]])) expect_identical(form(tp), cases[[nm]][[2]], label = nm)
+    if (!is.null(cases[[nm]][[2]])) {
+      expect_identical(form(tp), cases[[nm]][[2]], label = nm)
+    }
     expect_false(identical(form(tp), "plain"), label = nm)
-    expect_lt(nchar(htmlwidgets:::toJSON(tp), "bytes"), nchar(htmlwidgets:::toJSON(tip), "bytes"), label = nm)
+    expect_lt(
+      nchar(htmlwidgets:::toJSON(tp), "bytes"),
+      nchar(htmlwidgets:::toJSON(tip), "bytes"),
+      label = nm
+    )
   }
   # A stream with varying widths ships them as a typed column.
-  tp <- .encode_elements(list(key = as.character(1:n), tooltip = cases$mixed_width[[1]]))$tooltip
+  tp <- .encode_elements(list(
+    key = as.character(1:n),
+    tooltip = cases$mixed_width[[1]]
+  ))$tooltip
   expect_true(is.list(tp$tn$w %||% tp$tn[[1]]$w))
   # Where canonical integers already template a column, nothing changes: no
   # widths are added (the "05" of 1.05 stays in the template text).
-  html <- paste0("<i>", sample(letters, n, TRUE), "</i> x = ", round(rnorm(n), 2))
+  html <- paste0(
+    "<i>",
+    sample(letters, n, TRUE),
+    "</i> x = ",
+    round(rnorm(n), 2)
+  )
   tp <- .encode_elements(list(key = as.character(1:n), tooltip = html))$tooltip
-  expect_false(any(vapply(tp$tn, function(t) is.list(t) && !is.null(t$w), TRUE)))
+  expect_false(any(vapply(
+    tp$tn,
+    function(t) is.list(t) && !is.null(t$w),
+    TRUE
+  )))
   expect_identical(.decode_column_r(tp, n, as.character(1:n)), html)
   # Runs of more than 9 digits stay text.
   long <- sprintf("acct %012.0f", 1e11 + sample(1e6, n))
-  expect_identical(.encode_elements(list(key = as.character(1:n), tooltip = long))$tooltip, long)
+  expect_identical(
+    .encode_elements(list(key = as.character(1:n), tooltip = long))$tooltip,
+    long
+  )
 })
 
 test_that("integer keys ship their differences as a binary column (VW-40)", {
@@ -1914,16 +2220,27 @@ test_that("integer keys ship their differences as a binary column (VW-40)", {
   enc <- function(k) .encode_elements(list(key = k))$key
   # Drawn grouped by colour: ascending runs with a jump back at each group.
   ids <- sample(n)
-  grouped <- as.character(c(sort(ids[1:1000]), sort(ids[1001:2200]), sort(ids[2201:n])))
+  grouped <- as.character(c(
+    sort(ids[1:1000]),
+    sort(ids[1001:2200]),
+    sort(ids[2201:n])
+  ))
   k <- enc(c(grouped, "legend:color:a", "legend:color:b"))
   expect_false(is.null(k$db))
   expect_null(k$delta)
   expect_identical(sum(k$dv < 0), 2L) # the two jumps back, among the wide gaps
   expect_identical(k$at, c(3000L, 3001L))
-  expect_identical(.decode_keys_r(k), c(grouped, "legend:color:a", "legend:color:b"))
+  expect_identical(
+    .decode_keys_r(k),
+    c(grouped, "legend:color:a", "legend:color:b")
+  )
   expect_lt(
     nchar(htmlwidgets:::toJSON(k), "bytes"),
-    nchar(htmlwidgets:::toJSON(c(list(delta = c(1, diff(as.numeric(grouped)))))), "bytes") / 2
+    nchar(
+      htmlwidgets:::toJSON(c(list(delta = c(1, diff(as.numeric(grouped)))))),
+      "bytes"
+    ) /
+      2
   )
   # A plain sequence collapses to runs.
   s <- enc(as.character(1:n))
@@ -1936,8 +2253,12 @@ test_that("integer keys ship their differences as a binary column (VW-40)", {
   expect_identical(.decode_keys_r(kp), pk)
   # Shuffled keys, 15-digit keys, a short column: whichever form is smaller,
   # always exact.
-  for (kk in list(as.character(sample(1e6, n)), as.character(1e14 + sample(1e6, n)),
-                  as.character(c(999999999999990, sample(n))), c("5", "7", "6"))) {
+  for (kk in list(
+    as.character(sample(1e6, n)),
+    as.character(1e14 + sample(1e6, n)),
+    as.character(c(999999999999990, sample(n))),
+    c("5", "7", "6")
+  )) {
     e <- enc(kk)
     expect_identical(.decode_keys_r(e), kk)
   }
@@ -1950,8 +2271,18 @@ test_that("raster payload tooltips match the scene's (VW-38)", {
   skip_if_not_installed("vellumplot")
   set.seed(6)
   n <- 3000
-  df <- data.frame(x = rnorm(n), y = rnorm(n), id = seq_len(n), g = sample(c("a", "b"), n, TRUE))
-  df$tip <- paste0("<b>pt ", df$id, "</b><br>", ifelse(df$g == "a", "café", "日本"))
+  df <- data.frame(
+    x = rnorm(n),
+    y = rnorm(n),
+    id = seq_len(n),
+    g = sample(c("a", "b"), n, TRUE)
+  )
+  df$tip <- paste0(
+    "<b>pt ",
+    df$id,
+    "</b><br>",
+    ifelse(df$g == "a", "café", "日本")
+  )
   df$tip[c(3, 10)] <- NA
   for (tip in c("tip", "g")) {
     df$t <- df[[tip]]

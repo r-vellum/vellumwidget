@@ -56,7 +56,11 @@ test_that("the input handler is registered with shiny (VW-85)", {
   handlers <- utils::getFromNamespace("inputHandlers", "shiny")
   expect_true(handlers$containsKey("vellumwidget.input"))
   h <- handlers$get("vellumwidget.input")
-  v <- h(list(keys = list("a", "b"), interval = list(x = list(1, 2))), NULL, "plot_brush")
+  v <- h(
+    list(keys = list("a", "b"), interval = list(x = list(1, 2))),
+    NULL,
+    "plot_brush"
+  )
   expect_identical(v$keys, c("a", "b"))
   expect_identical(v$interval$x, c(1, 2))
 })

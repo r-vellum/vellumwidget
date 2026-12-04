@@ -67,12 +67,17 @@ test_that("two layers' conditions on one selection and aesthetic keep their own 
 
 test_that("a per-row if_false ships as CSS colours per condition tag (VW-46)", {
   df <- data.frame(
-    x = 1:6, y = 1:6, g = rep(c("a", "b"), 3), id = paste0("p", 1:6),
+    x = 1:6,
+    y = 1:6,
+    g = rep(c("a", "b"), 3),
+    id = paste0("p", 1:6),
     col = c("grey80", "red", "#00ff0080", "blue", "grey80", "orange")
   )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(
-      x = x, y = y, data_id = id,
+      x = x,
+      y = y,
+      data_id = id,
       color = vellumplot::condition("pick", g, col)
     ) |>
     vellumplot::select_point("pick", on = "click")
@@ -93,7 +98,9 @@ test_that("a per-row if_false ships as CSS colours per condition tag (VW-46)", {
   # a plot without a per-row if_false ships no cond_value
   p0 <- vellumplot::vplot(df) |>
     vellumplot::mark_point(
-      x = x, y = y, data_id = id,
+      x = x,
+      y = y,
+      data_id = id,
       color = vellumplot::condition("pick", g, "grey80")
     ) |>
     vellumplot::select_point("pick", on = "click")
@@ -243,13 +250,15 @@ test_that("a plot without an interval selection ships no interval values", {
 # --- bind_scale() / select_interval(bind = "scales") (F-15) --------------------
 
 test_that("panel descriptors forward a composition cell id", {
-  model <- list(panels = data.frame(
-    name = c("cell-1-panel-1-1", "panel-1-1"),
-    px0 = c(10, 10),
-    py0 = c(10, 10),
-    px1 = c(100, 100),
-    py1 = c(50, 50)
-  ))
+  model <- list(
+    panels = data.frame(
+      name = c("cell-1-panel-1-1", "panel-1-1"),
+      px0 = c(10, 10),
+      py0 = c(10, 10),
+      px1 = c(100, 100),
+      py1 = c(50, 50)
+    )
+  )
   ax <- list(
     type = "continuous",
     transform = "identity",
@@ -259,7 +268,10 @@ test_that("panel descriptors forward a composition cell id", {
     native_hi = 1
   )
   sc <- list(cartesian = TRUE, x = ax, y = ax)
-  model$panels$meta <- list(list(scales = sc, cell = "cell-1"), list(scales = sc))
+  model$panels$meta <- list(
+    list(scales = sc, cell = "cell-1"),
+    list(scales = sc)
+  )
   p <- vellumwidget:::.vellumwidget_panels(model)
   expect_identical(p[[1]]$cell, "cell-1")
   expect_null(p[[2]]$cell)
@@ -297,7 +309,10 @@ test_that("a condition's if_false colour ships as CSS (VW-16)", {
       color = vellumplot::condition("hi", g, "grey80")
     ) |>
     vellumplot::select_point("hi", on = "hover")
-  expect_identical(as_widget(p)$x$interactions$conditions[[1]]$if_false, "#cccccc")
+  expect_identical(
+    as_widget(p)$x$interactions$conditions[[1]]$if_false,
+    "#cccccc"
+  )
 })
 
 test_that("only a colour condition's if_false is read as a colour (VW-52)", {
@@ -314,7 +329,10 @@ test_that("only a colour condition's if_false is read as a colour (VW-52)", {
   # a string col2rgb() would read as a palette colour stays a string
   s <- ix(shape = vellumplot::condition("hi", "circle", "1"))
   expect_identical(s$if_false, "1")
-  expect_identical(ix(fill = vellumplot::condition("hi", g, "grey80"))$if_false, "#cccccc")
+  expect_identical(
+    ix(fill = vellumplot::condition("hi", g, "grey80"))$if_false,
+    "#cccccc"
+  )
   expect_true(.is_colour_aes("color"))
   expect_true(.is_colour_aes("edge_colour"))
   expect_true(.is_colour_aes(NULL))
@@ -324,12 +342,16 @@ test_that("only a colour condition's if_false is read as a colour (VW-52)", {
 
 test_that("a per-row alpha if_false ships as opacities (VW-56)", {
   d <- data.frame(
-    x = 1:6, y = 1:6, id = paste0("p", 1:6),
+    x = 1:6,
+    y = 1:6,
+    id = paste0("p", 1:6),
     af = c(0.1, 0.5, 0.1, 0.5, 0.1, 0.5)
   )
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_point(
-      x = x, y = y, data_id = id,
+      x = x,
+      y = y,
+      data_id = id,
       alpha = vellumplot::condition("s", 1, af)
     ) |>
     vellumplot::select_point("s")
@@ -346,7 +368,11 @@ test_that("a per-row alpha if_false ships as opacities (VW-56)", {
     }
     keys <- if (is.character(el$key)) el$key else NULL
     if (!is.null(keys)) {
-      expect_identical(vals[match(d$id, keys)], as.character(d$af), label = mode)
+      expect_identical(
+        vals[match(d$id, keys)],
+        as.character(d$af),
+        label = mode
+      )
     } else {
       expect_setequal(stats::na.omit(vals), c("0.1", "0.5"))
     }
@@ -354,7 +380,9 @@ test_that("a per-row alpha if_false ships as opacities (VW-56)", {
   # a size if_false stays off the payload
   q <- vellumplot::vplot(d) |>
     vellumplot::mark_point(
-      x = x, y = y, data_id = id,
+      x = x,
+      y = y,
+      data_id = id,
       size = vellumplot::condition("s", 3, af * 4)
     ) |>
     vellumplot::select_point("s")

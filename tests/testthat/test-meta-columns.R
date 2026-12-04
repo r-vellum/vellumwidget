@@ -197,22 +197,42 @@ test_that("raster mode builds single-valued ragged columns flat (VW-39)", {
       key = paste0("k", seq_len(n)),
       meta = meta
     )
-    vellum::scene_model(vellum::vl_scene(2, 2) |> vellum::draw(g), meta = "columns")
+    vellum::scene_model(
+      vellum::vl_scene(2, 2) |> vellum::draw(g),
+      meta = "columns"
+    )
   }
-  enc <- function(m, flat) .encode_elements(.vellumwidget_elements(m, flat_ragged = flat))
+  enc <- function(m, flat) {
+    .encode_elements(.vellumwidget_elements(m, flat_ragged = flat))
+  }
   set.seed(5)
   cases <- list(
     # one value each, few levels: dictionary (runs)
     lapply(1:200, function(i) list(legend = paste0("color:", i %/% 50))),
     # one value each, many levels on few elements: the list form stays
-    lapply(1:6, function(i) if (i <= 3) list(legend = paste0("color:", i)) else list()),
+    lapply(1:6, function(i) {
+      if (i <= 3) list(legend = paste0("color:", i)) else list()
+    }),
     # rare: sparse
-    lapply(1:100, function(i) if (i %% 25 == 0) list(cond = "s:color") else list()),
+    lapply(1:100, function(i) {
+      if (i %% 25 == 0) list(cond = "s:color") else list()
+    }),
     # several values somewhere: the list path
-    lapply(1:40, function(i) list(legend = if (i == 3) c("color:a", "shape:b") else "color:a")),
+    lapply(1:40, function(i) {
+      list(legend = if (i == 3) c("color:a", "shape:b") else "color:a")
+    }),
     # factors and NA inside a list-column, and an all-empty field
     lapply(1:30, function(i) {
-      list(filt = if (i %% 3 == 0) factor("f") else if (i %% 3 == 1) NA else NULL, cond = character(0))
+      list(
+        filt = if (i %% 3 == 0) {
+          factor("f")
+        } else if (i %% 3 == 1) {
+          NA
+        } else {
+          NULL
+        },
+        cond = character(0)
+      )
     }),
     # unique values on every element
     lapply(1:50, function(i) list(legend = paste0("color:", i), filt = "sel"))
@@ -254,22 +274,39 @@ test_that("a ragged column with several values ships as a dictionary of sets (VW
   dec <- lapply(codes, function(k) if (k) enc$levels[[k]] else character(0))
   expect_identical(dec, v)
   # runs when the sets come in long runs
-  vr <- rep(list(c("color:a", "shape:u"), c("color:b", "shape:v")), each = n / 2)
-  er <- .encode_elements(list(key = paste0("k", seq_len(n)), legend = vr))$legend
+  vr <- rep(
+    list(c("color:a", "shape:u"), c("color:b", "shape:v")),
+    each = n / 2
+  )
+  er <- .encode_elements(list(
+    key = paste0("k", seq_len(n)),
+    legend = vr
+  ))$legend
   expect_identical(er$rv, c(0L, 1L))
   expect_identical(er$rl, c(200L, 200L))
   # too many distinct sets: the list form stays
   vu <- lapply(seq_len(n), function(i) c(paste0("color:", i), "shape:a"))
-  expect_type(.encode_elements(list(key = paste0("k", seq_len(n)), legend = vu))$legend, "list")
+  expect_type(
+    .encode_elements(list(key = paste0("k", seq_len(n)), legend = vu))$legend,
+    "list"
+  )
 })
 
 test_that("two legend aesthetics no longer ship the list form in raster mode (VW-62)", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(62)
-  df <- data.frame(x = rnorm(300), y = rnorm(300), g = sample(c("a", "b", "c"), 300, TRUE), id = 1:300)
+  df <- data.frame(
+    x = rnorm(300),
+    y = rnorm(300),
+    g = sample(c("a", "b", "c"), 300, TRUE),
+    id = 1:300
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, shape = g, data_id = id)
-  lg <- suppressMessages(as_widget(p, render = render_options(mode = "raster")))$x$elements$legend
+  lg <- suppressMessages(as_widget(
+    p,
+    render = render_options(mode = "raster")
+  ))$x$elements$legend
   expect_false(is.null(lg$levels))
   expect_true(all(lengths(lg$levels) == 2L))
 })
