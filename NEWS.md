@@ -2,6 +2,46 @@
 
 ## Bug fixes
 
+* Shiny inputs arrive with their arrays as vectors, as `?vellumwidget-shiny`
+  documents (VW-85). Shiny leaves an input's nested arrays as lists, so
+  `input$<id>_brush$keys`, `$interval$x` and each `$intervals[[i]]$x` came
+  as lists, and so did `_zoom`'s per-panel ranges and `_source`'s rows. The
+  widget now sends its inputs with the `vellumwidget.input` type, whose
+  handler turns each array of scalars into an atomic vector; arrays of
+  records (`panels`, `intervals`) stay lists of named lists. An empty
+  `_selected` is `character(0)`, as documented, instead of `NULL`.
+
+* A `select_interval()` brush wholly in the gap between facets clears the
+  selection, as a click on empty space does (VW-86). Before, it left a
+  zero-width band in the nearest panel and an active selection: empty, or,
+  under axis-aware zoom, holding the marks of another panel's frame that the
+  rectangle covered, so `condition()` greyed out the plot. A mark drawn
+  outside every panel is still brushed there.
+
+* In raster mode, the keyed marks of a marginal plot's strips
+  (`"marginal-top"`, `"cell-1-marginal-right"`) stay in the furniture, like
+  a legend's swatches (VW-87). The mark layer only goes into panels with a
+  pan group, so one such mark used to turn axis-aware zoom off for the whole
+  widget. Wheel zoom on an inset over a plot with marginals works on the
+  current vellumplot, in both modes; a browser test now covers it.
+
+* `condition()` in one cell of a composition reacts to a selection made in
+  another (VW-88): an overview's brush now styles the detail view's marks.
+  The members are the brushed cell's marks, so a conditioned mark is now
+  matched by its join (its `data_id` outside the cell), or by a row of the
+  line it draws, as `filter_by()` matches.
+
+* A double-click on a legend swatch under `legend_click = "hide"` or
+  `"mute"` isolates the series without first hiding it (VW-89, #34). The
+  single click now waits out the double-click window (250 ms) before it
+  toggles the series, as plotly's legend does; a double-click cancels it.
+  Enter or Space on a focused swatch still toggles at once.
+
+* A lone plot that draws another plot as a mark (`annotate("grob")` with a
+  plot, cell `"mark-<m>"`) is no longer taken for a composition (VW-91). Its
+  `_click` and `_brush` lose the `element(s)` fields again and its keys are
+  not read as joins; only a `"cell-<k>"` names a composition cell.
+
 * A brush over several panels (facets or composition cells) reports a
   data-space range for each panel it covers (VW-83). `input$<id>_brush`
   gains `panels`, one `list(panel=, x0d=, y0d=, x1d=, y1d=)` per panel,

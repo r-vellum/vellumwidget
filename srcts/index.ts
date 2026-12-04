@@ -182,6 +182,7 @@ HTMLWidgets.widget({
         brushInterval: function (rect: Bbox, base?: Bbox) {
           const iv = ws.fx.applyIntervalBrush(rect, base);
           if (!iv) return null;
+          if (iv.cleared) { ws.fx.clearSelection(); ws.lastBrush = null; return iv; }
           ws.lastBrush = iv.band;
           if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(iv.keys, iv.band));
           else ws.fx.reevaluateInteractions();

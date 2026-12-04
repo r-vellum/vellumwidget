@@ -63,7 +63,11 @@ export function intervalFeature(
   // can't be inverted (a raw scene, a custom transform). Returns the union of
   // members plus the fields the `_brush` event carries, or null when no
   // selection applies.
-  function applyIntervalBrush(rect: Bbox, base?: Bbox | null): { keys: string[]; band: Bbox; fields: Record<string, unknown> } | null {
+  // - A brush wholly outside the registered panels (the gap between facets)
+  //   that holds no mark drawn outside them either is a clear (VW-86): the
+  //   selections empty, no band is drawn, and `cleared` is set for the
+  //   caller to clear the selection as an empty-space click does.
+  function applyIntervalBrush(rect: Bbox, base?: Bbox | null): { keys: string[]; band: Bbox; fields: Record<string, unknown>; cleared?: boolean } | null {
     const bp = ws.fx.brushPanels(rect, base);
     const ownerHit = bp.primary >= 0 ? bp.hits[bp.primary] : null;
     // In a composition a selection lives in the cells that register it: a brush
@@ -81,6 +85,24 @@ export function intervalFeature(
       return false;
     });
     if (!sels.length) return null;
+    // Without a panel under the brush its members are found by pixels. With
+    // registered panels around it, only the marks drawn outside every panel
+    // count (a polar cell beside cartesian ones): the scene rect lies in the
+    // brushed panel's frame under multi-panel axis zoom, and would pick up
+    // another frame's marks (VW-86). In the base frame, the marks outside
+    // the panels sit where they are drawn.
+    let gapKeys: string[] | null = null;
+    if (!bp.hits.length) {
+      gapKeys = ws.fx.dropInert(ws.fx.brushKeysIn(ws.panels.length && base ? base : rect));
+      if (ws.panels.length) {
+        const meta = gapKeys.map((k) => ws.meta[k]);
+        gapKeys = gapKeys.filter((k, i) => !meta[i] || ws.fx.elemPanel(meta[i]) == null);
+        if (!gapKeys.length) {
+          clearIntervals();
+          return { keys: [], band: rect, fields: {}, cleared: true };
+        }
+      }
+    }
     // A legend- or colorbar-hidden mark is never a member; a mark hidden by this
     // selection's own filter_by() must stay eligible, or widening the brush could
     // never bring it back.
@@ -119,8 +141,8 @@ export function intervalFeature(
       const locks: { p: PanelInfo; rect: Bbox }[] = [];
       let top: IntervalRange | null = null, biggest: IntervalRange | null = null, area = -1;
       if (!hs.length) {
-        // No panel scale (a raw scene, or a brush in a gap): pixels.
-        addTo(keys, kseen, ws.fx.dropInert(ws.fx.brushKeysIn(rect)));
+        // No panel scale (a raw scene, or marks outside the panels): pixels.
+        addTo(keys, kseen, gapKeys || ws.fx.dropInert(ws.fx.brushKeysIn(rect)));
       }
       for (let h = 0; h < hs.length; h++) {
         const p = hs[h].p, clip = hs[h].clip;

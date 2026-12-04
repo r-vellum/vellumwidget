@@ -31,7 +31,9 @@ a Shiny app or an interactive R Markdown document.
 A widget rendered as \code{vellumwidgetOutput("plot")} reports the user's interactions back
 to the server as reactive inputs, keyed by the output id. All values are the
 element \strong{data keys} (the \code{data_id} a \code{vellumplot} mark declares); map them back to
-your data by that key.
+your data by that key. An array in an input arrives as an atomic vector
+(\code{keys}, a range \code{c(lo, hi)}); an array of records (\code{panels}, \code{intervals})
+as a list of named lists.
 
 \describe{
 \item{\code{input$plot_selected}}{Character vector of the currently selected keys

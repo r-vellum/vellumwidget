@@ -93,6 +93,10 @@ export interface WidgetState {
   legendIndex: Record<string, string[]>; // series key -> member element keys
   legendSwatch: Record<string, string[]>; // series key -> its legend swatch element keys
   legendOff: Record<string, boolean>; // series toggled off via a legend-click (hide/mute)
+  // VW-89: a swatch's single click waits out the double-click window before
+  // toggling, so a double-click isolates without first hiding the series.
+  legendClickTimer: ReturnType<typeof setTimeout> | null; // the pending single-click toggle
+  legendBeforeClick: Record<string, boolean> | null; // legendOff as the double-click's first click found it
   hiddenKeySet: Record<string, boolean>; // member keys currently hidden (legendClick="hide")
   filteredKeySet: Record<string, boolean>; // keys hidden by a cross-filter (crosstalk / vw_filter)
   emptySwatchSet: Record<string, boolean>; // legend swatches whose whole series a cross-filter hides (VW-67): dimmed and inert
@@ -271,7 +275,7 @@ export interface WidgetFns {
   announce: (msg: string) => void;
   applyAspect: () => void;
   applyFilter: (showKeys: string[] | null, byKey?: boolean) => void;
-  applyIntervalBrush: (rect: Bbox, base?: Bbox | null) => { keys: string[]; band: Bbox; fields: Record<string, unknown> } | null;
+  applyIntervalBrush: (rect: Bbox, base?: Bbox | null) => { keys: string[]; band: Bbox; fields: Record<string, unknown>; cleared?: boolean } | null;
   applyLegend: () => void;
   applyScaleBinds: () => void;
   boundT: (a: AzPanel, t: PanTransform) => PanTransform;
@@ -357,6 +361,9 @@ export interface WidgetFns {
   legendIsolate: (series: string) => void;
   legendPolicy: () => "select" | "hide" | "mute";
   legendToggle: (series: string) => void;
+  legendClick: (series: string) => void;
+  legendDblClick: (series: string) => void;
+  cancelLegendClick: () => void;
   linkedKeys: (k: string) => string[];
   markFocused: () => boolean;
   navToView: (xFrac: number, wFrac: number) => void;
@@ -448,6 +455,8 @@ export function createState(el: HTMLElement): WidgetState {
     legendIndex: {},
     legendSwatch: {},
     legendOff: {},
+    legendClickTimer: null,
+    legendBeforeClick: null,
     hiddenKeySet: {},
     filteredKeySet: {},
     emptySwatchSet: {},

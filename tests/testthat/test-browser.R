@@ -869,3 +869,99 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
   expect_false(r3$gl$on)
   expect_identical(r3$canvas, "block")
 })
+
+test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marginals", {
+  skip_browser()
+  mt <- transform(mtcars, id = rownames(mtcars), cyl = factor(cyl))
+  a <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = wt, y = mpg, color = cyl, data_id = id) |>
+    vellumplot::add_marginal()
+  bb <- vellumplot::vplot(mt) |> vellumplot::mark_point(x = hp, y = qsec, data_id = id)
+  x <- vellumplot::inset(a, bb, left = 0.6, bottom = 0.6, right = 1, top = 1)
+  for (mode in c("svg", "raster")) {
+    # (the inset is too short for its x-axis title)
+    w <- suppressWarnings(as_widget(x, elementId = "w1", render = render_options(mode = mode)))
+    b <- open_widget(w)
+    ev <- function(js) b$Runtime$evaluate(js)$result$value
+    expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"), label = mode)
+    wheel_in(b, round(panel_rect(b)))
+    tf <- ev("JSON.stringify([].map.call(document.querySelectorAll('#w1 [data-vellum-pan]'), function(g){return g.getAttribute('transform')||''}))")
+    tf <- jsonlite::fromJSON(tf)
+    expect_length(tf, 2L)
+    # each panel's own pan transform scales up
+    sx <- as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", tf))
+    expect_true(all(sx > 1.1), label = paste(mode, paste(tf, collapse = " ")))
+  }
+})
+
+test_that("VW-86: a brush in the facet gap under axis zoom clears the selection", {
+  skip_browser()
+  mt <- transform(mtcars, id = rownames(mtcars))
+  p <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(
+      x = wt, y = mpg, data_id = id,
+      color = vellumplot::condition("br", "red", "grey80")
+    ) |>
+    vellumplot::facet_wrap(~am) |>
+    vellumplot::select_interval("br", encodings = c("x", "y"))
+  w <- as_widget(p, elementId = "w1")
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  # the scene's device px -> client px
+  s2c <- function(x, y) {
+    as.numeric(strsplit(ev(sprintf(
+      "(function(){var s=document.querySelector('#w1 svg');var r=s.getBoundingClientRect();var vb=s.viewBox.baseVal;var k=Math.min(r.width/vb.width,r.height/vb.height);return [r.left+(r.width-vb.width*k)/2+(%f-vb.x)*k, r.top+(r.height-vb.height*k)/2+(%f-vb.y)*k].join(',')})()",
+      x, y
+    )), ",")[[1]])
+  }
+  drag <- function(a, z) {
+    mv <- function(type, p, buttons = 0) {
+      b$Input$dispatchMouseEvent(type = type, x = p[1], y = p[2], button = "left", buttons = buttons, clickCount = 1)
+    }
+    mv("mouseMoved", a)
+    mv("mousePressed", a, 1)
+    for (t in seq(0.25, 1, by = 0.25)) mv("mouseMoved", a + t * (z - a), 1)
+    mv("mouseReleased", z)
+    Sys.sleep(0.3)
+  }
+  p1 <- w$x$panels[[1]]
+  p2 <- w$x$panels[[2]]
+  wheel_in(b, round(panel_rect(b)), n = 1)
+  drag(s2c(p1$px0 + 10, p1$py0 + 10), s2c((p1$px0 + p1$px1) / 2, (p1$py0 + p1$py1) / 2))
+  expect_gt(length(jsonlite::fromJSON(ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"))), 0)
+  drag(s2c(p1$px1 + 0.5, p1$py0 + 20), s2c(p2$px0 - 0.5, p1$py1 - 20))
+  expect_identical(ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"), "{}")
+  expect_identical(ev("HTMLWidgets.find('#w1')._test.intervalBands().length"), 0L)
+  greys <- ev("[].filter.call(document.querySelectorAll('#w1 svg [data-key]'), function(e){return /204, 204, 204/.test(getComputedStyle(e).fill)}).length")
+  expect_identical(greys, 0L)
+})
+
+test_that("VW-89: a real double-click on a swatch isolates its series without hiding it", {
+  skip_browser()
+  d <- data.frame(x = 1:30, y = 1:30, g = rep(c("a", "b", "c"), 10), id = 1:30)
+  p <- vellumplot::vplot(d) |> vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
+  w <- as_widget(p, elementId = "w1", legend_click = "hide")
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  r <- as.numeric(strsplit(ev(
+    "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:a\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
+  ), ",")[[1]])
+  hidden <- function() {
+    ev("[].filter.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(e){return !/^legend:/.test(e.getAttribute('data-key'))}).length")
+  }
+  # record whether series a was ever hidden while the double-click lands
+  ev("window.__blink=0; new MutationObserver(function(){ if (document.querySelector('#w1 [data-key=\"1\"]').classList.contains('vellumwidget-legend-hidden')) window.__blink++; }).observe(document.getElementById('w1'), {attributes:true, subtree:true, attributeFilter:['class']}); 1")
+  for (n in 1:2) {
+    b$Input$dispatchMouseEvent(type = "mousePressed", x = r[1], y = r[2], button = "left", buttons = 1, clickCount = n)
+    b$Input$dispatchMouseEvent(type = "mouseReleased", x = r[1], y = r[2], button = "left", clickCount = n)
+  }
+  Sys.sleep(0.6)
+  expect_identical(ev("window.__blink"), 0L)
+  expect_identical(ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"), "color:b,color:c")
+  expect_identical(hidden(), 20L)
+  # a single click toggles after the double-click window
+  b$Input$dispatchMouseEvent(type = "mousePressed", x = r[1], y = r[2], button = "left", buttons = 1, clickCount = 1)
+  b$Input$dispatchMouseEvent(type = "mouseReleased", x = r[1], y = r[2], button = "left", clickCount = 1)
+  Sys.sleep(0.6)
+  expect_identical(ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"), "color:a,color:b,color:c")
+})

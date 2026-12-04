@@ -1648,6 +1648,7 @@
   var PICK_CANDIDATES = 256;
   var LIVE_DRAW_MAX = 5e4;
   var SETTLE_MS = 120;
+  var LEGEND_DBLCLICK_MS = 250;
   var DEFAULT_MAX_ZOOM = 100;
   var SVGNS = "http://www.w3.org/2000/svg";
   var TIP_MULTI_CAP = 30;
@@ -5396,8 +5397,9 @@
         const colorAes = isColorAes(c.aes);
         const vals = colorAes || isAlphaAes(c.aes) ? ws.condTagVals[tag] || null : null;
         const sel = selByName[c.selection];
-        const members = sel ? selectionMembers(sel) : {};
-        const active = Object.keys(members).length > 0 || c.empty === false;
+        const sm = sel ? selectionMembers(sel) : {};
+        const active = Object.keys(sm).length > 0 || c.empty === false;
+        const members = ws.composition ? joinedMembers(sm, tagged) : sm;
         if (ms) ws.fx.condStateSet(tag, tagged, members, active, look, vals, !colorAes);
         if (ring) continue;
         for (let i = 0; i < tagged.length; i++) {
@@ -5421,6 +5423,28 @@
         if (rows) for (let r = 0; r < rows.length; r++) js[rows[r]] = true;
       }
       return js;
+    }
+    function joinedMembers(members, tagged) {
+      if (!tagged.length) return members;
+      const keep = memberJoins(members);
+      const out = Object.assign({}, members);
+      for (let i = 0; i < tagged.length; i++) {
+        const k = tagged[i];
+        if (out[k]) continue;
+        const j = ws.joinOf[k] != null ? ws.joinOf[k] : k;
+        if (keep[j]) {
+          out[k] = true;
+          continue;
+        }
+        const rows = rowIds(k);
+        if (rows) {
+          for (let r = 0; r < rows.length; r++) if (keep[rows[r]]) {
+            out[k] = true;
+            break;
+          }
+        }
+      }
+      return out;
     }
     function rowIds(k) {
       return ws.rowJoinsOf[k] || ws.rowKeysOf[k];
@@ -5823,6 +5847,18 @@
         return false;
       });
       if (!sels.length) return null;
+      let gapKeys = null;
+      if (!bp.hits.length) {
+        gapKeys = ws.fx.dropInert(ws.fx.brushKeysIn(ws.panels.length && base ? base : rect));
+        if (ws.panels.length) {
+          const meta = gapKeys.map((k) => ws.meta[k]);
+          gapKeys = gapKeys.filter((k, i) => !meta[i] || ws.fx.elemPanel(meta[i]) == null);
+          if (!gapKeys.length) {
+            clearIntervals();
+            return { keys: [], band: rect, fields: {}, cleared: true };
+          }
+        }
+      }
       const eligible = (k) => !ws.hiddenKeySet[k] && !ws.colorHiddenSet[k];
       let byPanel = null;
       const elemsIn = (name) => {
@@ -5860,7 +5896,7 @@
         const locks = [];
         let top = null, biggest = null, area2 = -1;
         if (!hs.length) {
-          addTo(keys, kseen, ws.fx.dropInert(ws.fx.brushKeysIn(rect)));
+          addTo(keys, kseen, gapKeys || ws.fx.dropInert(ws.fx.brushKeysIn(rect)));
         }
         for (let h = 0; h < hs.length; h++) {
           const p = hs[h].p, clip = hs[h].clip;
@@ -6023,12 +6059,45 @@
     function legendIsolate(series) {
       const all = Object.keys(ws.legendIndex);
       const others = all.filter((s) => s !== series);
-      const isolated = others.length > 0 && others.every((s) => ws.legendOff[s]);
+      const isolated = others.length > 0 && !ws.legendOff[series] && others.every((s) => ws.legendOff[s]);
       ws.legendOff = {};
       if (!isolated) for (let i = 0; i < others.length; i++) ws.legendOff[others[i]] = true;
       applyLegend();
     }
-    return { legendPolicy, swatchSeries, applyLegend, legendToggle, legendIsolate };
+    function legendClick(series) {
+      cancelLegendClick();
+      ws.legendBeforeClick = Object.assign({}, ws.legendOff);
+      const ms = ws.opts.legendDblclickMs != null ? ws.opts.legendDblclickMs : LEGEND_DBLCLICK_MS;
+      if (!(ms > 0)) {
+        legendToggle(series);
+        return;
+      }
+      ws.legendClickTimer = setTimeout(function() {
+        ws.legendClickTimer = null;
+        legendToggle(series);
+      }, ms);
+    }
+    function legendDblClick(series) {
+      const pending = ws.legendClickTimer != null;
+      cancelLegendClick();
+      if (!pending && ws.legendBeforeClick) ws.legendOff = ws.legendBeforeClick;
+      ws.legendBeforeClick = null;
+      legendIsolate(series);
+    }
+    function cancelLegendClick() {
+      if (ws.legendClickTimer != null) clearTimeout(ws.legendClickTimer);
+      ws.legendClickTimer = null;
+    }
+    return {
+      legendPolicy,
+      swatchSeries,
+      applyLegend,
+      legendToggle,
+      legendIsolate,
+      legendClick,
+      legendDblClick,
+      cancelLegendClick
+    };
   }
 
   // srcts/features/navigator.ts
@@ -7347,16 +7416,21 @@
           y1: Math.max(b1.y, b2.y)
         } : null;
         const iv = ws.fx.applyIntervalBrush(rect, base);
-        ws.lastBrush = iv ? iv.band : rect;
-        const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base));
-        if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect));
-        else if (iv) ws.fx.reevaluateInteractions();
-        ws.fx.shinyInput("brush", Object.assign(
-          { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
-          brushElements(hitKeys),
-          ws.fx.brushDataFields(rect, base),
-          iv ? iv.fields : {}
-        ), { priority: "event" });
+        if (iv && iv.cleared) {
+          ws.fx.clearSelection();
+          ws.lastBrush = null;
+        } else {
+          ws.lastBrush = iv ? iv.band : rect;
+          const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base));
+          if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect));
+          else if (iv) ws.fx.reevaluateInteractions();
+          ws.fx.shinyInput("brush", Object.assign(
+            { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+            brushElements(hitKeys),
+            ws.fx.brushDataFields(rect, base),
+            iv ? iv.fields : {}
+          ), { priority: "event" });
+        }
         hideBrush();
       } else if (ws.dragging === "lasso") {
         const poly = ws.lassoPts.slice();
@@ -7395,7 +7469,7 @@
       if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
       const series = ws.fx.swatchSeries(k);
       if (series != null && ws.fx.legendPolicy() !== "select") {
-        if (!(ev.detail && ev.detail >= 2)) ws.fx.legendToggle(series);
+        if (!(ev.detail && ev.detail >= 2)) ws.fx.legendClick(series);
         return;
       }
       if (k != null) {
@@ -7407,7 +7481,7 @@
     }
     function onDblClick(ev) {
       const series = ws.fx.swatchSeries(keyOf(ev.target));
-      if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendIsolate(series);
+      if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendDblClick(series);
     }
     function onWheel(ev) {
       if (!ws.opts.zoom || !ws.vb) return;
@@ -10289,7 +10363,7 @@ void main() {
       ws.condTagVals = {};
       ws.filtSelElems = {};
       ws.joinOf = {};
-      ws.composition = ws.panels.some((p) => p.cell != null);
+      ws.composition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
       ws.byJoin = {};
       ws.dataIds = {};
       ws.linkedMsg = null;
@@ -10307,6 +10381,8 @@ void main() {
       ws.neighbourExpand = null;
       ws.legendIndex = {};
       ws.legendSwatch = {};
+      ws.fx.cancelLegendClick();
+      ws.legendBeforeClick = null;
       ws.legendOff = {};
       ws.hiddenKeySet = {};
       ws.filteredKeySet = {};
@@ -10568,7 +10644,7 @@ void main() {
       const hw = HTMLWidgets;
       const sh = window.Shiny;
       if (hw.shinyMode && sh && sh.setInputValue && ws.el.id) {
-        sh.setInputValue(ws.el.id + "_" + event, value, opts);
+        sh.setInputValue(ws.el.id + "_" + event + ":vellumwidget.input", value, opts);
       }
     }
     function refreshSelected() {
@@ -11289,6 +11365,8 @@ void main() {
       legendIndex: {},
       legendSwatch: {},
       legendOff: {},
+      legendClickTimer: null,
+      legendBeforeClick: null,
       hiddenKeySet: {},
       filteredKeySet: {},
       emptySwatchSet: {},
@@ -11580,6 +11658,11 @@ void main() {
           brushInterval: function(rect, base) {
             const iv = ws.fx.applyIntervalBrush(rect, base);
             if (!iv) return null;
+            if (iv.cleared) {
+              ws.fx.clearSelection();
+              ws.lastBrush = null;
+              return iv;
+            }
             ws.lastBrush = iv.band;
             if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(iv.keys, iv.band));
             else ws.fx.reevaluateInteractions();

@@ -977,6 +977,41 @@ test_that("every legend panel stays in the furniture (VW-84, VP-222)", {
   expect_match(w$x$svg, 'data-key="legend:', fixed = TRUE)
 })
 
+test_that("a marginal plot's strips stay in the furniture (VW-87)", {
+  # their keyed marks have no pan group to be placed in
+  el <- data.frame(
+    key = c("a", "m1", "m2", "m3", "b"),
+    panel = c(
+      "panel-1-1",
+      "marginal-top",
+      "cell-1-marginal-right",
+      "cell-1-inset-1-marginal-bottom",
+      "cell-1-inset-1-panel-1-1"
+    )
+  )
+  expect_identical(
+    .scene_panel_names(list(elements = el)),
+    c("panel-1-1", "cell-1-inset-1-panel-1-1")
+  )
+  # an inset over a plot with marginals: every panel of the mark layer has
+  # its pan group, so the split render keeps axis zoom
+  skip_if_not(.split_render_supported(), "vellum without the split render")
+  mt <- transform(mtcars, id = rownames(mtcars))
+  a <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = id) |>
+    vellumplot::add_marginal()
+  b <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = hp, y = qsec, data_id = id)
+  x <- vellumplot::inset(a, b, left = 0.6, bottom = 0.6, right = 1, top = 1)
+  # (the inset is too short for its x-axis title)
+  w <- suppressWarnings(as_widget(x, render = render_options(mode = "raster")))
+  mp <- as.character(w$x$marks$panels)
+  expect_setequal(mp, vapply(w$x$panels, function(p) p$name, ""))
+  for (nm in mp) {
+    expect_match(w$x$svg, paste0('data-vellum-pan="', nm, '"'), fixed = TRUE)
+  }
+})
+
 test_that("raster mode falls back to one image with an older vellum (VW-14)", {
   local_single_raster()
   df <- data.frame(x = 1:30, y = 1:30, id = 1:30)
