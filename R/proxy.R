@@ -63,7 +63,10 @@
 vellumwidget_proxy <- function(outputId, session = NULL) {
   if (is.null(session)) {
     if (!requireNamespace("shiny", quietly = TRUE)) {
-      stop("`vellumwidget_proxy()` requires the 'shiny' package.", call. = FALSE)
+      stop(
+        "`vellumwidget_proxy()` requires the 'shiny' package.",
+        call. = FALSE
+      )
     }
     session <- shiny::getDefaultReactiveDomain()
   }
@@ -112,7 +115,10 @@ vellumwidget_proxy <- function(outputId, session = NULL) {
     return(character(0))
   }
   if (!is.atomic(keys)) {
-    stop(sprintf("`%s` must be a character vector of element keys.", arg), call. = FALSE)
+    stop(
+      sprintf("`%s` must be a character vector of element keys.", arg),
+      call. = FALSE
+    )
   }
   as.character(keys)
 }

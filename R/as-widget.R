@@ -666,7 +666,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   if (!is.null(ix) && length(ix$conditions)) {
     ix$conditions <- lapply(ix$conditions, function(c) {
       v <- c$if_false
-      if (.is_colour_aes(c$aes) && is.character(v) && length(v) == 1L && !is.na(v)) {
+      if (
+        .is_colour_aes(c$aes) && is.character(v) && length(v) == 1L && !is.na(v)
+      ) {
         c$if_false <- tryCatch(.css_color(v), error = function(e) v) %||% v
       }
       c
@@ -963,7 +965,13 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     if (f == "cond_value") {
       cv <- lapply(v, function(x) {
         enc <- .encode_column(x, n, keys, kpos)
-        if (is.null(enc)) x else if (identical(enc, "drop")) NULL else enc
+        if (is.null(enc)) {
+          x
+        } else if (identical(enc, "drop")) {
+          NULL
+        } else {
+          enc
+        }
       })
       cv <- cv[!vapply(cv, is.null, logical(1))]
       cols[[f]] <- if (length(cv)) cv
@@ -1061,11 +1069,13 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       # Long runs of one value (every mark a "point", a series drawn in
       # one go) ship as runs: `rv` codes (-1 for none) and `rl` lengths.
       r <- rle(codes - 1L)
-      return(if (length(r$lengths) < n / 10) {
-        list(levels = lv, rv = r$values, rl = r$lengths)
-      } else {
-        list(levels = lv, cb = .uint_column(codes, pack = TRUE))
-      })
+      return(
+        if (length(r$lengths) < n / 10) {
+          list(levels = lv, rv = r$values, rl = r$lengths)
+        } else {
+          list(levels = lv, cb = .uint_column(codes, pack = TRUE))
+        }
+      )
     }
     return(
       .encode_template(v, set, keys, kpos) %||%
@@ -1109,7 +1119,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   span <- c(max(x0), max(y0), max(w), max(h)) - lo
   # Integers past 2^31 (a box ~21 million px out) would not survive the
   # typed column; keep the plain form there.
-  if (any(!is.finite(span)) || any(span >= 2^31) || any(abs(lo) >= 2^52)) {
+  if (!all(is.finite(span)) || any(span >= 2^31) || any(abs(lo) >= 2^52)) {
     return(NULL)
   }
   # A few odd extents (a legend swatch among a million dots) would widen every
@@ -1117,9 +1127,13 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   dw <- w - lo[3]
   dh <- h - lo[4]
   k_max <- ceiling(log2(max(dw, dh) + 1))
-  cost <- vapply(0:k_max, function(k) {
-    2 * length(dw) * k + 320 * sum(dw >= 2^k | dh >= 2^k)
-  }, numeric(1))
+  cost <- vapply(
+    0:k_max,
+    function(k) {
+      2 * length(dw) * k + 320 * sum(dw >= 2^k | dh >= 2^k)
+    },
+    numeric(1)
+  )
   k <- (0:k_max)[which.min(cost)]
   odd <- dw >= 2^k | dh >= 2^k
   dw[odd] <- 0
@@ -1164,24 +1178,46 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   x <- as.integer(x)
   n <- length(x)
   top <- max(x, 0L)
-  type <- if (top <= 255L) "u8" else if (top <= 65535L) "u16" else "u32"
+  type <- if (top <= 255L) {
+    "u8"
+  } else if (top <= 65535L) {
+    "u16"
+  } else {
+    "u32"
+  }
   # (Count the runs before building them: most columns have many.)
   if (!n || (n > 1L && (sum(x[-1L] != x[-n], na.rm = TRUE) + 1L) * 8L <= n)) {
     r <- rle(x)
-    return(list(type = type, n = n, rle = list(values = r$values, lengths = r$lengths)))
+    return(list(
+      type = type,
+      n = n,
+      rle = list(values = r$values, lengths = r$lengths)
+    ))
   }
   bits <- max(1L, as.integer(ceiling(log2(top + 1))))
   if (pack && !bits %in% c(8L, 16L, 32L)) {
     # One row per bit plane, so each value's bits are consecutive, LSB first.
-    b <- do.call(rbind, lapply(seq_len(bits), function(j) {
-      as.raw(bitwAnd(bitwShiftR(x, j - 1L), 1L))
-    }))
+    b <- do.call(
+      rbind,
+      lapply(seq_len(bits), function(j) {
+        as.raw(bitwAnd(bitwShiftR(x, j - 1L), 1L))
+      })
+    )
     b <- as.vector(b)
     bytes <- packBits(c(b, raw((-length(b)) %% 8L)), "raw")
-    return(list(type = type, n = n, bits = bits, data = base64enc::base64encode(bytes)))
+    return(list(
+      type = type,
+      n = n,
+      bits = bits,
+      data = base64enc::base64encode(bytes)
+    ))
   }
   size <- switch(type, u8 = 1L, u16 = 2L, u32 = 4L)
-  bytes <- if (size == 1L) as.raw(x) else writeBin(x, raw(), size = size, endian = "little")
+  bytes <- if (size == 1L) {
+    as.raw(x)
+  } else {
+    writeBin(x, raw(), size = size, endian = "little")
+  }
   list(type = type, n = n, data = base64enc::base64encode(bytes))
 }
 
@@ -1289,7 +1325,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   digits <- if (max(nslot) == 1L) {
     one <- ns == 1L
     pre <- vapply(parts, function(p) nchar(p[[1L]]), 0L)
-    post <- vapply(parts, function(p) if (length(p) > 1L) nchar(p[[2L]]) else 0L, 0L)
+    post <- vapply(
+      parts,
+      function(p) if (length(p) > 1L) nchar(p[[2L]]) else 0L,
+      0L
+    )
     s1 <- s[one]
     c1 <- code[one]
     list(substr(s1, pre[c1] + 1L, nchar(s1) - post[c1]))
@@ -1313,9 +1353,15 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
         return("key")
       }
       # The keys' integers zero-padded ("id 000042" keyed by 42, VW-40).
-      if (all(kp > 0L) && identical(substring(k, kp), sub("^0+(?=[0-9])", "", d, perl = TRUE))) {
+      if (
+        all(kp > 0L) &&
+          identical(substring(k, kp), sub("^0+(?=[0-9])", "", d, perl = TRUE))
+      ) {
         w <- nchar(d)
-        return(list(key = 1L, w = if (all(w == w[1L])) w[1L] else .uint_column(w, pack = TRUE)))
+        return(list(
+          key = 1L,
+          w = if (all(w == w[1L])) w[1L] else .uint_column(w, pack = TRUE)
+        ))
       }
     }
     x <- as.integer(d)
@@ -1349,7 +1395,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     return(4)
   }
   if (is.list(x)) {
-    return(sum(vapply(x, .json_bytes, 0)) + 4 * length(x) + sum(nchar(names(x))) + 2)
+    return(
+      sum(vapply(x, .json_bytes, 0)) + 4 * length(x) + sum(nchar(names(x))) + 2
+    )
   }
   if (is.character(x)) {
     return(sum(nchar(x, type = "bytes")) + 3 * length(x) + 2)
@@ -1599,7 +1647,10 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     return(NULL)
   }
   vals <- unlist(v, use.names = TRUE)
-  if (!is.atomic(vals) || (!is.character(vals) && !is.factor(vals) && !is.numeric(vals))) {
+  if (
+    !is.atomic(vals) ||
+      (!is.character(vals) && !is.factor(vals) && !is.numeric(vals))
+  ) {
     return(NULL)
   }
   tags <- names(vals)
@@ -1626,17 +1677,24 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     }
   }
   # colour tags: CSS colours (numbers are no colours here)
-  if (!num && any(!alpha)) {
+  if (!num && !all(alpha)) {
     vc <- vals[!alpha]
     tc <- tags[!alpha]
     ac <- at[!alpha]
     lv <- unique(vc[!is.na(vc)])
-    hex <- vapply(lv, function(x) {
-      if (grepl("^[-+0-9.eE]+$", x)) {
-        return(NA_character_)
-      }
-      tryCatch(.css_color(x) %||% NA_character_, error = function(e) NA_character_)
-    }, character(1), USE.NAMES = FALSE)
+    hex <- vapply(
+      lv,
+      function(x) {
+        if (grepl("^[-+0-9.eE]+$", x)) {
+          return(NA_character_)
+        }
+        tryCatch(.css_color(x) %||% NA_character_, error = function(e) {
+          NA_character_
+        })
+      },
+      character(1),
+      USE.NAMES = FALSE
+    )
     css <- hex[match(vc, lv)]
     for (t in unique(tc[!is.na(css)])) {
       hit <- tc == t & !is.na(css)
@@ -2122,14 +2180,22 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # marks (`layer = "unkeyed_below"` / `"unkeyed_above"`)?
 .paint_order_supported <- function() {
   .split_render_supported() &&
-    all(c("unkeyed_below", "unkeyed_above") %in% eval(formals(vellum::scene_svg)$layer)) &&
+    all(
+      c("unkeyed_below", "unkeyed_above") %in%
+        eval(formals(vellum::scene_svg)$layer)
+    ) &&
     "unkeyed_above" %in% eval(formals(vellum::scene_png)$layer)
 }
 
 # An SVG document, or NULL when it draws nothing (only empty groups, defs and
 # the title/description), so a plot with nothing above its marks ships no layer.
 .svg_drawn_or_null <- function(svg) {
-  body <- gsub("<defs>.*?</defs>|<title[^>]*>.*?</title>|<desc[^>]*>.*?</desc>", "", svg, perl = TRUE)
+  body <- gsub(
+    "<defs>.*?</defs>|<title[^>]*>.*?</title>|<desc[^>]*>.*?</desc>",
+    "",
+    svg,
+    perl = TRUE
+  )
   drawn <- "<(path|text|rect|circle|ellipse|line|polyline|polygon|image|use)[\\s>/]"
   if (grepl(drawn, body, perl = TRUE)) svg else NULL
 }
@@ -2153,7 +2219,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # VR-18)?
 .display_list_precision_supported <- function() {
   .display_list_keys_supported() &&
-    "precision" %in% names(formals(getExportedValue("vellum", "scene_display_list")))
+    "precision" %in%
+      names(formals(getExportedValue("vellum", "scene_display_list")))
 }
 
 # The coordinate error `render_options(precision = "compact")` asks vellum
@@ -2166,13 +2233,15 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # version 2, VW-23)? Older vellum has no `version` argument.
 .display_list_v2_supported <- function() {
   .display_list_supported() &&
-    "version" %in% names(formals(getExportedValue("vellum", "scene_display_list")))
+    "version" %in%
+      names(formals(getExportedValue("vellum", "scene_display_list")))
 }
 
 # Does the installed vellum render the display list's flagged marks as their
 # own layer, run by run (`layer = "keyed_flagged"`, `run =`, VW-30)?
 .flagged_layer_supported <- function() {
-  "keyed_flagged" %in% eval(formals(vellum::scene_png)$layer) &&
+  "keyed_flagged" %in%
+    eval(formals(vellum::scene_png)$layer) &&
     "run" %in% names(formals(vellum::scene_png))
 }
 
@@ -2281,9 +2350,21 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 # The CSS blend modes the runtime composites a run with (VW-32).
 .BLEND_MODES <- c(
-  "multiply", "screen", "overlay", "darken", "lighten", "color-dodge",
-  "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue",
-  "saturation", "color", "luminosity"
+  "multiply",
+  "screen",
+  "overlay",
+  "darken",
+  "lighten",
+  "color-dodge",
+  "color-burn",
+  "hard-light",
+  "soft-light",
+  "difference",
+  "exclusion",
+  "hue",
+  "saturation",
+  "color",
+  "luminosity"
 )
 
 # Can every run be composited from its own raster? Without a blended mark,
@@ -2291,7 +2372,10 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # and every mode is "normal" or one the runtime knows.
 .run_blend_ok <- function(dl, runs) {
   rb <- dl$run_blend
-  if (!is.null(rb) && (length(rb) != runs || !all(rb %in% c("normal", .BLEND_MODES)))) {
+  if (
+    !is.null(rb) &&
+      (length(rb) != runs || !all(rb %in% c("normal", .BLEND_MODES)))
+  ) {
     return(FALSE)
   }
   blended <- any(bitwAnd(as.integer(.dl_col(dl$record$flags)), 32L) > 0L)
@@ -2358,7 +2442,12 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     ))
   }
   if (.display_list_v2_supported()) {
-    return(vellum::scene_display_list(scene, what = "keyed", panels = panels, version = 2L))
+    return(vellum::scene_display_list(
+      scene,
+      what = "keyed",
+      panels = panels,
+      version = 2L
+    ))
   }
   vellum::scene_display_list(scene, what = "keyed", panels = panels)
 }
@@ -2490,7 +2579,14 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     col$type,
     f32 = readBin(raw, "double", n, size = 4, endian = "little"),
     u8 = as.integer(raw),
-    u16 = readBin(raw, "integer", n, size = 2, signed = FALSE, endian = "little"),
+    u16 = readBin(
+      raw,
+      "integer",
+      n,
+      size = 2,
+      signed = FALSE,
+      endian = "little"
+    ),
     u32 = {
       v <- readBin(raw, "integer", n, size = 4, endian = "little")
       as.numeric(v) + ifelse(v < 0, 2^32, 0)
@@ -2512,7 +2608,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     return(own)
   }
   if (length(given) != dl$keys_given) {
-    cli::cli_abort("Internal error: the display list indexes a different key table.")
+    cli::cli_abort(
+      "Internal error: the display list indexes a different key table."
+    )
   }
   c(as.character(given), own)
 }

@@ -67,7 +67,9 @@ test_that("clear/reset verbs send a bare method with no args", {
   methods <- vapply(sent, function(m) m$message$method, character(1))
   expect_equal(methods, c("clearSelection", "clearFilter", "resetZoom"))
   # no `args` key at all (distinguishes clear-filter from filter([]))
-  for (m in sent) expect_null(m$message$args)
+  for (m in sent) {
+    expect_null(m$message$args)
+  }
 })
 
 test_that("vw_filter() and vw_zoom() send their keys", {

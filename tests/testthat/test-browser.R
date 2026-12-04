@@ -37,8 +37,11 @@ panel_rect <- function(b, i = 1) {
 wheel_in <- function(b, r, n = 4) {
   for (k in seq_len(n)) {
     b$Input$dispatchMouseEvent(
-      type = "mouseWheel", x = r[1] + r[3] * 0.4, y = r[2] + r[4] * 0.5,
-      deltaX = 0, deltaY = -120
+      type = "mouseWheel",
+      x = r[1] + r[3] * 0.4,
+      y = r[2] + r[4] * 0.5,
+      deltaX = 0,
+      deltaY = -120
     )
     Sys.sleep(0.1)
   }
@@ -50,10 +53,16 @@ wheel_in <- function(b, r, n = 4) {
 white_share <- function(b, r) {
   shot <- b$Page$captureScreenshot(
     format = "png",
-    clip = list(x = r[1] + 3, y = r[2] + 3, width = r[3] - 6, height = r[4] - 6, scale = 1)
+    clip = list(
+      x = r[1] + 3,
+      y = r[2] + 3,
+      width = r[3] - 6,
+      height = r[4] - 6,
+      scale = 1
+    )
   )
   img <- png::readPNG(jsonlite::base64_dec(shot$data))
-  mean(img[, , 1] > 0.95 & img[, , 2] > 0.95 & img[, , 3] > 0.95)
+  mean(img[,, 1] > 0.95 & img[,, 2] > 0.95 & img[,, 3] > 0.95)
 }
 
 test_that("VW-17: zoomed re-ticked gridlines paint over the panel background", {
@@ -68,7 +77,8 @@ test_that("VW-17: zoomed re-ticked gridlines paint over the panel background", {
   # theme_grey: white gridlines on a grey background, so a zoomed panel with no
   # visible white is one whose re-ticked grid sits under the background.
   expect_gt(white_share(b, r), 0.002)
-  state <- b$Runtime$evaluate("(function(){
+  state <- b$Runtime$evaluate(
+    "(function(){
     var pan = document.querySelector('[data-vellum-pan]'), outer = pan.parentNode;
     var order = [].map.call(outer.children, function (c) {
       return c.hasAttribute('data-vellum-pan') ? 'pan' :
@@ -77,7 +87,8 @@ test_that("VW-17: zoomed re-ticked gridlines paint over the panel background", {
     var ticks = [].filter.call(pan.querySelectorAll('g[role=presentation]:not([data-vellum-id])'),
       function (g) { return getComputedStyle(g).display !== 'none'; }).length;
     var redrawn = outer.querySelectorAll('.vellumwidget-retick-tick').length;
-    return order + '|' + ticks + '|' + redrawn; })()")$result$value
+    return order + '|' + ticks + '|' + redrawn; })()"
+  )$result$value
   parts <- strsplit(state, "|", fixed = TRUE)[[1]]
   expect_identical(parts[1], "bg,vellumwidget-retick-grid,pan")
   expect_identical(parts[2], "0") # no static tick mark left in the pan group
@@ -88,7 +99,12 @@ test_that("VW-13: a raster widget decodes the compact index (click selects a poi
   skip_browser()
   set.seed(1)
   n <- 25000L
-  df <- data.frame(x = rnorm(n), y = rnorm(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = rnorm(n),
+    y = rnorm(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
   w <- as_widget(p)
@@ -103,14 +119,22 @@ test_that("VW-13: a raster widget decodes the compact index (click selects a poi
   cx <- (el$x0[i] + el$x1[i]) / 2
   cy <- (el$y0[i] + el$y1[i]) / 2
   b <- open_widget(w)
-  xy <- b$Runtime$evaluate(sprintf("(function(){
+  xy <- b$Runtime$evaluate(sprintf(
+    "(function(){
     var s = document.querySelector('.vellumwidget svg'), p = s.createSVGPoint();
     p.x = %f; p.y = %f; var q = p.matrixTransform(s.getScreenCTM());
-    return q.x + ',' + q.y; })()", cx, cy))$result$value
+    return q.x + ',' + q.y; })()",
+    cx,
+    cy
+  ))$result$value
   xy <- as.numeric(strsplit(xy, ",")[[1]])
   for (type in c("mouseMoved", "mousePressed", "mouseReleased")) {
     b$Input$dispatchMouseEvent(
-      type = type, x = xy[1], y = xy[2], button = "left", clickCount = 1
+      type = type,
+      x = xy[1],
+      y = xy[2],
+      button = "left",
+      clickCount = 1
     )
     Sys.sleep(0.1)
   }
@@ -126,7 +150,12 @@ test_that("VW-14: a split-render raster widget zooms by axis and re-ticks", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(1)
   n <- 25000L
-  df <- data.frame(x = rnorm(n), y = rnorm(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = rnorm(n),
+    y = rnorm(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   w <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id) |>
     as_widget()
@@ -134,14 +163,29 @@ test_that("VW-14: a split-render raster widget zooms by axis and re-ticks", {
   b <- open_widget(w)
   r <- panel_rect(b)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
-  expect_identical(ev("document.querySelectorAll('[data-vellum-pan] use.vellumwidget-marks').length"), 1L)
+  expect_identical(
+    ev(
+      "document.querySelectorAll('[data-vellum-pan] use.vellumwidget-marks').length"
+    ),
+    1L
+  )
   wheel_in(b, r)
   # the pan group carries the zoom; the frame (viewBox) and the axes stay SVG
-  sx <- ev("parseFloat(/matrix\\(([-\\d.eE]+)/.exec(document.querySelector('[data-vellum-pan]').getAttribute('transform'))[1])")
+  sx <- ev(
+    "parseFloat(/matrix\\(([-\\d.eE]+)/.exec(document.querySelector('[data-vellum-pan]').getAttribute('transform'))[1])"
+  )
   expect_gt(sx, 1.2)
-  expect_gt(ev("document.querySelectorAll('.vellumwidget-retick-layer text').length"), 2L)
+  expect_gt(
+    ev("document.querySelectorAll('.vellumwidget-retick-layer text').length"),
+    2L
+  )
   # the crisp canvas redraws the points, and the scaled mark image is hidden
-  expect_identical(ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"), "block")
+  expect_identical(
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+    ),
+    "block"
+  )
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
   # theme_grey: re-ticked white gridlines show through
   expect_gt(white_share(b, r), 0.0005)
@@ -149,36 +193,68 @@ test_that("VW-14: a split-render raster widget zooms by axis and re-ticks", {
 
 test_that("VW-15: the zoomed canvas draws each mark's own colour from the display list", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(4)
   n <- 400L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   p <- vellumplot::vplot(df) |>
-    vellumplot::mark_point(x = x, y = y, color = g, shape = g, data_id = id, size = 4)
+    vellumplot::mark_point(
+      x = x,
+      y = y,
+      color = g,
+      shape = g,
+      data_id = id,
+      size = 4
+    )
   # (detail tier off: this checks the canvas, which ~40 marks in view would replace)
-  w <- as_widget(p, render = render_options(mode = "raster", detail_marks = 0), elementId = "w1")
+  w <- as_widget(
+    p,
+    render = render_options(mode = "raster", detail_marks = 0),
+    elementId = "w1"
+  )
   expect_false(is.null(w$x$displayList))
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.3 * (pn$px1 - pn$px0), pn$py0 + 0.3 * (pn$py1 - pn$py0),
-    0.3 * (pn$px1 - pn$px0), 0.3 * (pn$py1 - pn$py0)
+    pn$px0 + 0.3 * (pn$px1 - pn$px0),
+    pn$py0 + 0.3 * (pn$py1 - pn$py0),
+    0.3 * (pn$px1 - pn$px0),
+    0.3 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.3)
-  expect_identical(ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"), "block")
+  expect_identical(
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+    ),
+    "block"
+  )
   # every drawn mark's centre pixel on the canvas is one of the plot's paints,
   # not a colour read back from the (blurred) image
-  px <- ev("(function(){
+  px <- ev(
+    "(function(){
     var c = document.querySelector('.vellumwidget-canvas'), x = c.getContext('2d');
     var d = x.getImageData(0, 0, c.width, c.height).data, seen = {};
     for (var i = 0; i < d.length; i += 4 * 97) if (d[i + 3] === 255) seen[d[i] + ',' + d[i + 1] + ',' + d[i + 2]] = (seen[d[i] + ',' + d[i + 1] + ',' + d[i + 2]] || 0) + 1;
-    return JSON.stringify(seen); })()")
+    return JSON.stringify(seen); })()"
+  )
   seen <- jsonlite::fromJSON(px)
-  pal <- vapply(w$x$displayList$paints$fill, function(h) {
-    paste(strtoi(substring(h, c(2, 4, 6), c(3, 5, 7)), 16L), collapse = ",")
-  }, "")
+  pal <- vapply(
+    w$x$displayList$paints$fill,
+    function(h) {
+      paste(strtoi(substring(h, c(2, 4, 6), c(3, 5, 7)), 16L), collapse = ",")
+    },
+    ""
+  )
   top <- names(sort(unlist(seen), decreasing = TRUE))[1:4]
   expect_true(all(top %in% pal))
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
@@ -186,7 +262,10 @@ test_that("VW-15: the zoomed canvas draws each mark's own colour from the displa
 
 test_that("VW-15: with many marks in view the exact redraw waits for the zoom to settle", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(5)
   n <- 80000L
   df <- data.frame(x = runif(n), y = runif(n), id = seq_len(n))
@@ -201,25 +280,42 @@ test_that("VW-15: with many marks in view the exact redraw waits for the zoom to
   st <- ev(sprintf(
     "(function(){ HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f});
       return getComputedStyle(document.querySelector('.vellumwidget-canvas')).display; })()",
-    pn$px0 + 0.05 * (pn$px1 - pn$px0), pn$py0 + 0.05 * (pn$py1 - pn$py0),
-    0.9 * (pn$px1 - pn$px0), 0.9 * (pn$py1 - pn$py0)
+    pn$px0 + 0.05 * (pn$px1 - pn$px0),
+    pn$py0 + 0.05 * (pn$py1 - pn$py0),
+    0.9 * (pn$px1 - pn$px0),
+    0.9 * (pn$py1 - pn$py0)
   ))
   expect_identical(st, "none")
   # ... and the exact canvas replaces it once the view settles
   Sys.sleep(0.6)
-  expect_identical(ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"), "block")
+  expect_identical(
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+    ),
+    "block"
+  )
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
 })
 
 test_that("VW-16: zooming in far enough materialises keyed SVG nodes (detail tier)", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(6)
   n <- 25000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(
-      x = x, y = y, data_id = id,
+      x = x,
+      y = y,
+      data_id = id,
       color = vellumplot::condition("pick", g, "grey80")
     ) |>
     vellumplot::select_point("pick", on = "click")
@@ -231,13 +327,17 @@ test_that("VW-16: zooming in far enough materialises keyed SVG nodes (detail tie
   view <- function(f) {
     ev(sprintf(
       "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-      pn$px0 + (0.5 - f / 2) * (pn$px1 - pn$px0), pn$py0 + (0.5 - f / 2) * (pn$py1 - pn$py0),
-      f * (pn$px1 - pn$px0), f * (pn$py1 - pn$py0)
+      pn$px0 + (0.5 - f / 2) * (pn$px1 - pn$px0),
+      pn$py0 + (0.5 - f / 2) * (pn$py1 - pn$py0),
+      f * (pn$px1 - pn$px0),
+      f * (pn$py1 - pn$py0)
     ))
     Sys.sleep(0.5) # past the settle delay
   }
   tier <- function() ev("HTMLWidgets.find('#w1')._test.markTier()")
-  nodes <- function() ev("document.querySelectorAll('.vellumwidget-detail [data-key]').length")
+  nodes <- function() {
+    ev("document.querySelectorAll('.vellumwidget-detail [data-key]').length")
+  }
   view(0.5)
   expect_identical(tier(), "mid")
   expect_identical(nodes(), 0L)
@@ -245,45 +345,93 @@ test_that("VW-16: zooming in far enough materialises keyed SVG nodes (detail tie
   expect_identical(tier(), "detail")
   expect_gt(nodes(), 1000L)
   expect_lt(nodes(), 3000L)
-  expect_identical(ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"), "none")
+  expect_identical(
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+    ),
+    "none"
+  )
   # click a node: it is selected by class, and the condition greys the rest
-  ev("(function(){var n=document.querySelector('.vellumwidget-detail [data-key]'), r=n.getBoundingClientRect(); window.__xy=[r.left+r.width/2, r.top+r.height/2]; return 1})()")
+  ev(
+    "(function(){var n=document.querySelector('.vellumwidget-detail [data-key]'), r=n.getBoundingClientRect(); window.__xy=[r.left+r.width/2, r.top+r.height/2]; return 1})()"
+  )
   xy <- as.numeric(strsplit(ev("window.__xy.join(',')"), ",")[[1]])
   for (type in c("mouseMoved", "mousePressed", "mouseReleased")) {
-    b$Input$dispatchMouseEvent(type = type, x = xy[1], y = xy[2], button = "left", clickCount = 1)
+    b$Input$dispatchMouseEvent(
+      type = type,
+      x = xy[1],
+      y = xy[2],
+      button = "left",
+      clickCount = 1
+    )
     Sys.sleep(0.1)
   }
   Sys.sleep(0.3)
-  expect_identical(ev("document.querySelectorAll('.vellumwidget-detail .vellumwidget-selected').length"), 1L)
-  expect_gt(ev("[].filter.call(document.querySelectorAll('.vellumwidget-detail [data-key]'), function(n){ return !!n.style.fill; }).length"), 1000L)
+  expect_identical(
+    ev(
+      "document.querySelectorAll('.vellumwidget-detail .vellumwidget-selected').length"
+    ),
+    1L
+  )
+  expect_gt(
+    ev(
+      "[].filter.call(document.querySelectorAll('.vellumwidget-detail [data-key]'), function(n){ return !!n.style.fill; }).length"
+    ),
+    1000L
+  )
   # keyboard focus: the nodes are focusable marks
-  expect_gt(ev("document.querySelectorAll('.vellumwidget-detail [tabindex]').length"), 1000L)
+  expect_gt(
+    ev("document.querySelectorAll('.vellumwidget-detail [tabindex]').length"),
+    1000L
+  )
   # back out: the nodes go and the selection is a ring again
   view(0.6)
   expect_identical(tier(), "mid")
   expect_identical(nodes(), 0L)
-  expect_identical(ev("document.querySelectorAll('.vellumwidget-fb-sel').length"), 1L)
+  expect_identical(
+    ev("document.querySelectorAll('.vellumwidget-fb-sel').length"),
+    1L
+  )
 })
 
 test_that("VW-22: a condition and filter_by() show in the overview and mid tiers", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(6)
   n <- 25000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   members <- jsonlite::toJSON(as.character(df$id[df$x < 0.33]))
   # The canvas's opaque pixel colours, most frequent first.
   canvas_colours <- function(ev) {
-    seen <- jsonlite::fromJSON(ev("(function(){
+    seen <- jsonlite::fromJSON(ev(
+      "(function(){
       var c = document.querySelector('.vellumwidget-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = {};
       for (var i = 0; i < d.length; i += 4 * 13) if (d[i + 3] === 255) { var k = d[i] + ',' + d[i + 1] + ',' + d[i + 2]; seen[k] = (seen[k] || 0) + 1; }
-      return JSON.stringify(seen); })()"))
+      return JSON.stringify(seen); })()"
+    ))
     names(sort(unlist(seen), decreasing = TRUE))
   }
-  shown <- function(ev) ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display")
+  shown <- function(ev) {
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+    )
+  }
 
   p <- vellumplot::vplot(df) |>
-    vellumplot::mark_point(x = x, y = y, data_id = id, color = vellumplot::condition("pick", g, "grey80")) |>
+    vellumplot::mark_point(
+      x = x,
+      y = y,
+      data_id = id,
+      color = vellumplot::condition("pick", g, "grey80")
+    ) |>
     vellumplot::select_point("pick", on = "click")
   w <- as_widget(p, elementId = "w1")
   b <- open_widget(w)
@@ -297,16 +445,22 @@ test_that("VW-22: a condition and filter_by() show in the overview and mid tiers
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
   top <- canvas_colours(ev)
   expect_identical(top[1], "204,204,204")
-  pal <- vapply(w$x$displayList$paints$fill, function(h) {
-    paste(strtoi(substring(h, c(2, 4, 6), c(3, 5, 7)), 16L), collapse = ",")
-  }, "")
+  pal <- vapply(
+    w$x$displayList$paints$fill,
+    function(h) {
+      paste(strtoi(substring(h, c(2, 4, 6), c(3, 5, 7)), 16L), collapse = ",")
+    },
+    ""
+  )
   expect_true(any(top[2:4] %in% pal)) # the members keep their own colour
   # mid: still grey
   pn <- w$x$panels[[1]]
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.25 * (pn$px1 - pn$px0), pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0), 0.5 * (pn$py1 - pn$py0)
+    pn$px0 + 0.25 * (pn$px1 - pn$px0),
+    pn$py0 + 0.25 * (pn$py1 - pn$py0),
+    0.5 * (pn$px1 - pn$px0),
+    0.5 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
@@ -329,12 +483,18 @@ test_that("VW-22: a condition and filter_by() show in the overview and mid tiers
   ev2(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", members))
   Sys.sleep(0.3)
   expect_identical(shown(ev2), "block")
-  inked <- function(from, to) ev2(sprintf("(function(){
+  inked <- function(from, to) {
+    ev2(sprintf(
+      "(function(){
     var c = document.querySelector('.vellumwidget-canvas'), s = document.querySelector('.vellumwidget svg');
     var v = s.viewBox.baseVal, k = c.width / v.width, x0 = Math.round(k * (%f - v.x)), x1 = Math.round(k * (%f - v.x));
     var d = c.getContext('2d').getImageData(x0, 0, x1 - x0, c.height).data, n = 0;
     for (var i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
-    return n; })()", from, to))
+    return n; })()",
+      from,
+      to
+    ))
+  }
   right <- inked(pn$px0 + 0.5 * (pn$px1 - pn$px0), pn$px1 - 4)
   expect_gt(inked(pn$px0 + 4, pn$px0 + 0.3 * (pn$px1 - pn$px0)), 1000L)
   expect_identical(right, 0L)
@@ -342,34 +502,61 @@ test_that("VW-22: a condition and filter_by() show in the overview and mid tiers
 
 test_that("VW-46: a per-row if_false paints non-members in the raster tiers", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(6)
   n <- 4000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:3], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:3], n, TRUE),
+    id = seq_len(n)
+  )
   df$col <- ifelse(df$y > 0.5, "#ff00ff", "#00ffff")
   p <- vellumplot::vplot(df) |>
-    vellumplot::mark_point(x = x, y = y, data_id = id, color = vellumplot::condition("pick", g, col)) |>
+    vellumplot::mark_point(
+      x = x,
+      y = y,
+      data_id = id,
+      color = vellumplot::condition("pick", g, col)
+    ) |>
     vellumplot::select_point("pick", on = "click")
-  w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster", detail_marks = 0))
-  skip_if(is.null(w$x$elements$cond_value), "vellumplot without per-row if_false colours")
+  w <- as_widget(
+    p,
+    elementId = "w1",
+    render = render_options(mode = "raster", detail_marks = 0)
+  )
+  skip_if(
+    is.null(w$x$elements$cond_value),
+    "vellumplot without per-row if_false colours"
+  )
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   colours <- function() {
-    seen <- jsonlite::fromJSON(ev("(function(){
+    seen <- jsonlite::fromJSON(ev(
+      "(function(){
       var c = document.querySelector('.vellumwidget-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = {};
       for (var i = 0; i < d.length; i += 4 * 7) if (d[i + 3] === 255) { var k = d[i] + ',' + d[i + 1] + ',' + d[i + 2]; seen[k] = (seen[k] || 0) + 1; }
-      return JSON.stringify(seen); })()"))
+      return JSON.stringify(seen); })()"
+    ))
     names(sort(unlist(seen), decreasing = TRUE))
   }
-  ev(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", jsonlite::toJSON(as.character(df$id[df$x < 0.2]))))
+  ev(sprintf(
+    "HTMLWidgets.find('#w1')._call('select', %s)",
+    jsonlite::toJSON(as.character(df$id[df$x < 0.2]))
+  ))
   Sys.sleep(0.4)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "overview")
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
   pn <- w$x$panels[[1]]
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.4 * (pn$px1 - pn$px0), pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0), 0.5 * (pn$py1 - pn$py0)
+    pn$px0 + 0.4 * (pn$px1 - pn$px0),
+    pn$py0 + 0.25 * (pn$py1 - pn$py0),
+    0.5 * (pn$px1 - pn$px0),
+    0.5 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.6)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
@@ -381,7 +568,12 @@ test_that("VW-21: a reference line added after the points is drawn over them", {
   skip_if_not(.paint_order_supported(), "vellum without the paint-order split")
   set.seed(7)
   n <- 25000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   w <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id) |>
     vellumplot::mark_rule(yintercept = 0.5, color = "red", linewidth = 2) |>
@@ -393,65 +585,129 @@ test_that("VW-21: a reference line added after the points is drawn over them", {
   # Share of pure-red pixels along the rule, across the inner panel width.
   red_share <- function() {
     # the line's on-screen extent, clipped to the panel (its fixed rect)
-    q <- as.numeric(strsplit(ev(sprintf("(function(){var s=document.querySelector('.vellumwidget-svg-holder svg'),k=s.getBoundingClientRect().width/s.viewBox.baseVal.width,o=s.getBoundingClientRect(),r=document.querySelector('.vellumwidget-above-layer path[stroke=\"#ff0000\"]').getBoundingClientRect();return [o.left+k*%f,o.left+k*%f,r.top+r.height/2].join(',')})()", pn$px0, pn$px1)), ",")[[1]])
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = q[1] + 10, y = round(q[3]) - 3, width = q[2] - q[1] - 20, height = 7, scale = 1))
+    q <- as.numeric(strsplit(
+      ev(sprintf(
+        "(function(){var s=document.querySelector('.vellumwidget-svg-holder svg'),k=s.getBoundingClientRect().width/s.viewBox.baseVal.width,o=s.getBoundingClientRect(),r=document.querySelector('.vellumwidget-above-layer path[stroke=\"#ff0000\"]').getBoundingClientRect();return [o.left+k*%f,o.left+k*%f,r.top+r.height/2].join(',')})()",
+        pn$px0,
+        pn$px1
+      )),
+      ","
+    )[[1]])
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(
+        x = q[1] + 10,
+        y = round(q[3]) - 3,
+        width = q[2] - q[1] - 20,
+        height = 7,
+        scale = 1
+      )
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
     # the best row of the band (the line's centre row)
-    max(vapply(seq_len(dim(img)[1]), function(i) {
-      mean(img[i, , 1] > 0.85 & img[i, , 2] < 0.25 & img[i, , 3] < 0.25)
-    }, 0))
+    max(vapply(
+      seq_len(dim(img)[1]),
+      function(i) {
+        mean(img[i, , 1] > 0.85 & img[i, , 2] < 0.25 & img[i, , 3] < 0.25)
+      },
+      0
+    ))
   }
   expect_gt(red_share(), 0.95) # overview: over the mark image
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.25 * (pn$px1 - pn$px0), pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0), 0.5 * (pn$py1 - pn$py0)
+    pn$px0 + 0.25 * (pn$px1 - pn$px0),
+    pn$py0 + 0.25 * (pn$py1 - pn$py0),
+    0.5 * (pn$px1 - pn$px0),
+    0.5 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_gt(red_share(), 0.95) # zoomed: over the marks canvas, moved with the panel
   # the layer never takes the pointer: a point under it is still the target
-  expect_identical(ev("getComputedStyle(document.querySelector('.vellumwidget-above-layer')).pointerEvents"), "none")
+  expect_identical(
+    ev(
+      "getComputedStyle(document.querySelector('.vellumwidget-above-layer')).pointerEvents"
+    ),
+    "none"
+  )
   # the toolbar's PNG export draws the line over the marks too
-  ev("(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()")
+  ev(
+    "(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()"
+  )
   Sys.sleep(1.5)
   png64 <- ev("window.__png")
   expect_type(png64, "character")
-  img <- png::readPNG(jsonlite::base64_dec(sub("^data:image/png;base64,", "", png64)))
-  ry <- round(ev("(function(){var s=document.querySelector('.vellumwidget-svg-holder svg'),p=document.querySelector('.vellumwidget-above-layer path[stroke=\"#ff0000\"]'),b=p.getBoundingClientRect(),q=s.getBoundingClientRect();return (b.top+b.height/2-q.top)/q.height*s.viewBox.baseVal.height})()"))
+  img <- png::readPNG(jsonlite::base64_dec(sub(
+    "^data:image/png;base64,",
+    "",
+    png64
+  )))
+  ry <- round(ev(
+    "(function(){var s=document.querySelector('.vellumwidget-svg-holder svg'),p=document.querySelector('.vellumwidget-above-layer path[stroke=\"#ff0000\"]'),b=p.getBoundingClientRect(),q=s.getBoundingClientRect();return (b.top+b.height/2-q.top)/q.height*s.viewBox.baseVal.height})()"
+  ))
   cols <- round(pn$px0 + 10):round(pn$px1 - 10)
-  best <- max(vapply((ry - 3):(ry + 3), function(i) {
-    mean(img[i, cols, 1] > 0.85 & img[i, cols, 2] < 0.25 & img[i, cols, 3] < 0.25)
-  }, 0))
+  best <- max(vapply(
+    (ry - 3):(ry + 3),
+    function(i) {
+      mean(
+        img[i, cols, 1] > 0.85 & img[i, cols, 2] < 0.25 & img[i, cols, 3] < 0.25
+      )
+    },
+    0
+  ))
   expect_gt(best, 0.95)
 })
 
 test_that("VW-25: the toolbar export draws the marks as shown (condition, zoom)", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(6)
   n <- 25000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   members <- jsonlite::toJSON(as.character(df$id[df$x < 0.33]))
   p <- vellumplot::vplot(df) |>
-    vellumplot::mark_point(x = x, y = y, data_id = id, color = vellumplot::condition("pick", g, "grey80")) |>
+    vellumplot::mark_point(
+      x = x,
+      y = y,
+      data_id = id,
+      color = vellumplot::condition("pick", g, "grey80")
+    ) |>
     vellumplot::select_point("pick", on = "click")
   w <- as_widget(p, elementId = "w1")
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
   export_png <- function() {
-    ev("(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()")
+    ev(
+      "(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()"
+    )
     Sys.sleep(1.5)
     png64 <- ev("window.__png")
     expect_type(png64, "character")
-    png::readPNG(jsonlite::base64_dec(sub("^data:image/png;base64,", "", png64)))
+    png::readPNG(jsonlite::base64_dec(sub(
+      "^data:image/png;base64,",
+      "",
+      png64
+    )))
   }
   # share of grey80 pixels in a band of the exported panel (scene px = export px)
   grey_share <- function(img, fx0, fx1) {
-    cols <- round(pn$px0 + fx0 * (pn$px1 - pn$px0)):round(pn$px0 + fx1 * (pn$px1 - pn$px0))
+    cols <- round(pn$px0 + fx0 * (pn$px1 - pn$px0)):round(
+      pn$px0 + fx1 * (pn$px1 - pn$px0)
+    )
     rows <- round(pn$py0 + 10):round(pn$py1 - 10)
-    r <- img[rows, cols, 1]; g <- img[rows, cols, 2]; bl <- img[rows, cols, 3]
+    r <- img[rows, cols, 1]
+    g <- img[rows, cols, 2]
+    bl <- img[rows, cols, 3]
     mean(abs(r - 0.8) < 0.02 & abs(g - 0.8) < 0.02 & abs(bl - 0.8) < 0.02)
   }
   ev(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", members))
@@ -462,8 +718,10 @@ test_that("VW-25: the toolbar export draws the marks as shown (condition, zoom)"
   # zoomed (mid tier): the export is the exact redraw, so the condition holds
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.2 * (pn$px1 - pn$px0), pn$py0 + 0.2 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0), 0.5 * (pn$py1 - pn$py0)
+    pn$px0 + 0.2 * (pn$px1 - pn$px0),
+    pn$py0 + 0.2 * (pn$py1 - pn$py0),
+    0.5 * (pn$px1 - pn$px0),
+    0.5 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
@@ -473,10 +731,18 @@ test_that("VW-25: the toolbar export draws the marks as shown (condition, zoom)"
 
 test_that("VW-23: gradient bars (display list v2) reach the detail tier", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_v2_supported(), "vellum without display list v2")
+  skip_if_not(
+    .split_render_supported() && .display_list_v2_supported(),
+    "vellum without display list v2"
+  )
   d <- data.frame(g = letters[1:6], v = c(3, 5, 2, 6, 4, 1), id = 1:6)
   p <- vellumplot::vplot(d) |>
-    vellumplot::mark_bar(x = g, y = v, data_id = id, fill = vellumplot::linear_gradient(c("gold", "purple"), x2 = 0, y2 = 1))
+    vellumplot::mark_bar(
+      x = g,
+      y = v,
+      data_id = id,
+      fill = vellumplot::linear_gradient(c("gold", "purple"), x2 = 0, y2 = 1)
+    )
   w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster"))
   expect_identical(w$x$displayList$version, 2L)
   b <- open_widget(w)
@@ -484,41 +750,90 @@ test_that("VW-23: gradient bars (display list v2) reach the detail tier", {
   pn <- w$x$panels[[1]]
   ev(sprintf(
     "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.2 * (pn$px1 - pn$px0), pn$py0 + 0.4 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0), 0.5 * (pn$py1 - pn$py0)
+    pn$px0 + 0.2 * (pn$px1 - pn$px0),
+    pn$py0 + 0.4 * (pn$py1 - pn$py0),
+    0.5 * (pn$px1 - pn$px0),
+    0.5 * (pn$py1 - pn$py0)
   ))
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "detail")
-  expect_true(ev("[].every.call(document.querySelectorAll('.vellumwidget-detail [data-key]'), function(n){ var m = /^url\\(#(.+)\\)$/.exec(n.getAttribute('fill') || ''); return !!m && document.getElementById(m[1]).tagName === 'linearGradient'; })"))
+  expect_true(ev(
+    "[].every.call(document.querySelectorAll('.vellumwidget-detail [data-key]'), function(n){ var m = /^url\\(#(.+)\\)$/.exec(n.getAttribute('fill') || ''); return !!m && document.getElementById(m[1]).tagName === 'linearGradient'; })"
+  ))
   # the bars are painted: a gold-to-purple pixel range inside the panel
   r <- panel_rect(b)
-  shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
+  shot <- b$Page$captureScreenshot(
+    format = "png",
+    clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+  )
   img <- png::readPNG(jsonlite::base64_dec(shot$data))
-  expect_gt(mean(img[, , 1] > 0.8 & img[, , 3] < 0.4), 0.05) # gold-ish
+  expect_gt(mean(img[,, 1] > 0.8 & img[,, 3] < 0.4), 0.05) # gold-ish
 })
 
 test_that("VW-30: flagged marks are composited in paint order in the mid and detail tiers", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::circle_grob(0.35, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "blue", col = NA), key = "a")) |>
-    vellum::push(vellum::vl_viewport(mask = vellum::as_mask(vellum::rect_grob(gp = vellum::vl_gpar(fill = "black"))))) |>
-    vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "gold", col = NA), key = "m")) |>
+    vellum::draw(vellum::circle_grob(
+      0.35,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "blue", col = NA),
+      key = "a"
+    )) |>
+    vellum::push(vellum::vl_viewport(
+      mask = vellum::as_mask(vellum::rect_grob(
+        gp = vellum::vl_gpar(fill = "black")
+      ))
+    )) |>
+    vellum::draw(vellum::circle_grob(
+      0.5,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "gold", col = NA),
+      key = "m"
+    )) |>
     vellum::pop() |>
-    vellum::draw(vellum::circle_grob(0.65, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "red", col = NA), key = "c"))
+    vellum::draw(vellum::circle_grob(
+      0.65,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "red", col = NA),
+      key = "c"
+    ))
   for (dm in c(1L, 100L)) {
-    w <- as_widget(s, elementId = "w1", render = render_options(mode = "raster", detail_marks = dm))
+    w <- as_widget(
+      s,
+      elementId = "w1",
+      render = render_options(mode = "raster", detail_marks = dm)
+    )
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
     Sys.sleep(0.6)
-    expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), if (dm == 1L) "mid" else "detail")
+    expect_identical(
+      ev("HTMLWidgets.find('#w1')._test.markTier()"),
+      if (dm == 1L) "mid" else "detail"
+    )
     expect_true(ev("HTMLWidgets.find('#w1')._test.runsAttached()"))
-    r <- as.numeric(strsplit(ev("(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"), ",")[[1]])
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
+    r <- as.numeric(strsplit(
+      ev(
+        "(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
+      ),
+      ","
+    )[[1]])
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
-    px <- function(fx, fy) img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
+    px <- function(fx, fy) {
+      img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
+    }
     # scene x 0.425 (gold over blue) and 0.575 (red over gold), at the centre line;
     # the view is x 0.25..0.75, so they sit at 0.35 and 0.65 of the stage
     expect_true(all(abs(px(0.35, 0.5) - c(1, 0.84, 0)) < 0.1)) # gold, not blue
@@ -528,59 +843,117 @@ test_that("VW-30: flagged marks are composited in paint order in the mid and det
 
 test_that("VW-34: a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   # cartesian labels last in cell 1 and polar labels first in cell 2 make one
   # run; the polar panel has no pan group, so its <use> goes into the root
   set.seed(1)
   df <- data.frame(x = rnorm(200), y = rnorm(200), id = paste0("p", 1:200))
-  lab <- data.frame(x = c(-1, 0, 1), y = c(1, -1, 0.5), id = c("L1", "L2", "L3"), l = c("alpha", "beta", "gamma"))
+  lab <- data.frame(
+    x = c(-1, 0, 1),
+    y = c(1, -1, 0.5),
+    id = c("L1", "L2", "L3"),
+    l = c("alpha", "beta", "gamma")
+  )
   cart <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id) |>
     vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id)
   polar <- vellumplot::vplot(lab) |>
     vellumplot::mark_text(x = x, y = y, label = l, data_id = id) |>
     vellumplot::coord_polar()
-  w <- as_widget(vellumplot::concat(cart, polar), elementId = "w1", render = render_options(mode = "raster", detail_marks = 1000))
+  w <- as_widget(
+    vellumplot::concat(cart, polar),
+    elementId = "w1",
+    render = render_options(mode = "raster", detail_marks = 1000)
+  )
   expect_identical(w$x$displayList$runs, 1L)
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   ev("HTMLWidgets.find('#w1')._test.setView({x:40,y:40,w:300,h:200})")
   Sys.sleep(0.6)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "detail")
-  hosts <- ev("Array.from(document.querySelectorAll('use.vellumwidget-detail-run')).map(function(u){return (u.closest('[data-vellum-pan]') ? 'pan' : 'root') + (u.hasAttribute('clip-path') ? '+clip' : '')}).sort().join(',')")
+  hosts <- ev(
+    "Array.from(document.querySelectorAll('use.vellumwidget-detail-run')).map(function(u){return (u.closest('[data-vellum-pan]') ? 'pan' : 'root') + (u.hasAttribute('clip-path') ? '+clip' : '')}).sort().join(',')"
+  )
   # (the pan group's <use> is clipped to its panel's own area, VW-36)
   expect_identical(hosts, "pan+clip,root+clip")
 })
 
 test_that("VW-33: a filter hides a flagged mark in the mid and detail tiers and the export", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::circle_grob(0.35, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "blue", col = NA), key = "a")) |>
-    vellum::push(vellum::vl_viewport(mask = vellum::as_mask(vellum::rect_grob(gp = vellum::vl_gpar(fill = "black"))))) |>
-    vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "gold", col = NA), key = "m")) |>
+    vellum::draw(vellum::circle_grob(
+      0.35,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "blue", col = NA),
+      key = "a"
+    )) |>
+    vellum::push(vellum::vl_viewport(
+      mask = vellum::as_mask(vellum::rect_grob(
+        gp = vellum::vl_gpar(fill = "black")
+      ))
+    )) |>
+    vellum::draw(vellum::circle_grob(
+      0.5,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "gold", col = NA),
+      key = "m"
+    )) |>
     vellum::pop() |>
-    vellum::draw(vellum::circle_grob(0.65, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "red", col = NA), key = "c"))
+    vellum::draw(vellum::circle_grob(
+      0.65,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "red", col = NA),
+      key = "c"
+    ))
   for (dm in c(1L, 100L)) {
-    w <- as_widget(s, elementId = "w1", render = render_options(mode = "raster", detail_marks = dm))
+    w <- as_widget(
+      s,
+      elementId = "w1",
+      render = render_options(mode = "raster", detail_marks = dm)
+    )
     expect_length(w$x$flagged$svg, 1L)
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
     Sys.sleep(0.6)
-    expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), if (dm == 1L) "mid" else "detail")
+    expect_identical(
+      ev("HTMLWidgets.find('#w1')._test.markTier()"),
+      if (dm == 1L) "mid" else "detail"
+    )
     ev("HTMLWidgets.find('#w1')._call('filter', ['a', 'c'])")
     Sys.sleep(0.6)
-    r <- as.numeric(strsplit(ev("(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"), ",")[[1]])
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
+    r <- as.numeric(strsplit(
+      ev(
+        "(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
+      ),
+      ","
+    )[[1]])
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
-    px <- function(fx, fy) img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
+    px <- function(fx, fy) {
+      img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
+    }
     # scene x 0.425, where the gold disc covered the blue one: blue again
     expect_true(all(abs(px(0.35, 0.5) - c(0, 0, 1)) < 0.1))
     if (dm == 1L) {
       # the export redraw hides it too
-      out <- ev("(function(){var e=HTMLWidgets.find('#w1')._test.exportMarksImage(2); return e ? e.href.length : 0})()")
+      out <- ev(
+        "(function(){var e=HTMLWidgets.find('#w1')._test.exportMarksImage(2); return e ? e.href.length : 0})()"
+      )
       expect_gt(out, 100)
     }
     b$close()
@@ -589,36 +962,76 @@ test_that("VW-33: a filter hides a flagged mark in the mid and detail tiers and 
 
 test_that("VW-32: a blend-mode run blends with the furniture and marks beneath it", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   # unkeyed grey ground (furniture), an exact blue disc, a multiplied yellow disc
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::rect_grob(gp = vellum::vl_gpar(fill = "#808080", col = NA))) |>
-    vellum::draw(vellum::circle_grob(0.35, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "blue", col = NA), key = "a")) |>
+    vellum::draw(vellum::rect_grob(
+      gp = vellum::vl_gpar(fill = "#808080", col = NA)
+    )) |>
+    vellum::draw(vellum::circle_grob(
+      0.35,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "blue", col = NA),
+      key = "a"
+    )) |>
     vellum::push(vellum::vl_viewport(blend = "multiply")) |>
-    vellum::draw(vellum::circle_grob(0.6, 0.5, r = 0.2, gp = vellum::vl_gpar(fill = "yellow", col = NA), key = "m")) |>
+    vellum::draw(vellum::circle_grob(
+      0.6,
+      0.5,
+      r = 0.2,
+      gp = vellum::vl_gpar(fill = "yellow", col = NA),
+      key = "m"
+    )) |>
     vellum::pop()
   w0 <- as_widget(s, render = render_options(mode = "raster"))
   skip_if(is.null(w0$x$displayList$run_blend), "vellum without run_blend")
   for (dm in c(0L, 1L, 100L)) {
-    w <- as_widget(s, elementId = "w1", render = render_options(mode = "raster", detail_marks = dm))
+    w <- as_widget(
+      s,
+      elementId = "w1",
+      render = render_options(mode = "raster", detail_marks = dm)
+    )
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     expect_true(ev("HTMLWidgets.find('#w1')._test.runsAttached()"))
     if (dm > 0L) {
       ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
       Sys.sleep(0.6)
-      expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), if (dm == 1L) "mid" else "detail")
+      expect_identical(
+        ev("HTMLWidgets.find('#w1')._test.markTier()"),
+        if (dm == 1L) "mid" else "detail"
+      )
     }
-    r <- as.numeric(strsplit(ev("(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"), ",")[[1]])
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
+    r <- as.numeric(strsplit(
+      ev(
+        "(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
+      ),
+      ","
+    )[[1]])
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
     # scene -> stage fraction (the view is x 0.25..0.75 when zoomed)
     fx <- function(x) if (dm > 0L) (x - 0.25) / 0.5 else x
-    px <- function(x, y) img[round(y * dim(img)[1]), round(fx(x) * dim(img)[2]), 1:3]
+    px <- function(x, y) {
+      img[round(y * dim(img)[1]), round(fx(x) * dim(img)[2]), 1:3]
+    }
     # yellow over the grey ground multiplies to dark yellow, not plain yellow
-    expect_true(all(abs(px(0.7, 0.5) - c(0.5, 0.5, 0)) < 0.08), info = paste("detail_marks", dm))
+    expect_true(
+      all(abs(px(0.7, 0.5) - c(0.5, 0.5, 0)) < 0.08),
+      info = paste("detail_marks", dm)
+    )
     # yellow over the blue disc multiplies to black
-    expect_true(all(abs(px(0.5, 0.5) - c(0, 0, 0)) < 0.08), info = paste("detail_marks", dm))
+    expect_true(
+      all(abs(px(0.5, 0.5) - c(0, 0, 0)) < 0.08),
+      info = paste("detail_marks", dm)
+    )
     b$close()
   }
 })
@@ -627,7 +1040,12 @@ test_that("VW-38: a raster widget's hover tooltip is the plot's tooltip, byte fo
   skip_browser()
   set.seed(1)
   n <- 25000L
-  df <- data.frame(x = rnorm(n), y = rnorm(n), g = sample(letters[1:4], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = rnorm(n),
+    y = rnorm(n),
+    g = sample(letters[1:4], n, TRUE),
+    id = seq_len(n)
+  )
   df$tip <- paste0("<b>pt ", df$id, "</b><br>café ", df$g, " 日本")
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = tip)
@@ -637,14 +1055,20 @@ test_that("VW-38: a raster widget's hover tooltip is the plot's tooltip, byte fo
   el <- el[!is.na(el$key), ]
   i <- which.max(ifelse(startsWith(el$key, "legend:"), -Inf, el$x1))
   b <- open_widget(w)
-  xy <- b$Runtime$evaluate(sprintf("(function(){
+  xy <- b$Runtime$evaluate(sprintf(
+    "(function(){
     var s = document.querySelector('.vellumwidget svg'), p = s.createSVGPoint();
     p.x = %f; p.y = %f; var q = p.matrixTransform(s.getScreenCTM());
-    return q.x + ',' + q.y; })()", (el$x0[i] + el$x1[i]) / 2, (el$y0[i] + el$y1[i]) / 2))$result$value
+    return q.x + ',' + q.y; })()",
+    (el$x0[i] + el$x1[i]) / 2,
+    (el$y0[i] + el$y1[i]) / 2
+  ))$result$value
   xy <- as.numeric(strsplit(xy, ",")[[1]])
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = xy[1], y = xy[2])
   Sys.sleep(0.5)
-  html <- b$Runtime$evaluate("document.querySelector('.vellumwidget-tip').innerHTML")$result$value
+  html <- b$Runtime$evaluate(
+    "document.querySelector('.vellumwidget-tip').innerHTML"
+  )$result$value
   expect_identical(html, df$tip[as.integer(el$key[i])])
 })
 
@@ -655,30 +1079,74 @@ test_that("VW-36: a facet panned past its own data shows none of its neighbour's
   # an unclipped copy of the mark image (or of a run spanning both panels)
   # there would show B's red marks in A
   set.seed(2)
-  df <- data.frame(x = runif(300), y = runif(300), f = rep(c("A", "B"), each = 150), id = paste0("p", 1:300))
-  lab <- data.frame(x = c(0.5, 0.5), y = c(0.5, 0.5), f = c("A", "B"), l = c("aaaa", "bbbb"), id = c("LA", "LB"))
+  df <- data.frame(
+    x = runif(300),
+    y = runif(300),
+    f = rep(c("A", "B"), each = 150),
+    id = paste0("p", 1:300)
+  )
+  lab <- data.frame(
+    x = c(0.5, 0.5),
+    y = c(0.5, 0.5),
+    f = c("A", "B"),
+    l = c("aaaa", "bbbb"),
+    id = c("LA", "LB")
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id, color = f, size = 3) |>
-    vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id, size = 20, color = f) |>
+    vellumplot::mark_text(
+      data = lab,
+      x = x,
+      y = y,
+      label = l,
+      data_id = id,
+      size = 20,
+      color = f
+    ) |>
     vellumplot::scale_color_manual(values = c(A = "#00000000", B = "red")) |>
     vellumplot::facet_wrap(~f)
   red_in_a <- function(b) {
     r <- panel_rect(b, 1)
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1] + 2, y = r[2] + 2, width = r[3] - 4, height = r[4] - 4, scale = 1))
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(
+        x = r[1] + 2,
+        y = r[2] + 2,
+        width = r[3] - 4,
+        height = r[4] - 4,
+        scale = 1
+      )
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
-    mean(img[, , 1] > 0.8 & img[, , 2] < 0.3 & img[, , 3] < 0.3)
+    mean(img[,, 1] > 0.8 & img[,, 2] < 0.3 & img[,, 3] < 0.3)
   }
   for (tier in c("overview", "mid", "detail")) {
-    w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster", detail_marks = if (tier == "detail") 5000 else 0))
+    w <- as_widget(
+      p,
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        detail_marks = if (tier == "detail") 5000 else 0
+      )
+    )
     p1 <- w$x$panels[[1]]
     p2 <- w$x$panels[[2]]
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
-    v <- as.numeric(strsplit(ev("document.querySelector('#w1 svg').getAttribute('viewBox')"), "[ ,]+")[[1]])
+    v <- as.numeric(strsplit(
+      ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
+      "[ ,]+"
+    )[[1]])
     z <- if (tier == "overview") 1 else 1.25
     # the reference panel's visible scene region starts at B's left edge
     vx <- p2$px0 - (p1$px0 - v[1]) / z
-    ev(sprintf("HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})", vx, v[2], v[3] / z, v[4] / z))
+    ev(sprintf(
+      "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
+      vx,
+      v[2],
+      v[3] / z,
+      v[4] / z
+    ))
     Sys.sleep(0.6)
     expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), tier)
     expect_lt(red_in_a(b), 0.001)
@@ -687,34 +1155,72 @@ test_that("VW-36: a facet panned past its own data shows none of its neighbour's
 
 test_that("VW-35: flagged text keeps its pixel size under axis zoom in the mid and detail tiers", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   set.seed(4)
   df <- data.frame(x = runif(200), y = runif(200), id = paste0("p", 1:200))
   lab <- data.frame(x = 0.5, y = 0.5, l = "MMMM", id = "L1")
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id, color = "grey80") |>
-    vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id, size = 14, color = "blue")
+    vellumplot::mark_text(
+      data = lab,
+      x = x,
+      y = y,
+      label = l,
+      data_id = id,
+      size = 14,
+      color = "blue"
+    )
   # width (px) of the label's blue ink in the panel
   ink_w <- function(b) {
     r <- panel_rect(b, 1)
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1] + 2, y = r[2] + 2, width = r[3] - 4, height = r[4] - 4, scale = 1))
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(
+        x = r[1] + 2,
+        y = r[2] + 2,
+        width = r[3] - 4,
+        height = r[4] - 4,
+        scale = 1
+      )
+    )
     img <- png::readPNG(jsonlite::base64_dec(shot$data))
-    dark <- which(colSums(img[, , 1] < 0.4 & img[, , 2] < 0.4 & img[, , 3] > 0.6) > 0)
+    dark <- which(
+      colSums(img[,, 1] < 0.4 & img[,, 2] < 0.4 & img[,, 3] > 0.6) > 0
+    )
     if (length(dark)) diff(range(dark)) + 1 else 0
   }
   for (dm in c(0, 5000)) {
-    w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster", detail_marks = dm))
+    w <- as_widget(
+      p,
+      elementId = "w1",
+      render = render_options(mode = "raster", detail_marks = dm)
+    )
     pn <- w$x$panels[[1]]
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     w1 <- ink_w(b)
-    v <- as.numeric(strsplit(ev("document.querySelector('#w1 svg').getAttribute('viewBox')"), "[ ,]+")[[1]])
+    v <- as.numeric(strsplit(
+      ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
+      "[ ,]+"
+    )[[1]])
     cx <- (pn$px0 + pn$px1) / 2
     cy <- (pn$py0 + pn$py1) / 2
     z <- 4
-    ev(sprintf("HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})", cx - (cx - v[1]) / z, cy - (cy - v[2]) / z, v[3] / z, v[4] / z))
+    ev(sprintf(
+      "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
+      cx - (cx - v[1]) / z,
+      cy - (cy - v[2]) / z,
+      v[3] / z,
+      v[4] / z
+    ))
     Sys.sleep(0.8)
-    expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), if (dm) "detail" else "mid")
+    expect_identical(
+      ev("HTMLWidgets.find('#w1')._test.markTier()"),
+      if (dm) "detail" else "mid"
+    )
     w4 <- ink_w(b)
     expect_gt(w1, 10)
     expect_lt(abs(w4 / w1 - 1), 0.15)
@@ -723,28 +1229,62 @@ test_that("VW-35: flagged text keeps its pixel size under axis zoom in the mid a
 
 test_that("VW-37: a state on one flagged label leaves the other labels' pixels as they were", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .flagged_layer_supported(), "vellum without layer = 'keyed_flagged'")
+  skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
   set.seed(8)
   df <- data.frame(x = rnorm(300), y = rnorm(300), id = paste0("p", 1:300))
-  lab <- data.frame(x = c(-1.2, 0, 1.2), y = c(1, -1, 0.5), id = c("L1", "L2", "L3"), l = c("alpha label", "beta label", "gamma label"))
+  lab <- data.frame(
+    x = c(-1.2, 0, 1.2),
+    y = c(1, -1, 0.5),
+    id = c("L1", "L2", "L3"),
+    l = c("alpha label", "beta label", "gamma label")
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id, color = "grey80") |>
-    vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id, size = 13)
-  w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster", detail_marks = 0))
+    vellumplot::mark_text(
+      data = lab,
+      x = x,
+      y = y,
+      label = l,
+      data_id = id,
+      size = 13
+    )
+  w <- as_widget(
+    p,
+    elementId = "w1",
+    render = render_options(mode = "raster", detail_marks = 0)
+  )
   skip_if(is.null(w$x$flagged$svg), "no run SVGs")
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   grab <- function() {
     r <- panel_rect(b, 1)
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
-    png::readPNG(jsonlite::base64_dec(shot$data))[, , 1:3]
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+    )
+    png::readPNG(jsonlite::base64_dec(shot$data))[,, 1:3]
   }
-  v <- as.numeric(strsplit(ev("document.querySelector('#w1 svg').getAttribute('viewBox')"), "[ ,]+")[[1]])
-  ev(sprintf("HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})", v[1] + v[3] / 6, v[2] + v[4] / 6, v[3] / 1.5, v[4] / 1.5))
+  v <- as.numeric(strsplit(
+    ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
+    "[ ,]+"
+  )[[1]])
+  ev(sprintf(
+    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
+    v[1] + v[3] / 6,
+    v[2] + v[4] / 6,
+    v[3] / 1.5,
+    v[4] / 1.5
+  ))
   Sys.sleep(0.8)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   a <- grab()
-  ev(sprintf("HTMLWidgets.find('#w1')._call('filter', %s)", jsonlite::toJSON(c(df$id, "L2", "L3"))))
+  ev(sprintf(
+    "HTMLWidgets.find('#w1')._call('filter', %s)",
+    jsonlite::toJSON(c(df$id, "L2", "L3"))
+  ))
   Sys.sleep(0.8)
   f <- grab()
   # the labels still shown (dark text in the filtered frame) are pixel-identical
@@ -759,25 +1299,43 @@ test_that("VW-44: wheeling past max_zoom stops at it, with the cursor's point he
   skip_browser()
   set.seed(4)
   df <- data.frame(x = runif(200), y = runif(200), id = paste0("p", 1:200))
-  p <- vellumplot::vplot(df) |> vellumplot::mark_point(x = x, y = y, data_id = id)
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, data_id = id)
   for (mode in c("svg", "raster")) {
-    w <- as_widget(p, elementId = "w1", render = render_options(mode = mode, max_zoom = 20))
+    w <- as_widget(
+      p,
+      elementId = "w1",
+      render = render_options(mode = mode, max_zoom = 20)
+    )
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     # whole client px: Chrome delivers a mouse event's clientX/Y as integers
     r <- round(panel_rect(b))
     r[3:4] <- r[3:4] - r[3:4] %% 10
-    view <- function() ev("JSON.stringify(HTMLWidgets.find('#w1')._test.getView())")
+    view <- function() {
+      ev("JSON.stringify(HTMLWidgets.find('#w1')._test.getView())")
+    }
     # the scene point under the cursor, before and after
-    at <- sprintf("JSON.stringify(HTMLWidgets.find('#w1')._test.toView(%d, %d))", as.integer(r[1] + r[3] * 0.4), as.integer(r[2] + r[4] * 0.5))
+    at <- sprintf(
+      "JSON.stringify(HTMLWidgets.find('#w1')._test.toView(%d, %d))",
+      as.integer(r[1] + r[3] * 0.4),
+      as.integer(r[2] + r[4] * 0.5)
+    )
     v0 <- jsonlite::fromJSON(view())
     p0 <- jsonlite::fromJSON(ev(at))
     wheel_in(b, r, n = 25) # 1.2^25 = 95x requested
     v1 <- jsonlite::fromJSON(view())
     expect_equal(v0$w / v1$w, 20, tolerance = 1e-9, label = paste(mode, "zoom"))
-    expect_true(ev("document.getElementById('w1').classList.contains('vellumwidget-zoom-max')"))
+    expect_true(ev(
+      "document.getElementById('w1').classList.contains('vellumwidget-zoom-max')"
+    ))
     p1 <- jsonlite::fromJSON(ev(at))
-    expect_equal(c(p1$x, p1$y), c(p0$x, p0$y), tolerance = 1e-6, label = paste(mode, "anchor"))
+    expect_equal(
+      c(p1$x, p1$y),
+      c(p0$x, p0$y),
+      tolerance = 1e-6,
+      label = paste(mode, "anchor")
+    )
     wheel_in(b, r, n = 5)
     v2 <- jsonlite::fromJSON(view())
     expect_identical(v2, v1, label = paste(mode, "no jitter"))
@@ -786,10 +1344,18 @@ test_that("VW-44: wheeling past max_zoom stops at it, with the cursor's point he
 
 test_that("F-25: WebGL draws a big display list live, and falls back to the canvas", {
   skip_browser()
-  skip_if_not(.split_render_supported() && .display_list_supported(), "vellum without the display list")
+  skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
   set.seed(5)
   n <- 80000L
-  df <- data.frame(x = runif(n), y = runif(n), g = sample(letters[1:3], n, TRUE), id = seq_len(n))
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(letters[1:3], n, TRUE),
+    id = seq_len(n)
+  )
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, alpha = 0.6)
   # one widget per mode, zoomed to the same shallow view and filtered alike;
@@ -798,24 +1364,46 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
     b <- open_widget(w)
     on.exit(b$close())
     ev <- function(js) b$Runtime$evaluate(js)$result$value
-    if (!ev("!!document.createElement('canvas').getContext('webgl2')")) skip("no WebGL2 in this browser")
+    if (!ev("!!document.createElement('canvas').getContext('webgl2')")) {
+      skip("no WebGL2 in this browser")
+    }
     pn <- w$x$panels[[1]]
-    view <- sprintf("{x:%f,y:%f,w:%f,h:%f}",
-      pn$px0 + 0.05 * (pn$px1 - pn$px0), pn$py0 + 0.05 * (pn$py1 - pn$py0),
-      0.9 * (pn$px1 - pn$px0), 0.9 * (pn$py1 - pn$py0))
+    view <- sprintf(
+      "{x:%f,y:%f,w:%f,h:%f}",
+      pn$px0 + 0.05 * (pn$px1 - pn$px0),
+      pn$py0 + 0.05 * (pn$py1 - pn$py0),
+      0.9 * (pn$px1 - pn$px0),
+      0.9 * (pn$py1 - pn$py0)
+    )
     # the gl layer's display straight after the view change (no settle)
-    now <- ev(sprintf("(function(){ HTMLWidgets.find('#w1')._test.setView(%s);
-      var g = document.querySelector('.vellumwidget-gl'); return g ? getComputedStyle(g).display : 'absent'; })()", view))
+    now <- ev(sprintf(
+      "(function(){ HTMLWidgets.find('#w1')._test.setView(%s);
+      var g = document.querySelector('.vellumwidget-gl'); return g ? getComputedStyle(g).display : 'absent'; })()",
+      view
+    ))
     if (filter) {
       keys <- paste0("['", paste(seq(1, n, by = 3), collapse = "','"), "']")
       ev(sprintf("HTMLWidgets.find('#w1')._call('filter', %s)", keys))
     }
     Sys.sleep(0.8)
-    st <- jsonlite::fromJSON(ev("JSON.stringify(HTMLWidgets.find('#w1')._test.glState())"))
-    r <- jsonlite::fromJSON(ev("JSON.stringify((function(){var r=document.querySelector('.vellumwidget svg').getBoundingClientRect(); return [r.left, r.top, r.width, r.height];})())"))
-    shot <- b$Page$captureScreenshot(format = "png", clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1))
-    list(now = now, gl = st, canvas = ev("getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"),
-      img = png::readPNG(jsonlite::base64_dec(shot$data)))
+    st <- jsonlite::fromJSON(ev(
+      "JSON.stringify(HTMLWidgets.find('#w1')._test.glState())"
+    ))
+    r <- jsonlite::fromJSON(ev(
+      "JSON.stringify((function(){var r=document.querySelector('.vellumwidget svg').getBoundingClientRect(); return [r.left, r.top, r.width, r.height];})())"
+    ))
+    shot <- b$Page$captureScreenshot(
+      format = "png",
+      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+    )
+    list(
+      now = now,
+      gl = st,
+      canvas = ev(
+        "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
+      ),
+      img = png::readPNG(jsonlite::base64_dec(shot$data))
+    )
   }
   a <- run(as_widget(p, elementId = "w1"))
   # GL draws the shallow zoom at once, where the canvas waits (VW-15) ...
@@ -824,46 +1412,147 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
   expect_null(a$gl$why)
   expect_identical(a$canvas, "none")
   # ... and after a filter its pixels match the 2D canvas's
-  c <- run(as_widget(p, elementId = "w1", render = render_options(webgl = "never")))
+  c <- run(as_widget(
+    p,
+    elementId = "w1",
+    render = render_options(webgl = "never")
+  ))
   expect_identical(c$gl$why, "never")
   expect_identical(c$canvas, "block")
   expect_identical(dim(a$img), dim(c$img))
-  differ <- mean(apply(abs(a$img[, , 1:3] - c$img[, , 1:3]), c(1, 2), max) > 0.12)
+  differ <- mean(apply(abs(a$img[,, 1:3] - c$img[,, 1:3]), c(1, 2), max) > 0.12)
   expect_lt(differ, 0.03)
 
   # keyed lines (paths, F-29) are drawn by WebGL too, matching the canvas
-  small <- data.frame(x = sort(runif(400)), y = runif(400), id = seq_len(400), grp = rep(c("p", "q"), 200))
+  small <- data.frame(
+    x = sort(runif(400)),
+    y = runif(400),
+    id = seq_len(400),
+    grp = rep(c("p", "q"), 200)
+  )
   lp <- vellumplot::vplot(small) |>
     vellumplot::mark_point(x = x, y = y, data_id = id) |>
-    vellumplot::mark_line(x = x, y = y, data_id = grp, group = grp, linewidth = 1.2)
-  r2 <- run(as_widget(lp, elementId = "w1", render = render_options(mode = "raster", webgl = "always", detail_marks = 0)), filter = FALSE)
+    vellumplot::mark_line(
+      x = x,
+      y = y,
+      data_id = grp,
+      group = grp,
+      linewidth = 1.2
+    )
+  r2 <- run(
+    as_widget(
+      lp,
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        webgl = "always",
+        detail_marks = 0
+      )
+    ),
+    filter = FALSE
+  )
   expect_true(r2$gl$on)
   expect_null(r2$gl$why)
-  r2c <- run(as_widget(lp, elementId = "w1", render = render_options(mode = "raster", webgl = "never", detail_marks = 0)), filter = FALSE)
-  differ2 <- mean(apply(abs(r2$img[, , 1:3] - r2c$img[, , 1:3]), c(1, 2), max) > 0.12)
+  r2c <- run(
+    as_widget(
+      lp,
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        webgl = "never",
+        detail_marks = 0
+      )
+    ),
+    filter = FALSE
+  )
+  differ2 <- mean(
+    apply(abs(r2$img[,, 1:3] - r2c$img[,, 1:3]), c(1, 2), max) > 0.12
+  )
   expect_lt(differ2, 0.05)
   # filled polygons with holes and a translucent path crossing itself: holes
   # stay empty, and the crossing is covered once (review of #125)
-  sq <- function(cx, cy, r) data.frame(x = cx + c(-r, r, r, -r), y = cy + c(-r, -r, r, r))
-  holes <- do.call(rbind, lapply(1:12, function(k) {
-    rbind(cbind(sq(k %% 4, k %/% 4, 0.4), id = k, sub = 1), cbind(sq(k %% 4, k %/% 4, 0.2), id = k, sub = 2))
-  }))
+  sq <- function(cx, cy, r) {
+    data.frame(x = cx + c(-r, r, r, -r), y = cy + c(-r, -r, r, r))
+  }
+  holes <- do.call(
+    rbind,
+    lapply(1:12, function(k) {
+      rbind(
+        cbind(sq(k %% 4, k %/% 4, 0.4), id = k, sub = 1),
+        cbind(sq(k %% 4, k %/% 4, 0.2), id = k, sub = 2)
+      )
+    })
+  )
   tt <- seq(0, 4 * pi, length.out = 300)
   loop <- data.frame(x = 1.5 + sin(tt) + tt / 6 - 1, y = 1 + cos(tt))
   hp <- vellumplot::vplot(holes) |>
-    vellumplot::mark_polygon(x = x, y = y, group = id, subgroup = sub, data_id = id, fill = "steelblue", color = "black", alpha = 0.7) |>
-    vellumplot::mark_path(data = loop, x = x, y = y, data_id = "loop", linewidth = 5, alpha = 0.5, color = "black")
-  r4 <- run(as_widget(hp, elementId = "w1", render = render_options(mode = "raster", webgl = "always", detail_marks = 0)), filter = FALSE)
+    vellumplot::mark_polygon(
+      x = x,
+      y = y,
+      group = id,
+      subgroup = sub,
+      data_id = id,
+      fill = "steelblue",
+      color = "black",
+      alpha = 0.7
+    ) |>
+    vellumplot::mark_path(
+      data = loop,
+      x = x,
+      y = y,
+      data_id = "loop",
+      linewidth = 5,
+      alpha = 0.5,
+      color = "black"
+    )
+  r4 <- run(
+    as_widget(
+      hp,
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        webgl = "always",
+        detail_marks = 0
+      )
+    ),
+    filter = FALSE
+  )
   expect_true(r4$gl$on)
-  r4c <- run(as_widget(hp, elementId = "w1", render = render_options(mode = "raster", webgl = "never", detail_marks = 0)), filter = FALSE)
-  differ4 <- mean(apply(abs(r4$img[, , 1:3] - r4c$img[, , 1:3]), c(1, 2), max) > 0.12)
+  r4c <- run(
+    as_widget(
+      hp,
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        webgl = "never",
+        detail_marks = 0
+      )
+    ),
+    filter = FALSE
+  )
+  differ4 <- mean(
+    apply(abs(r4$img[,, 1:3] - r4c$img[,, 1:3]), c(1, 2), max) > 0.12
+  )
   expect_lt(differ4, 0.02)
   # a dashed (keyed) line stays on the canvas, and says why; an unkeyed line
   # is furniture, not in the list
   w3 <- vellumplot::vplot(small) |>
     vellumplot::mark_point(x = x, y = y, data_id = id) |>
-    vellumplot::mark_line(x = x, y = y, data_id = grp, group = grp, linetype = "dashed") |>
-    as_widget(elementId = "w1", render = render_options(mode = "raster", webgl = "always", detail_marks = 0))
+    vellumplot::mark_line(
+      x = x,
+      y = y,
+      data_id = grp,
+      group = grp,
+      linetype = "dashed"
+    ) |>
+    as_widget(
+      elementId = "w1",
+      render = render_options(
+        mode = "raster",
+        webgl = "always",
+        detail_marks = 0
+      )
+    )
   r3 <- run(w3, filter = FALSE)
   expect_identical(r3$gl$why, "dashes")
   expect_false(r3$gl$on)
@@ -876,16 +1565,26 @@ test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marg
   a <- vellumplot::vplot(mt) |>
     vellumplot::mark_point(x = wt, y = mpg, color = cyl, data_id = id) |>
     vellumplot::add_marginal()
-  bb <- vellumplot::vplot(mt) |> vellumplot::mark_point(x = hp, y = qsec, data_id = id)
+  bb <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = hp, y = qsec, data_id = id)
   x <- vellumplot::inset(a, bb, left = 0.6, bottom = 0.6, right = 1, top = 1)
   for (mode in c("svg", "raster")) {
     # (the inset is too short for its x-axis title)
-    w <- suppressWarnings(as_widget(x, elementId = "w1", render = render_options(mode = mode)))
+    w <- suppressWarnings(as_widget(
+      x,
+      elementId = "w1",
+      render = render_options(mode = mode)
+    ))
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
-    expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"), label = mode)
+    expect_true(
+      ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
+      label = mode
+    )
     wheel_in(b, round(panel_rect(b)))
-    tf <- ev("JSON.stringify([].map.call(document.querySelectorAll('#w1 [data-vellum-pan]'), function(g){return g.getAttribute('transform')||''}))")
+    tf <- ev(
+      "JSON.stringify([].map.call(document.querySelectorAll('#w1 [data-vellum-pan]'), function(g){return g.getAttribute('transform')||''}))"
+    )
     tf <- jsonlite::fromJSON(tf)
     expect_length(tf, 2L)
     # each panel's own pan transform scales up
@@ -899,7 +1598,9 @@ test_that("VW-86: a brush in the facet gap under axis zoom clears the selection"
   mt <- transform(mtcars, id = rownames(mtcars))
   p <- vellumplot::vplot(mt) |>
     vellumplot::mark_point(
-      x = wt, y = mpg, data_id = id,
+      x = wt,
+      y = mpg,
+      data_id = id,
       color = vellumplot::condition("br", "red", "grey80")
     ) |>
     vellumplot::facet_wrap(~am) |>
@@ -909,41 +1610,77 @@ test_that("VW-86: a brush in the facet gap under axis zoom clears the selection"
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     # Shiny's inputs, captured (the widget reads shinyMode and Shiny lazily)
-    ev("window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1")
+    ev(
+      "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
+    )
     # the scene's device px -> client px
     s2c <- function(x, y) {
-      as.numeric(strsplit(ev(sprintf(
-        "(function(){var s=document.querySelector('#w1 svg');var r=s.getBoundingClientRect();var vb=s.viewBox.baseVal;var k=Math.min(r.width/vb.width,r.height/vb.height);return [r.left+(r.width-vb.width*k)/2+(%f-vb.x)*k, r.top+(r.height-vb.height*k)/2+(%f-vb.y)*k].join(',')})()",
-        x, y
-      )), ",")[[1]])
+      as.numeric(strsplit(
+        ev(sprintf(
+          "(function(){var s=document.querySelector('#w1 svg');var r=s.getBoundingClientRect();var vb=s.viewBox.baseVal;var k=Math.min(r.width/vb.width,r.height/vb.height);return [r.left+(r.width-vb.width*k)/2+(%f-vb.x)*k, r.top+(r.height-vb.height*k)/2+(%f-vb.y)*k].join(',')})()",
+          x,
+          y
+        )),
+        ","
+      )[[1]])
     }
     drag <- function(a, z) {
       mv <- function(type, p, buttons = 0) {
-        b$Input$dispatchMouseEvent(type = type, x = p[1], y = p[2], button = "left", buttons = buttons, clickCount = 1)
+        b$Input$dispatchMouseEvent(
+          type = type,
+          x = p[1],
+          y = p[2],
+          button = "left",
+          buttons = buttons,
+          clickCount = 1
+        )
       }
       mv("mouseMoved", a)
       mv("mousePressed", a, 1)
-      for (t in seq(0.25, 1, by = 0.25)) mv("mouseMoved", a + t * (z - a), 1)
+      for (t in seq(0.25, 1, by = 0.25)) {
+        mv("mouseMoved", a + t * (z - a), 1)
+      }
       mv("mouseReleased", z)
       Sys.sleep(0.3)
     }
     p1 <- w$x$panels[[1]]
     p2 <- w$x$panels[[2]]
     wheel_in(b, round(panel_rect(b)), n = 1)
-    drag(s2c(p1$px0 + 10, p1$py0 + 10), s2c((p1$px0 + p1$px1) / 2, (p1$py0 + p1$py1) / 2))
-    expect_gt(length(jsonlite::fromJSON(ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"))), 0, label = mode)
+    drag(
+      s2c(p1$px0 + 10, p1$py0 + 10),
+      s2c((p1$px0 + p1$px1) / 2, (p1$py0 + p1$py1) / 2)
+    )
+    expect_gt(
+      length(jsonlite::fromJSON(ev(
+        "JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"
+      ))),
+      0,
+      label = mode
+    )
     ev("window.__calls=[]; 1")
     drag(s2c(p1$px1 + 0.5, p1$py0 + 20), s2c(p2$px0 - 0.5, p1$py1 - 20))
-    expect_identical(ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"), "{}", label = mode)
-    expect_identical(ev("HTMLWidgets.find('#w1')._test.intervalBands().length"), 0L, label = mode)
+    expect_identical(
+      ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"),
+      "{}",
+      label = mode
+    )
+    expect_identical(
+      ev("HTMLWidgets.find('#w1')._test.intervalBands().length"),
+      0L,
+      label = mode
+    )
     # `_brush` turns NULL
     expect_identical(
-      ev("JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_brush'}))"),
+      ev(
+        "JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_brush'}))"
+      ),
       '[["w1_brush",null]]',
       label = mode
     )
     if (mode == "svg") {
-      greys <- ev("[].filter.call(document.querySelectorAll('#w1 svg [data-key]'), function(e){return /204, 204, 204/.test(getComputedStyle(e).fill)}).length")
+      greys <- ev(
+        "[].filter.call(document.querySelectorAll('#w1 svg [data-key]'), function(e){return /204, 204, 204/.test(getComputedStyle(e).fill)}).length"
+      )
       expect_identical(greys, 0L)
     }
   }
@@ -952,82 +1689,180 @@ test_that("VW-86: a brush in the facet gap under axis zoom clears the selection"
 test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composition adds elements", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
-  inner <- vellumplot::vplot(mt) |> vellumplot::mark_point(x = hp, y = qsec, data_id = id)
+  inner <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = hp, y = qsec, data_id = id)
   host <- vellumplot::vplot(mt) |>
     vellumplot::mark_point(x = wt, y = mpg, data_id = id) |>
-    vellumplot::annotate("grob", x = 4.5, y = 30, grob = inner, width = 40, height = 30)
+    vellumplot::annotate(
+      "grob",
+      x = 4.5,
+      y = 30,
+      grob = inner,
+      width = 40,
+      height = 30
+    )
   click_input <- function(x, key) {
     b <- open_widget(as_widget(x, elementId = "w1"))
     ev <- function(js) b$Runtime$evaluate(js)$result$value
-    ev("window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1")
+    ev(
+      "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
+    )
     # the first mark with the key prefix whose centre is not covered by
     # another mark: its key and centre
-    hit <- strsplit(ev(sprintf(
-      "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
-      key
-    )), "|", fixed = TRUE)[[1]]
+    hit <- strsplit(
+      ev(sprintf(
+        "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
+        key
+      )),
+      "|",
+      fixed = TRUE
+    )[[1]]
     r <- as.numeric(hit[2:3])
-    b$Input$dispatchMouseEvent(type = "mousePressed", x = r[1], y = r[2], button = "left", buttons = 1, clickCount = 1)
-    b$Input$dispatchMouseEvent(type = "mouseReleased", x = r[1], y = r[2], button = "left", clickCount = 1)
+    b$Input$dispatchMouseEvent(
+      type = "mousePressed",
+      x = r[1],
+      y = r[2],
+      button = "left",
+      buttons = 1,
+      clickCount = 1
+    )
+    b$Input$dispatchMouseEvent(
+      type = "mouseReleased",
+      x = r[1],
+      y = r[2],
+      button = "left",
+      clickCount = 1
+    )
     Sys.sleep(0.3)
     last <- function(id) {
-      ev(sprintf("JSON.stringify(window.__calls.filter(function(c){return c[0]==='%s'}).pop()[1])", id))
+      ev(sprintf(
+        "JSON.stringify(window.__calls.filter(function(c){return c[0]==='%s'}).pop()[1])",
+        id
+      ))
     }
     list(key = hit[1], click = last("w1_click"), selected = last("w1_selected"))
   }
   # the inner plot's mark: its data_id, no element
   r <- click_input(host, "mark-1:")
   id <- sub("^mark-1:", "", r$key)
-  expect_identical(r$click, as.character(jsonlite::toJSON(list(key = id), auto_unbox = TRUE)))
+  expect_identical(
+    r$click,
+    as.character(jsonlite::toJSON(list(key = id), auto_unbox = TRUE))
+  )
   expect_identical(r$selected, paste0('["', id, '"]'))
   # the host's own mark
   r <- click_input(host, "Mazda RX4")
-  expect_identical(r$click, as.character(jsonlite::toJSON(list(key = r$key), auto_unbox = TRUE)))
+  expect_identical(
+    r$click,
+    as.character(jsonlite::toJSON(list(key = r$key), auto_unbox = TRUE))
+  )
   # a real composition keeps `element`
   comp <- vellumplot::hconcat(inner, inner)
   r <- click_input(comp, "cell-2:")
   expect_identical(
     r$click,
-    as.character(jsonlite::toJSON(list(key = sub("^cell-2:", "", r$key), element = r$key), auto_unbox = TRUE))
+    as.character(jsonlite::toJSON(
+      list(key = sub("^cell-2:", "", r$key), element = r$key),
+      auto_unbox = TRUE
+    ))
   )
 })
 
 test_that("VW-89: a real double-click on a swatch isolates its series without hiding it", {
   skip_browser()
   d <- data.frame(x = 1:30, y = 1:30, g = rep(c("a", "b", "c"), 10), id = 1:30)
-  p <- vellumplot::vplot(d) |> vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
   w <- as_widget(p, elementId = "w1", legend_click = "hide")
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
-  r <- as.numeric(strsplit(ev(
-    "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:a\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
-  ), ",")[[1]])
+  r <- as.numeric(strsplit(
+    ev(
+      "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:a\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
+    ),
+    ","
+  )[[1]])
   hidden <- function() {
-    ev("[].filter.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(e){return !/^legend:/.test(e.getAttribute('data-key'))}).length")
+    ev(
+      "[].filter.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(e){return !/^legend:/.test(e.getAttribute('data-key'))}).length"
+    )
   }
   # record whether series a was ever hidden while the double-click lands
-  ev("window.__blink=0; new MutationObserver(function(){ if (document.querySelector('#w1 [data-key=\"1\"]').classList.contains('vellumwidget-legend-hidden')) window.__blink++; }).observe(document.getElementById('w1'), {attributes:true, subtree:true, attributeFilter:['class']}); 1")
+  ev(
+    "window.__blink=0; new MutationObserver(function(){ if (document.querySelector('#w1 [data-key=\"1\"]').classList.contains('vellumwidget-legend-hidden')) window.__blink++; }).observe(document.getElementById('w1'), {attributes:true, subtree:true, attributeFilter:['class']}); 1"
+  )
   for (n in 1:2) {
-    b$Input$dispatchMouseEvent(type = "mousePressed", x = r[1], y = r[2], button = "left", buttons = 1, clickCount = n)
-    b$Input$dispatchMouseEvent(type = "mouseReleased", x = r[1], y = r[2], button = "left", clickCount = n)
+    b$Input$dispatchMouseEvent(
+      type = "mousePressed",
+      x = r[1],
+      y = r[2],
+      button = "left",
+      buttons = 1,
+      clickCount = n
+    )
+    b$Input$dispatchMouseEvent(
+      type = "mouseReleased",
+      x = r[1],
+      y = r[2],
+      button = "left",
+      clickCount = n
+    )
   }
   Sys.sleep(0.6)
   expect_identical(ev("window.__blink"), 0L)
-  expect_identical(ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"), "color:b,color:c")
+  expect_identical(
+    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    "color:b,color:c"
+  )
   expect_identical(hidden(), 20L)
   # a single click toggles after the double-click window
-  b$Input$dispatchMouseEvent(type = "mousePressed", x = r[1], y = r[2], button = "left", buttons = 1, clickCount = 1)
-  b$Input$dispatchMouseEvent(type = "mouseReleased", x = r[1], y = r[2], button = "left", clickCount = 1)
+  b$Input$dispatchMouseEvent(
+    type = "mousePressed",
+    x = r[1],
+    y = r[2],
+    button = "left",
+    buttons = 1,
+    clickCount = 1
+  )
+  b$Input$dispatchMouseEvent(
+    type = "mouseReleased",
+    x = r[1],
+    y = r[2],
+    button = "left",
+    clickCount = 1
+  )
   Sys.sleep(0.6)
-  expect_identical(ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"), "color:a,color:b,color:c")
+  expect_identical(
+    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    "color:a,color:b,color:c"
+  )
   # two quick clicks on two swatches toggle both
-  r2 <- as.numeric(strsplit(ev(
-    "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:b\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
-  ), ",")[[1]])
+  r2 <- as.numeric(strsplit(
+    ev(
+      "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:b\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
+    ),
+    ","
+  )[[1]])
   for (p in list(r, r2)) {
-    b$Input$dispatchMouseEvent(type = "mousePressed", x = p[1], y = p[2], button = "left", buttons = 1, clickCount = 1)
-    b$Input$dispatchMouseEvent(type = "mouseReleased", x = p[1], y = p[2], button = "left", clickCount = 1)
+    b$Input$dispatchMouseEvent(
+      type = "mousePressed",
+      x = p[1],
+      y = p[2],
+      button = "left",
+      buttons = 1,
+      clickCount = 1
+    )
+    b$Input$dispatchMouseEvent(
+      type = "mouseReleased",
+      x = p[1],
+      y = p[2],
+      button = "left",
+      clickCount = 1
+    )
   }
   Sys.sleep(0.6)
-  expect_identical(ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"), "color:c")
+  expect_identical(
+    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    "color:c"
+  )
 })
