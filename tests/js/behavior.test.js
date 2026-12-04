@@ -197,6 +197,56 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     "VW-93: vellumplot's made-up keys are told from data_ids");
 }
 
+// VW-95 / VW-96: a tip-less auto-keyed label reads its own text to a screen
+// reader (a text mark's own text); a label box whose text can't be found
+// (jsdom has no layout) is left out of the traversal and the data table.
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-rect-g1"><path data-key="p1-1:l1:1" d="M1 1h9v9z"/></g>' +
+      '<g data-vellum-id="layer-2-text-g2"><text data-key="p1-1:l2:1" x="5" y="5">42</text></g>' +
+      '<g data-vellum-id="layer-3-label-g3"><path data-key="p1-1:l3:1" d="M20 1h9v9z"/></g>' +
+      '<g data-vellum-id="layer-3-label-g4"><text x="24" y="5">b</text></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "rect", tooltip: "bar a", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "p1-1:l2:1", mark: "text", x0: 3, y0: 3, x1: 7, y1: 7 },
+      { key: "p1-1:l3:1", mark: "roundrect", x0: 20, y0: 1, x1: 29, y1: 10 }
+    ],
+    options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
+  });
+  const txt = e.querySelector('[data-key="p1-1:l2:1"]');
+  ok(txt.getAttribute("aria-label") === "42", "VW-95: a tip-less text mark is named by its text (" + txt.getAttribute("aria-label") + ")");
+  const box = e.querySelector('[data-key="p1-1:l3:1"]');
+  ok(!box.hasAttribute("aria-label") && !box.hasAttribute("tabindex"),
+    "VW-96: a label box whose text can't be found gets no key for a name and is not focusable");
+  const ths = [].map.call(e.querySelectorAll("table.vellumwidget-data-table th[scope=row]"), (t) => t.textContent);
+  ok(JSON.stringify(ths) === JSON.stringify(["p1-1:l1:1", "42"]),
+    "VW-95: the data table lists a tip-less label by its text and never by its made-up key (" + JSON.stringify(ths) + ")");
+}
+
+// VW-100: the re-ticker writes its labels as the plot's labeller did, or keeps
+// the static ticks when it can't.
+{
+  const TK = window.__vellumwidgetTest;
+  const ax = (labels) => ({ type: "continuous", transform: "identity", data_lo: 1, data_hi: 6, native_lo: 1, native_hi: 6,
+    breaks: [2, 3, 4, 5], labels: labels });
+  const plain = TK.labelFormat(ax(["2", "3", "4", "5"]));
+  ok(plain && plain.mult === 1 && !plain.prefix && !plain.suffix && !plain.comma, "VW-100: default labels are plain");
+  const pct = TK.labelFormat(ax(["200%", "300%", "400%", "500%"]));
+  ok(pct && pct.mult === 100 && pct.suffix === "%", "VW-100: a percent labeller is found (" + JSON.stringify(pct) + ")");
+  ok(TK.labelFormat(ax(["a", "b", "c", "d"])) === null, "VW-100: a labeller with no numbers can't be reproduced");
+  ok(TK.labelFormat(ax(["2", "3", "5", "4"])) === null, "VW-100: labels that are not their breaks can't be reproduced");
+  const lab = (labels, lo, hi) => TK.axisTicks(ax(labels), lo, hi, 5).map((t) => t.label);
+  ok(lab(["$2", "$3", "$4", "$5"], 2, 3).every((l) => /^\$\d/.test(l)), "VW-100: re-ticked labels keep a prefix (" + lab(["$2", "$3", "$4", "$5"], 2, 3) + ")");
+  ok(JSON.stringify(lab(["2 t", "3 t", "4 t", "5 t"], 2, 3)) === JSON.stringify(["2 t", "2.2 t", "2.4 t", "2.6 t", "2.8 t", "3 t"]),
+    "VW-100: re-ticked labels keep a suffix (" + lab(["2 t", "3 t", "4 t", "5 t"], 2, 3) + ")");
+  ok(JSON.stringify(lab(["2,000", "3,000", "4,000", "5,000"], 2, 3).slice(0, 2)) === JSON.stringify(["2,000", "2,200"]),
+    "VW-100: a scaled labeller with thousands commas is carried");
+  ok(JSON.stringify(lab(["a", "b", "c", "d"], 1.5, 4.5)) === JSON.stringify(["a", "b", "c"]),
+    "VW-100: an unreproducible labeller keeps the static ticks in view");
+}
+
 // ===================== Phase 4: geometry helpers (pure) =====================
 const T = window.__vellumwidgetTest;
 ok(!!T, "pure geometry helpers exposed for testing");

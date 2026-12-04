@@ -1,7 +1,7 @@
 // Accessibility: screen-reader labels, announcements, roving keyboard focus
 // and the hidden data-table fallback.
 
-import { keyOf, shownKey } from "../dom";
+import { isTiplessLabel, keyOf, shownKey } from "../dom";
 import type { WidgetFns, WidgetState } from "../state";
 import { stripTags } from "../tooltip";
 
@@ -13,9 +13,50 @@ export function a11yFeature(
 > {
   // --- accessibility (screen reader + keyboard traversal) ---
   // A stable, plain-text label for a mark: its tooltip (tags stripped) or key.
+  // A label keyed only by vellumplot's made-up key reads its own text instead
+  // (VW-95, VW-96): "p1-1:l2:3" means nothing to a listener. Empty when that
+  // text can't be found (an outlined or rasterised label); such a mark is left
+  // out of the traversal and the data table.
   function a11yLabel(k: string): string {
     const m = ws.meta[k];
-    return m && m.tooltip ? stripTags(m.tooltip) : shownKey(k);
+    if (m && m.tooltip) return stripTags(m.tooltip);
+    if (isTiplessLabel(m, k)) return labelText(k);
+    return shownKey(k);
+  }
+
+  // The text a tip-less label shows: a text mark's own; for a `mark_label()`
+  // box (the round rect is keyed, its text drawn unkeyed after it) the
+  // unkeyed text of the same layer whose centre lies in the box. Cached for a
+  // render's a11y pass.
+  let textCache: Record<string, string> = {};
+  function labelText(k: string): string {
+    if (k in textCache) return textCache[k];
+    let out = "";
+    const nodes = ws.nodesByKey[k];
+    const n = nodes && nodes.length ? nodes[0] : null;
+    if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
+      out = (n.textContent || "").trim();
+    } else if (n && ws.svgEl) {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        // the layer's groups ("layer-3-label-g3" -> "layer-3-")
+        const g = n.closest("[data-vellum-id]");
+        const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+        const sel = m ? '[data-vellum-id^="' + m[1] + '"] text' : "text";
+        const ts = ws.svgEl.querySelectorAll(sel);
+        for (let i = 0; i < ts.length; i++) {
+          if (ts[i].closest("[data-key]")) continue;
+          const b = ts[i].getBoundingClientRect();
+          const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+          if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+            out = (ts[i].textContent || "").trim();
+            break;
+          }
+        }
+      }
+    }
+    textCache[k] = out;
+    return out;
   }
 
   // The label plus current selection state, for a spoken announcement.
@@ -122,12 +163,17 @@ export function a11yFeature(
       const k = ws.elements[i].key;
       if (seen[k]) continue;
       seen[k] = true;
+      const desc = a11yLabel(k);
+      // A tip-less label is listed by its text, not its made-up key, or not
+      // at all when its text can't be found (VW-95).
+      const tipless = isTiplessLabel(ws.meta[k], k);
+      if (tipless && !desc) continue;
       const tr = document.createElement("tr");
       const th = document.createElement("th");
       th.setAttribute("scope", "row");
-      th.textContent = k;
+      th.textContent = tipless ? desc : k;
       const td = document.createElement("td");
-      td.textContent = a11yLabel(k);
+      td.textContent = desc;
       tr.appendChild(th);
       tr.appendChild(td);
       tbl.appendChild(tr);
@@ -143,6 +189,7 @@ export function a11yFeature(
   function setupA11y(): void {
     ws.focusables = [];
     ws.focusIdx = -1;
+    textCache = {};
     if (!ws.opts.a11y || !ws.svgEl) {
       buildDataTable(); // (a no-op when a11y is off — also clears a stale table)
       return;
@@ -194,10 +241,12 @@ export function a11yFeature(
       const nodes = ws.nodesByKey[k];
       if (!nodes || !nodes.length) continue;
       seen[k] = true;
+      const label = a11yLabel(k);
+      if (!label) continue; // a tip-less label whose text can't be found (VW-95)
       const node = nodes[0];
       node.setAttribute("role", "graphics-symbol");
       node.setAttribute("tabindex", "-1");
-      node.setAttribute("aria-label", a11yLabel(k));
+      node.setAttribute("aria-label", label);
       node.addEventListener("focus", onMarkFocus as EventListener);
       node.addEventListener("blur", onMarkBlur as EventListener);
       ws.focusables.push({ key: k, node });

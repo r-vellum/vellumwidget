@@ -379,6 +379,7 @@ export interface WidgetFns {
   onDblClick: (ev: MouseEvent) => void;
   onDown: (ev: PointerEvent) => void;
   onHoverMove: (ev: MouseEvent) => void;
+  onHoverLeave: () => void;
   onKey: (ev: KeyboardEvent) => void;
   onWheel: (ev: WheelEvent) => void;
   panelAt: (x: number, y: number) => PanelInfo | null;

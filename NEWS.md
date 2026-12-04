@@ -10,6 +10,34 @@
 
 ## Bug fixes
 
+* A `mark_label()` box with neither a tooltip nor a `data_id` is treated like
+  such a text mark (VW-93): it no longer shows its made-up key
+  (`"p1-1:l3:2"`) as its tooltip, and hovering one drawn over a bar hovers
+  the bar, with its tooltip (VW-96).
+
+* Clicking such a tip-less label (a text mark or a `mark_label()` box) drawn
+  over a bar selects the bar, as hovering it hovers the bar; one over nothing
+  is still selected itself. A click on a `mark_label()`'s text reaches its
+  box: it used to land on the unkeyed text and count as a click on empty
+  space, clearing the selection (VW-97).
+
+* Screen readers name a tip-less label by its text (`"5"`, `"b"`)
+  instead of its made-up key, and the hidden data table lists it by that
+  text too. A label whose text can't be found (an outlined or rasterised
+  label) is left out of the keyboard traversal and the table (VW-95).
+
+* A hover lookup still waiting for the next frame when the pointer leaves the
+  plot (over a tip-less label, or in open space) is dropped, so it no longer
+  hovers a mark for a frame after the leave (VW-99).
+
+* Re-ticked axis labels after a zoom keep the plot's labeller when the
+  re-ticker can tell how it writes numbers: a prefix or suffix (`"$3"`,
+  `"3 t"`), thousands commas, a scale (`"300%"`). They showed plain numbers
+  ("2.5" on an axis labelled "$2", "$3"), whether rotated or not. A labeller
+  it can't reproduce (`function(x) letters[seq_along(x)]`) keeps the static
+  breaks and labels, moved with the zoom, rather than invent numbers the
+  plot never showed (VW-100). Date and datetime axes are unchanged.
+
 * A text mark with neither a tooltip nor a `data_id` no longer shows the key
   vellumplot made up for it (`"p1-1:l2:3"`) as its tooltip (VW-93). Hovering
   such a value label drawn over a bar now hovers the bar, with the bar's

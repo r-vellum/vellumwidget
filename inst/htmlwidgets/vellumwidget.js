@@ -25,6 +25,10 @@
 .vellumwidget-root.vellumwidget-mode-pan .vellumwidget-svg-holder svg { cursor: grab; }
 .vellumwidget-root.vellumwidget-panning .vellumwidget-svg-holder svg { cursor: grabbing; }
 .vellumwidget-root [data-key] { cursor: pointer; }
+/* A mark_label()'s text is drawn unkeyed over its keyed box ("layer-<n>-label-g<k>"
+   groups): let the pointer through to the box, so a click on the text reaches
+   the label (or, for a tip-less one, the mark beneath it, VW-97). */
+.vellumwidget-root [data-vellum-id^="layer-"][data-vellum-id*="-label-g"] text:not([data-key]) { pointer-events: none; }
 [data-key].vellumwidget-filtered { display: none; }
 /* Legend click-to-hide / -mute (independent of the crosstalk cross-filter above,
    so the two never clobber each other). hidden removes the series' marks; muted
@@ -319,6 +323,9 @@
   }
   function isAutoKey(k) {
     return /(^|:)p\d+-\d+:l\d+:\d+$/.test(k);
+  }
+  function isTiplessLabel(m, k) {
+    return m != null && (m.mark === "text" || m.mark === "roundrect") && !m.tooltip && isAutoKey(k);
   }
   var DRAG_THRESHOLD = 3;
   function shownKey(k) {
@@ -1058,7 +1065,38 @@
   function a11yFeature(ws) {
     function a11yLabel(k) {
       const m = ws.meta[k];
-      return m && m.tooltip ? stripTags(m.tooltip) : shownKey(k);
+      if (m && m.tooltip) return stripTags(m.tooltip);
+      if (isTiplessLabel(m, k)) return labelText(k);
+      return shownKey(k);
+    }
+    let textCache = {};
+    function labelText(k) {
+      if (k in textCache) return textCache[k];
+      let out = "";
+      const nodes = ws.nodesByKey[k];
+      const n = nodes && nodes.length ? nodes[0] : null;
+      if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
+        out = (n.textContent || "").trim();
+      } else if (n && ws.svgEl) {
+        const r = n.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          const g = n.closest("[data-vellum-id]");
+          const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+          const sel = m ? '[data-vellum-id^="' + m[1] + '"] text' : "text";
+          const ts = ws.svgEl.querySelectorAll(sel);
+          for (let i = 0; i < ts.length; i++) {
+            if (ts[i].closest("[data-key]")) continue;
+            const b = ts[i].getBoundingClientRect();
+            const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+            if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+              out = (ts[i].textContent || "").trim();
+              break;
+            }
+          }
+        }
+      }
+      textCache[k] = out;
+      return out;
     }
     function focusLabel(k) {
       return a11yLabel(k) + (ws.selected[k] ? ", selected" : "");
@@ -1136,12 +1174,15 @@
         const k = ws.elements[i].key;
         if (seen[k]) continue;
         seen[k] = true;
+        const desc = a11yLabel(k);
+        const tipless = isTiplessLabel(ws.meta[k], k);
+        if (tipless && !desc) continue;
         const tr = document.createElement("tr");
         const th = document.createElement("th");
         th.setAttribute("scope", "row");
-        th.textContent = k;
+        th.textContent = tipless ? desc : k;
         const td = document.createElement("td");
-        td.textContent = a11yLabel(k);
+        td.textContent = desc;
         tr.appendChild(th);
         tr.appendChild(td);
         tbl.appendChild(tr);
@@ -1152,6 +1193,7 @@
     function setupA11y() {
       ws.focusables = [];
       ws.focusIdx = -1;
+      textCache = {};
       if (!ws.opts.a11y || !ws.svgEl) {
         buildDataTable();
         return;
@@ -1192,10 +1234,12 @@
         const nodes = ws.nodesByKey[k];
         if (!nodes || !nodes.length) continue;
         seen[k] = true;
+        const label = a11yLabel(k);
+        if (!label) continue;
         const node = nodes[0];
         node.setAttribute("role", "graphics-symbol");
         node.setAttribute("tabindex", "-1");
-        node.setAttribute("aria-label", a11yLabel(k));
+        node.setAttribute("aria-label", label);
         node.addEventListener("focus", onMarkFocus);
         node.addEventListener("blur", onMarkBlur);
         ws.focusables.push({ key: k, node });
@@ -2230,32 +2274,93 @@
     if (ax.type === "discrete" || ax.type === "binned") return statics();
     if (ax.time_unit === "day" || ax.time_unit === "second") return timeTicks(ax, lo, hi, n);
     if (ax.transform === "log10") {
+      const f = labelFormat(ax);
+      if (f === null) return statics();
       const lt = logTicks(lo, hi, n), t = lt.ticks;
       const step = t.length > 1 ? t[1].d - t[0].d : 1;
-      const labs = lt.linear ? t.map(function(x) {
-        return fmtTick(x.d, step);
-      }) : fmtRNum(t.map(function(x) {
-        return x.d;
-      }));
+      const ds = t.map(function(x) {
+        return x.d * f.mult;
+      });
+      const labs = lt.linear ? ds.map(function(d) {
+        return fmtTick(d, step * f.mult);
+      }) : fmtRNum(ds);
       return t.map(function(x, i) {
-        return { n: x.n, label: labs[i] };
+        return { n: x.n, label: decorate(labs[i], f) };
       });
     }
     if (NICE_TRANSFORMS[ax.transform]) {
+      const f = labelFormat(ax);
+      if (f === null) return statics();
       const sq = ax.transform === "sqrt";
       const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
       const dlo = Math.min(a, b), dhi = Math.max(a, b);
       const ticks = niceTicks(dlo, dhi, n);
       const step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
       return ticks.map(function(d) {
-        return { n: dataToNative(ax, d), label: fmtTick(d, step) };
+        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) };
       });
     }
     return statics();
   }
+  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1 };
+  var formatCache = /* @__PURE__ */ new WeakMap();
+  function labelFormat(ax) {
+    const hit = formatCache.get(ax);
+    if (hit !== void 0) return hit;
+    const f = findLabelFormat(ax);
+    formatCache.set(ax, f);
+    return f;
+  }
+  function findLabelFormat(ax) {
+    if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
+    const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
+    const d = [], l = [];
+    for (let i = 0; i < b.length; i++) {
+      if (!isFinite(b[i])) continue;
+      const v = nativeToData(ax, b[i]);
+      if (isFinite(v)) {
+        d.push(v);
+        l.push(labs[i]);
+      }
+    }
+    if (!d.length) return PLAIN_FORMAT;
+    const parsed = parseSecLabels(l.length > 1 ? l : [l[0], l[0]]);
+    if (!parsed) return null;
+    const vals = parsed.vals.slice(0, d.length);
+    let at = 0;
+    for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
+    let mult = 1;
+    if (Math.abs(d[at]) > 0) {
+      mult = vals[at] / d[at];
+      if (!isFinite(mult) || mult === 0) return null;
+      mult = Number(mult.toPrecision(6));
+    }
+    for (let i = 0; i < d.length; i++) {
+      const m = /\.(\d+)/.exec(l[i].replace(/[eE][-+]?\d+/, ""));
+      const half = 0.5 * Math.pow(10, -(m ? m[1].length : 0));
+      const e = /[eE]([-+]?\d+)/.exec(l[i]);
+      const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
+      if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
+    }
+    if (mult === 1 && !parsed.prefix && !parsed.suffix && !parsed.comma) return PLAIN_FORMAT;
+    return { prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma, mult };
+  }
+  function groupThousands(s) {
+    const neg = s.charAt(0) === "-";
+    const body = neg ? s.slice(1) : s;
+    const dot = body.indexOf(".");
+    const int = dot < 0 ? body : body.slice(0, dot);
+    return (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
+  }
+  function decorate(s, f) {
+    if (f === PLAIN_FORMAT) return s;
+    return f.prefix + (f.comma ? groupThousands(s) : s) + f.suffix;
+  }
   function axisTicksAtDecimals(ax, lo, hi, n, dec) {
     if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
     if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
+    const f = labelFormat(ax);
+    if (f === null || f.mult !== 1) return null;
     const sq = ax.transform === "sqrt";
     const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
@@ -2269,7 +2374,7 @@
       if (vals.length < 2) return null;
       if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
         return vals.map(function(d) {
-          return { n: dataToNative(ax, d), label: fmtTick(d, step) };
+          return { n: dataToNative(ax, d), label: decorate(fmtTick(d, step), f) };
         });
       }
     }
@@ -2278,7 +2383,7 @@
   function labelDecimals(labels) {
     let dec = 0;
     for (let i = 0; i < labels.length; i++) {
-      const m = /\.(\d+)$/.exec(labels[i]);
+      const m = /\.(\d+)\D*$/.exec(labels[i]);
       if (m && m[1].length > dec) dec = m[1].length;
     }
     return dec;
@@ -2372,13 +2477,7 @@
     const out = [];
     for (let i = 0; i < vals.length; i++) {
       let s = fmtTick(vals[i], step);
-      if (m.comma) {
-        const neg = s.charAt(0) === "-";
-        const body = neg ? s.slice(1) : s;
-        const dot = body.indexOf(".");
-        const int = dot < 0 ? body : body.slice(0, dot);
-        s = (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
-      }
+      if (m.comma) s = groupThousands(s);
       out.push({ n: secInverse(m, vals[i]), label: m.prefix + s + m.suffix });
     }
     return out;
@@ -5790,7 +5889,7 @@
     function tipText(k) {
       const m = ws.meta[k];
       if (m && m.tooltip) return m.tooltip;
-      if (m && m.mark === "text" && isAutoKey(k)) return null;
+      if (isTiplessLabel(m, k)) return null;
       return shownKey(k);
     }
     function showTip(clientX, clientY, k) {
@@ -7244,8 +7343,13 @@
       return j != null ? j : shownKey(k);
     }
     function tiplessText(k) {
-      const m = ws.meta[k];
-      return m != null && m.mark === "text" && !m.tooltip && isAutoKey(k);
+      return isTiplessLabel(ws.meta[k], k);
+    }
+    function passThrough(k, clientX, clientY) {
+      if (!tiplessText(k)) return k;
+      const u = ws.fx.clientToScene(clientX, clientY);
+      const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
+      return under != null ? under : k;
     }
     function isSwatchKey(k) {
       const m = ws.meta[k];
@@ -7332,11 +7436,7 @@
     }
     function hoverAt(k, clientX, clientY) {
       if (k != null && ws.fx.inert(k)) k = null;
-      if (k != null && tiplessText(k)) {
-        const u = ws.fx.clientToScene(clientX, clientY);
-        const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
-        if (under != null) k = under;
-      }
+      if (k != null) k = passThrough(k, clientX, clientY);
       if (k == null) {
         ws.fx.clearHover();
         return;
@@ -7412,6 +7512,12 @@
         else seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8);
         hoverAt(seed, cx, cy);
       });
+    }
+    function onHoverLeave() {
+      if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
+      ws.hoverRAF = 0;
+      passPending = false;
+      ws.fx.clearHover();
     }
     function onDragMove(ev) {
       if (ws.pointers.has(ev.pointerId)) {
@@ -7575,9 +7681,18 @@
         k = ws.fx.nearestKeyAt(u.x, u.y, rad);
         if (k != null && ws.fx.inert(k)) k = null;
       }
+      let target = ev.target;
+      if (k != null) {
+        const via = passThrough(k, ev.clientX, ev.clientY);
+        if (via !== k) {
+          const ns = ws.nodesByKey[via];
+          if (ns && ns.length) target = ns[0];
+          k = via;
+        }
+      }
       if (k != null && ws.emptySwatchSet[k]) return;
       ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
-      if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
+      if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(target);
       const series = ws.fx.swatchSeries(k);
       if (series != null && ws.fx.legendPolicy() !== "select") {
         if (!(ev.detail && ev.detail >= 2)) ws.fx.legendClick(series);
@@ -7691,7 +7806,7 @@
         ev.preventDefault();
       }
     }
-    return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
+    return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
   }
 
   // srcts/features/proxy.ts
@@ -10403,7 +10518,7 @@ void main() {
     }
     function wire(svg) {
       svg.addEventListener("pointermove", ws.fx.onHoverMove);
-      svg.addEventListener("pointerleave", ws.fx.clearHover);
+      svg.addEventListener("pointerleave", ws.fx.onHoverLeave);
       svg.addEventListener("pointerdown", ws.fx.onDown);
       svg.addEventListener("click", ws.fx.onClick);
       svg.addEventListener("dblclick", ws.fx.onDblClick);
@@ -11657,6 +11772,9 @@ void main() {
           meta: function(k) {
             return ws.meta[k] || null;
           },
+          hovering: function() {
+            return ws.hovering;
+          },
           brushKeysIn: ws.fx.brushKeysIn,
           indexSize: function() {
             return ws.spatialIndex ? ws.spatialIndex.numItems : 0;
@@ -11975,6 +12093,7 @@ void main() {
     detectTimeFormat,
     axisTicks,
     axisRetickable,
+    labelFormat,
     parseSecLabels,
     secAxisMap,
     secTicks,

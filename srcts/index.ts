@@ -49,7 +49,7 @@ import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
 import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
-import { axisRetickable, axisTicks, dataToNative, detectTimeFormat, fmtRNum, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
+import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
@@ -111,6 +111,7 @@ HTMLWidgets.widget({
         nearestKeyAt: ws.fx.nearestKeyAt,
         markUnder: ws.fx.markUnder,
         meta: function (k: string) { return ws.meta[k] || null; },
+        hovering: function () { return ws.hovering; },
         brushKeysIn: ws.fx.brushKeysIn,
         indexSize: function () { return ws.spatialIndex ? ws.spatialIndex.numItems : 0; },
         // True-geometry picking (WI-3): whether the payload carried geometry, and
@@ -350,6 +351,7 @@ registerProxyHandler();
   detectTimeFormat,
   axisTicks,
   axisRetickable,
+  labelFormat,
   parseSecLabels,
   secAxisMap,
   secTicks,

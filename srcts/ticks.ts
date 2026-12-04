@@ -444,15 +444,20 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   if (ax.type === "discrete" || ax.type === "binned") return statics();
   if (ax.time_unit === "day" || ax.time_unit === "second") return timeTicks(ax, lo, hi, n);
   if (ax.transform === "log10") {
+    // A labeller the re-ticker can't reproduce keeps the static ticks (VW-100).
+    const f = labelFormat(ax);
+    if (f === null) return statics();
     const lt = logTicks(lo, hi, n), t = lt.ticks;
     // Decades/subdivisions read like R's format(); a deep-zoom linear fallback
     // uses the linear formatter for its step.
     const step = t.length > 1 ? t[1].d - t[0].d : 1;
-    const labs = lt.linear ? t.map(function (x) { return fmtTick(x.d, step); })
-      : fmtRNum(t.map(function (x) { return x.d; }));
-    return t.map(function (x, i) { return { n: x.n, label: labs[i] }; });
+    const ds = t.map(function (x) { return x.d * f.mult; });
+    const labs = lt.linear ? ds.map(function (d) { return fmtTick(d, step * f.mult); }) : fmtRNum(ds);
+    return t.map(function (x, i) { return { n: x.n, label: decorate(labs[i], f) }; });
   }
   if (NICE_TRANSFORMS[ax.transform]) {
+    const f = labelFormat(ax);
+    if (f === null) return statics();
     // native -> data at both ends (sqrt squares; identity/reverse pass through).
     // (A sqrt axis's expanded domain can dip below 0; clamp, sqrt data is >= 0.)
     const sq = ax.transform === "sqrt";
@@ -460,9 +465,82 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
     const ticks = niceTicks(dlo, dhi, n);
     const step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
-    return ticks.map(function (d) { return { n: dataToNative(ax, d), label: fmtTick(d, step) }; });
+    return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) }; });
   }
   return statics();
+}
+
+// --- custom labellers (VW-100) ---
+// How a continuous axis's static labels write their break values: a number
+// times `mult` (100 for a percent labeller), with thousands commas, between a
+// prefix and a suffix shared by every label ("$2", "200%", "2,000", "2 t").
+// The default labels are the plain case (mult 1, no decoration).
+export interface LabelFormat { prefix: string; suffix: string; comma: boolean; mult: number; }
+const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1 };
+const formatCache: WeakMap<AxisScale, LabelFormat | null> = new WeakMap();
+
+// The format that reproduces every static label of `ax` from its break, or
+// null when none does (a labeller such as `function(x) letters[x]`, or labels
+// rounded past their breaks): the re-ticker then keeps the static breaks and
+// labels, re-positioned, rather than write numbers the plot never showed.
+// An axis without static labels is plain.
+export function labelFormat(ax: AxisScale): LabelFormat | null {
+  const hit = formatCache.get(ax);
+  if (hit !== undefined) return hit;
+  const f = findLabelFormat(ax);
+  formatCache.set(ax, f);
+  return f;
+}
+
+function findLabelFormat(ax: AxisScale): LabelFormat | null {
+  if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
+  const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
+  const d: number[] = [], l: string[] = [];
+  for (let i = 0; i < b.length; i++) {
+    if (!isFinite(b[i])) continue;
+    const v = nativeToData(ax, b[i]);
+    if (isFinite(v)) { d.push(v); l.push(labs[i]); }
+  }
+  if (!d.length) return PLAIN_FORMAT;
+  // (parseSecLabels needs two labels: a lone one is paired with itself)
+  const parsed = parseSecLabels(l.length > 1 ? l : [l[0], l[0]]);
+  if (!parsed) return null;
+  const vals = parsed.vals.slice(0, d.length);
+  // The multiplier, from the break farthest from zero, rounded to 6
+  // significant digits (100, 1000, 0.001, ...); all-zero breaks need none.
+  let at = 0;
+  for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
+  let mult = 1;
+  if (Math.abs(d[at]) > 0) {
+    mult = vals[at] / d[at];
+    if (!isFinite(mult) || mult === 0) return null;
+    mult = Number(mult.toPrecision(6));
+  }
+  // Every label must be its break times `mult`, up to the label's own rounding.
+  for (let i = 0; i < d.length; i++) {
+    const m = /\.(\d+)/.exec(l[i].replace(/[eE][-+]?\d+/, ""));
+    const half = 0.5 * Math.pow(10, -(m ? m[1].length : 0));
+    const e = /[eE]([-+]?\d+)/.exec(l[i]);
+    const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
+    if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
+  }
+  if (mult === 1 && !parsed.prefix && !parsed.suffix && !parsed.comma) return PLAIN_FORMAT;
+  return { prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma, mult: mult };
+}
+
+// A formatted number with thousands commas in its integer part.
+function groupThousands(s: string): string {
+  const neg = s.charAt(0) === "-";
+  const body = neg ? s.slice(1) : s;
+  const dot = body.indexOf(".");
+  const int = dot < 0 ? body : body.slice(0, dot);
+  return (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
+}
+
+// A formatted number (already scaled by `f.mult`) dressed as the static labels.
+function decorate(s: string, f: LabelFormat): string {
+  if (f === PLAIN_FORMAT) return s;
+  return f.prefix + (f.comma ? groupThousands(s) : s) + f.suffix;
 }
 
 // The linear ticks for the visible native range [lo, hi] with labels of at
@@ -473,6 +551,11 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
 export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: number, dec: number): Tick[] | null {
   if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
   if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
+  // Decimals count in the labels' own units: a scaled labeller (percent) has
+  // other decimals than its data, and one the re-ticker can't reproduce keeps
+  // its static ticks (VW-100).
+  const f = labelFormat(ax);
+  if (f === null || f.mult !== 1) return null;
   const sq = ax.transform === "sqrt";
   const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
   const dlo = Math.min(a, b), dhi = Math.max(a, b);
@@ -485,7 +568,7 @@ export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: nu
     }
     if (vals.length < 2) return null; // a coarser step leaves fewer still
     if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
-      return vals.map(function (d) { return { n: dataToNative(ax, d), label: fmtTick(d, step) }; });
+      return vals.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d, step), f) }; });
     }
   }
   return null;
@@ -495,7 +578,7 @@ export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: nu
 export function labelDecimals(labels: string[]): number {
   let dec = 0;
   for (let i = 0; i < labels.length; i++) {
-    const m = /\.(\d+)$/.exec(labels[i]);
+    const m = /\.(\d+)\D*$/.exec(labels[i]); // (past a suffix such as "%" or " t")
     if (m && m[1].length > dec) dec = m[1].length;
   }
   return dec;
@@ -593,13 +676,7 @@ export function secTicks(m: SecAxisMap, lo: number, hi: number, count: number): 
   const out: Tick[] = [];
   for (let i = 0; i < vals.length; i++) {
     let s = fmtTick(vals[i], step);
-    if (m.comma) {
-      const neg = s.charAt(0) === "-";
-      const body = neg ? s.slice(1) : s;
-      const dot = body.indexOf(".");
-      const int = dot < 0 ? body : body.slice(0, dot);
-      s = (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
-    }
+    if (m.comma) s = groupThousands(s);
     out.push({ n: secInverse(m, vals[i]), label: m.prefix + s + m.suffix });
   }
   return out;
