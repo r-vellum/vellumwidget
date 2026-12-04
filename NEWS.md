@@ -10,6 +10,11 @@
 
 ## Bug fixes
 
+* Axis-aware zoom skips a pannable panel the scene model does not describe,
+  and a described panel the scene does not draw or that has no area, instead
+  of turning axis zoom off for the whole widget (VW-92). The other panels
+  zoom and re-tick as before; a skipped panel keeps its static view.
+
 * A `mark_label()` box with neither a tooltip nor a `data_id` is treated like
   such a text mark (VW-93): it no longer shows its made-up key
   (`"p1-1:l3:2"`) as its tooltip, and hovering one drawn over a bar hovers

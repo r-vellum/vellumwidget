@@ -47,24 +47,25 @@ export function axisZoomFeature(
     // invent axes the render never had; the independent-axis pan transform would
     // also shear an aspect-locked graph. Fall back to plain viewBox zoom.
     if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
-    // Every pannable group must belong to a described panel: one the widget can't
-    // re-tick (e.g. a polar panel in a composition) would freeze while the rest zoom.
-    const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
-    for (let i = 0; i < pans.length; i++) {
-      const nm = pans[i].getAttribute("data-vellum-pan");
-      if (!ws.panels.some(function (p) { return p.name === nm; })) return;
-    }
-    const ref = ws.panels[0];
+    // A pannable group the scene model does not describe (a panel squeezed away
+    // upstream, VW-92) is skipped: it keeps its static view while the described
+    // panels zoom, rather than turning axis zoom off for the whole widget. (Polar
+    // panels draw no pannable group.) So is a described panel with no pannable
+    // group or no area.
+    const usable = ws.panels.filter(function (p) {
+      return p.px1 - p.px0 > 0 && p.py1 - p.py0 > 0 &&
+        !!ws.svgEl!.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') &&
+        !!ws.svgEl!.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
+    });
+    if (!usable.length) return; // upstream not pannable (older vellum/vellumplot)
+    const ref = usable[0];
     const rw = ref.px1 - ref.px0, rh = ref.py1 - ref.py0;
-    if (!rw || !rh) return;
     const found: AzPanel[] = [];
-    for (let i = 0; i < ws.panels.length; i++) {
-      const p = ws.panels[i];
-      const pan = ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]');
-      const outer = ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
-      if (!pan || !outer) return; // upstream not pannable (older vellum/vellumplot)
+    for (let i = 0; i < usable.length; i++) {
+      const p = usable[i];
+      const pan = ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]')!;
+      const outer = ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]')!;
       const ax = (p.px1 - p.px0) / rw, ay = (p.py1 - p.py0) / rh;
-      if (!(ax > 0) || !(ay > 0)) return;
       const mirror = ws.aboveEl ? ws.aboveEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') : null;
       found.push({
         p: p, pan: pan as SVGGElement, mirror: mirror as SVGGElement | null, outer: outer as SVGGElement, grid: null,

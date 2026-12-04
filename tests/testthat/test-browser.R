@@ -2311,3 +2311,33 @@ test_that("VW-89: a real double-click on a swatch isolates its series without hi
     "color:c"
   )
 })
+
+test_that("VW-92: a panel missing from the scene model leaves the others zooming", {
+  skip_browser()
+  mt <- transform(mtcars, id = rownames(mtcars))
+  a <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = id)
+  bb <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = hp, y = qsec, data_id = id)
+  x <- vellumplot::inset(a, bb, left = 0.6, bottom = 0.6, right = 1, top = 1)
+  w <- suppressWarnings(as_widget(x, elementId = "w1"))
+  # a hand-built payload: the inset's panel is left out of the scene model,
+  # as an inset squeezed away upstream once was, and the model names a
+  # panel the scene does not draw
+  nm <- vapply(w$x$panels, `[[`, "", "name")
+  inset <- grep("inset", nm)
+  expect_length(inset, 1L)
+  ghost <- w$x$panels[[setdiff(seq_along(nm), inset)[1]]]
+  ghost$name <- "cell-9-panel-1-1"
+  w$x$panels <- c(w$x$panels[-inset], list(ghost))
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  # before, either turned axis zoom off for the whole widget
+  expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"))
+  wheel_in(b, round(panel_rect(b)))
+  main <- ev(sprintf(
+    "document.querySelector('#w1 [data-vellum-pan=\"%s\"]').getAttribute('transform')||''",
+    nm[setdiff(seq_along(nm), inset)[1]]
+  ))
+  expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", main)), 1.1)
+})

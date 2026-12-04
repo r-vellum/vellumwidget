@@ -2965,8 +2965,8 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
     ok(yLabs().length >= 2, "VW-59: back at the full view the axis re-ticks as before (" + yLabs().join(",") + ")");
   }
 
-  // fallbacks: an axis the re-ticker can't follow, raster mode, and a described
-  // panel with no pannable group all decline axis_zoom.
+  // fallbacks: an axis the re-ticker can't follow and raster mode decline
+  // axis_zoom.
   const symPanels = Object.assign({}, linPanels, {
     x: { type: "continuous", transform: "symlog", data_lo: -10, data_hi: 10, native_lo: -1, native_hi: 1 }
   });
@@ -2974,8 +2974,10 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
     "axis_zoom: a custom-transform axis without static breaks falls back to viewBox zoom");
   ok(mountAZ({ axisZoom: true, raster: true }).inst._test.axisZoomActive() === false,
     "axis_zoom: raster mode falls back to viewBox zoom");
-  ok(mountAZ({ axisZoom: true }, linSvg, [linPanels, Object.assign({}, linPanels, { name: "panel-1-2" })]).inst._test.axisZoomActive() === false,
-    "axis_zoom: a described panel with no pannable group falls back to viewBox zoom");
+  // VW-92: a described panel with no pannable group is skipped; the others zoom
+  const ghost = mountAZ({ axisZoom: true }, linSvg, [linPanels, Object.assign({}, linPanels, { name: "panel-1-2" })]);
+  ok(ghost.inst._test.axisZoomActive() === true && ghost.inst._test.panTransforms().length === 1,
+    "axis_zoom: a described panel with no pannable group is skipped (VW-92)");
   // a scene with no pan group (older upstream) also declines.
   const noPanSvg = linSvg.replace('<g data-vellum-pan="panel-1-1">', "").replace("</g></g>", "</g>");
   ok(mountAZ({ axisZoom: true }, noPanSvg).inst._test.axisZoomActive() === false,
@@ -3399,9 +3401,11 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   fw.inst._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   ok(fw.inst._test.panTransforms().every((p) => p.transform === "matrix(1 0 0 1 0 0)"),
     "axis_zoom facets: reset restores identity on every panel");
-  // a pannable group with no described panel (e.g. a polar panel) declines
-  ok(mountFacet(facetSvg, [facetPanels[0]]).inst._test.axisZoomActive() === false,
-    "axis_zoom facets: an undescribed pannable panel falls back to viewBox zoom");
+  // VW-92: a pannable group with no described panel is skipped: the described
+  // panel zooms, the other keeps its static view
+  const one = mountFacet(facetSvg, [facetPanels[0]]);
+  ok(one.inst._test.axisZoomActive() === true && one.inst._test.panTransforms().length === 1,
+    "axis_zoom facets: an undescribed pannable panel is skipped, the other zooms (VW-92)");
 }
 
 // ===================== constant-size markers on zoom (2B) =====================

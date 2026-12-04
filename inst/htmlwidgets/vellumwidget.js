@@ -2682,24 +2682,18 @@
         if (!axisRetickable(ws.panels[i].x) || !axisRetickable(ws.panels[i].y)) return;
       }
       if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
-      const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
-      for (let i = 0; i < pans.length; i++) {
-        const nm = pans[i].getAttribute("data-vellum-pan");
-        if (!ws.panels.some(function(p) {
-          return p.name === nm;
-        })) return;
-      }
-      const ref = ws.panels[0];
+      const usable = ws.panels.filter(function(p) {
+        return p.px1 - p.px0 > 0 && p.py1 - p.py0 > 0 && !!ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') && !!ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
+      });
+      if (!usable.length) return;
+      const ref = usable[0];
       const rw = ref.px1 - ref.px0, rh = ref.py1 - ref.py0;
-      if (!rw || !rh) return;
       const found = [];
-      for (let i = 0; i < ws.panels.length; i++) {
-        const p = ws.panels[i];
+      for (let i = 0; i < usable.length; i++) {
+        const p = usable[i];
         const pan = ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]');
         const outer = ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
-        if (!pan || !outer) return;
         const ax = (p.px1 - p.px0) / rw, ay = (p.py1 - p.py0) / rh;
-        if (!(ax > 0) || !(ay > 0)) return;
         const mirror = ws.aboveEl ? ws.aboveEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') : null;
         found.push({
           p,
@@ -6524,7 +6518,7 @@
     return { navToView, updateNav, buildNavigator };
   }
 
-  // node_modules/flatqueue/index.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatqueue/index.js
   var FlatQueue = class {
     /**
      * Creates an empty queue. If `capacity` is provided, the queue is backed by fixed-size typed
@@ -6630,7 +6624,7 @@
     }
   };
 
-  // node_modules/flatbush/index.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatbush/index.js
   var ARRAY_TYPES = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
   var VERSION = 3;
   var Flatbush = class _Flatbush {
@@ -7963,7 +7957,7 @@
     return { proxyCall };
   }
 
-  // node_modules/earcut/src/earcut.js
+  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/earcut/src/earcut.js
   function earcut(data, holeIndices, dim = 2) {
     const hasHoles = holeIndices && holeIndices.length;
     const outerLen = hasHoles ? holeIndices[0] * dim : data.length;
