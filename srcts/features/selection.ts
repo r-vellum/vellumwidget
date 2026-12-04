@@ -33,13 +33,16 @@ export function selectionFeature(
   // output id (already module-namespaced), read lazily here. Use
   // {priority:"event"} for discrete events (click/brush); omit it for state
   // (the selection set) so re-setting the same value is a server no-op.
+  // Every input carries the ":vellumwidget.input" type, whose R handler
+  // (R/shiny-input.R) turns the payload's arrays of scalars into vectors:
+  // Shiny itself would leave `interval$x` or `keys` a list (VW-85).
   function shinyInput(event: string, value: unknown, opts?: { priority?: string }): void {
     const hw = HTMLWidgets as unknown as { shinyMode?: boolean };
     const sh = (window as unknown as {
       Shiny?: { setInputValue?: (id: string, v: unknown, o?: unknown) => void };
     }).Shiny;
     if (hw.shinyMode && sh && sh.setInputValue && ws.el.id) {
-      sh.setInputValue(ws.el.id + "_" + event, value, opts);
+      sh.setInputValue(ws.el.id + "_" + event + ":vellumwidget.input", value, opts);
     }
   }
 

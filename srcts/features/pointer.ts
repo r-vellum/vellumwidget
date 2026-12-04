@@ -93,7 +93,7 @@ export function pointerFeature(
   // cells apart; `vw_select()` takes them as they are. `_hover` stays a bare
   // key.
   function brushElements(keys: string[]): Record<string, unknown> {
-    return ws.composition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
+    return ws.cellComposition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
   }
 
   // --- brush overlay (screen coords for display; user coords for hit-test) ---
@@ -336,21 +336,28 @@ export function pointerFeature(
       // A declared select_interval() turns the brush into a data-value interval:
       // its members are the elements whose data fall in the brushed range.
       const iv = ws.fx.applyIntervalBrush(rect, base);
-      ws.lastBrush = iv ? iv.band : rect;
-      const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base)); // never (re-)select hidden/filtered marks
-      // A partly brushed line/area is a member (conditions, filters, `_brush`)
-      // but is not selected: the selected style would restroke it (VW-19).
-      if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect)); // also pushes _selected
-      else if (iv) ws.fx.reevaluateInteractions(); // conditions/filters still react
-      // The brushed region + keys, as a discrete gesture event; data-space bounds
-      // (x0d/x1d/y0d/y1d + panel) added when a panel scale applies, and the
-      // interval selection's name + data range when one is declared.
-      ws.fx.shinyInput("brush", Object.assign(
-        { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
-        brushElements(hitKeys),
-        ws.fx.brushDataFields(rect, base),
-        iv ? iv.fields : {}
-      ), { priority: "event" });
+      if (iv && iv.cleared) {
+        // A brush in the gap between panels clears, as an empty-space click
+        // does (VW-86); `_brush` turns NULL with the interval.
+        ws.fx.clearSelection();
+        ws.lastBrush = null;
+      } else {
+        ws.lastBrush = iv ? iv.band : rect;
+        const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base)); // never (re-)select hidden/filtered marks
+        // A partly brushed line/area is a member (conditions, filters, `_brush`)
+        // but is not selected: the selected style would restroke it (VW-19).
+        if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect)); // also pushes _selected
+        else if (iv) ws.fx.reevaluateInteractions(); // conditions/filters still react
+        // The brushed region + keys, as a discrete gesture event; data-space bounds
+        // (x0d/x1d/y0d/y1d + panel) added when a panel scale applies, and the
+        // interval selection's name + data range when one is declared.
+        ws.fx.shinyInput("brush", Object.assign(
+          { keys: brushInputKeys(hitKeys), x0: rect.x0, y0: rect.y0, x1: rect.x1, y1: rect.y1 },
+          brushElements(hitKeys),
+          ws.fx.brushDataFields(rect, base),
+          iv ? iv.fields : {}
+        ), { priority: "event" });
+      }
       hideBrush();
     } else if (ws.dragging === "lasso") {
       // Close the freehand path and select every mark whose centre is inside it.
@@ -398,18 +405,21 @@ export function pointerFeature(
     // `key` is null for an empty-space click.
     // `key` is the mark's data id (its join in a composition, VW-80); a
     // composition adds `element`, the mark's own key, to tell the cells apart.
-    ws.fx.shinyInput("click", ws.composition ? { key: inputKey(k), element: k } : { key: shownKey(k) }, { priority: "event" });
+    // A lone plot hosting a plot-as-mark reports joins too, but no element
+    // (VW-91).
+    ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
     // Click-to-source: surface the data rows behind the clicked grob (keyed by
     // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
     // inspect_source(); a no-op otherwise and on empty space / in raster mode
     // (no per-element node to read the id from).
     if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
     // A legend swatch under the hide/mute policy toggles its series instead of
-    // selecting it. The second click of a double-click (detail >= 2) is left for
-    // onDblClick to turn into an isolate.
+    // selecting it, once the double-click window has passed (VW-89). The
+    // second click of a double-click (detail >= 2) is left for onDblClick to
+    // turn into an isolate.
     const series = ws.fx.swatchSeries(k);
     if (series != null && ws.fx.legendPolicy() !== "select") {
-      if (!(ev.detail && ev.detail >= 2)) ws.fx.legendToggle(series);
+      if (!(ev.detail && ev.detail >= 2)) ws.fx.legendClick(series);
       return;
     }
     if (k != null) {
@@ -423,7 +433,7 @@ export function pointerFeature(
   // Double-click a legend swatch (hide/mute policy) to isolate its series.
   function onDblClick(ev: MouseEvent): void {
     const series = ws.fx.swatchSeries(keyOf(ev.target));
-    if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendIsolate(series);
+    if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendDblClick(series);
   }
 
   function onWheel(ev: WheelEvent): void {

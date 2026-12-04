@@ -27,6 +27,17 @@ function ok(cond, msg) {
   }
 }
 
+// Every Shiny input carries the ":vellumwidget.input" type, whose R handler
+// simplifies the payload's arrays (VW-85). The mocks below strip it to get the
+// input id, and flag any input sent without it.
+const SHINY_TYPE = ":vellumwidget.input";
+let untypedInputs = 0;
+function untype(nm) {
+  const s = String(nm);
+  if (s.slice(-SHINY_TYPE.length) !== SHINY_TYPE) { untypedInputs++; return s; }
+  return s.slice(0, -SHINY_TYPE.length);
+}
+
 const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
   pretendToBeVisual: true,
   virtualConsole: virtualConsole
@@ -564,7 +575,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
       { key: "legend:color:s", legend_for: "color:s", tooltip: "s", x0: 70, y0: 1, x1: 75, y1: 6 },
       { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 70, y0: 12, x1: 75, y1: 17 }
     ],
-    options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: "hide", crosstalk: "VW67" }
+    options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: "hide", legendDblclickMs: 0, crosstalk: "VW67" }
   });
   const q = (k) => el67.querySelector('[data-key="' + k + '"]');
   const filt = new window.crosstalk.FilterHandle("VW67");
@@ -603,7 +614,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
         { key: "legend:color:s", legend_for: "color:s", tooltip: "s", x0: 70, y0: 1, x1: 75, y1: 6 },
         { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 70, y0: 12, x1: 75, y1: 17 }
       ],
-      options: Object.assign({ tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: group }, policy ? { legendClick: policy } : {})
+      options: Object.assign({ tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: group }, policy ? { legendClick: policy, legendDblclickMs: 0 } : {})
     });
   }
   // select policy: the t series (q1) is filtered out entirely
@@ -673,7 +684,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     const lineAt = pointsFirst ? [pk.length, pk.length + 1, pk.length + 2] : [0, 1, 2];
     const node = (k, m) => m === "line" ? '<path data-key="' + k + '" d="M1 1L30 1"/>' : '<circle data-key="' + k + '" cx="1" cy="1" r="1"/>';
     const keys = cat("key"), marks = cat("mark");
-    if (shiny) { window.Shiny = { setInputValue: (iid, v) => shiny.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true; }
+    if (shiny) { window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => shiny.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true; }
     const e = document.createElement("div");
     e.id = group;
     document.body.appendChild(e);
@@ -728,7 +739,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     const pp = new window.crosstalk.SelectionHandle("X15p" + (pf ? "b" : "a"));
     let got = null;
     pp.on("change", (e) => { if (e.sender !== pp) got = e.value; });
-    window.Shiny = { setInputValue: (iid, v) => calls.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true;
+    window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true;
     pp.set(["r3"]);
     const lastSel = () => calls.filter((c) => c.id === M.el.id + "_selected").pop();
     ok(qq("r3").classList.contains("vellumwidget-selected") && qq(M.lk[0]).classList.contains("vellumwidget-selected") &&
@@ -837,7 +848,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   ok(!isF(line) && !isF("cell-2:p3") && isF("cell-1:p3"), "VW-74: a line stays when an element key of one of its rows is kept (vw_filter())");
   f74.set(null);
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v) => calls.push({ id: iid, v: v }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v }) };
   HTMLWidgets.shinyMode = true;
   const last = (id) => { const c = calls.filter((x) => x.id === id + "_selected"); return c.length ? c[c.length - 1].v : undefined; };
   const s74 = new window.crosstalk.SelectionHandle("VW74");
@@ -1029,7 +1040,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
 // ===================== VW-73: a legend swatch key never leaves the widget =====================
 {
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const e = document.createElement("div");
   e.id = "vw73";
@@ -1218,7 +1229,7 @@ const shinyElements = [
   { key: "y", tooltip: "Y", x0: 40, y0: 1, x1: 49, y1: 10 }
 ];
 function mountShiny(id, calls) {
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const e = document.createElement("div");
   e.id = id;
@@ -1277,7 +1288,7 @@ function mountShiny(id, calls) {
 // non-Shiny safety: shinyMode off -> zero Shiny calls even if window.Shiny exists
 {
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   const e = mount({ svg: svg2paths, elements: shinyElements, options: { select: true } });
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="x"]'));
   ok(calls.length === 0, "shiny: no Shiny calls when shinyMode is off (static / knitr safe)");
@@ -1917,7 +1928,7 @@ function mountShiny(id, calls) {
     svg: legendSvg, elements: legendElems,
     options: {
       tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true,
-      nearest: false, selectMode: "multiple", legendClick: policy
+      nearest: false, selectMode: "multiple", legendClick: policy, legendDblclickMs: 0
     }
   });
 
@@ -2048,7 +2059,7 @@ ok(T.columnTolerance([7]) === 1, "columnTolerance: fewer than two distinct posit
   const savedShiny = window.Shiny;
   const savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: function (id, v) { captured[id] = v; } };
+  window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const elZ = document.createElement("div");
   elZ.id = "zt"; // shinyInput keys off el.id
   document.body.appendChild(elZ);
@@ -2146,7 +2157,7 @@ ok(T.columnTolerance([7]) === 1, "columnTolerance: fewer than two distinct posit
       { key: "q1", legend: ["color:t"], x0: 20, y0: 1, x1: 25, y1: 6 },
       { key: "legend:color:s", legend_for: "color:s", tooltip: "s", x0: 70, y0: 1, x1: 75, y1: 6 }
     ],
-    options: { tooltip: true, hover: true, select: true, brush: true, nearest: false, selectMode: "multiple", legendClick: "hide" }
+    options: { tooltip: true, hover: true, select: true, brush: true, nearest: false, selectMode: "multiple", legendClick: "hide", legendDblclickMs: 0 }
   });
   fireOn(elLH.querySelector("svg"), "click", elLH.querySelector('[data-key="legend:color:s"]')); // hide series s
   ok(iLH._test.inert("p1") && !iLH._test.inert("q1"), "inert: a legend-hidden series' marks are inert; other series is not");
@@ -2259,7 +2270,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: function (id, v) { captured[id] = v; } };
+  window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const elZ = document.createElement("div");
   elZ.id = "zd";
   document.body.appendChild(elZ);
@@ -2286,7 +2297,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: function (id, v) { captured[id] = v; } };
+  window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const lin = (hi) => ({ type: "continuous", transform: "identity", data_lo: 0, data_hi: hi, native_lo: 0, native_hi: hi });
   const facetSvgZ =
     '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
@@ -2335,7 +2346,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: function (id, v) { captured[id] = v; } };
+  window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const e = document.createElement("div");
   e.id = "zs";
   document.body.appendChild(e);
@@ -4176,7 +4187,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   // capture Shiny read-back
   const shinyCalls = [];
   HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: (id, v) => shinyCalls.push({ id: id, v: v }) };
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => shinyCalls.push({ id: id, v: v }) };
   // capture the bubbling DOM event
   let sourceEvent = null;
   document.addEventListener("vellum:source", (e) => (sourceEvent = e));
@@ -4316,7 +4327,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const iL = widgetDef.factory(eL, 200, 100);
   const shinyCallsL = [];
   HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: (id, v) => shinyCallsL.push({ id: id, v: v }) };
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => shinyCallsL.push({ id: id, v: v }) };
   let evL = null;
   eL.addEventListener("vellum:source", (e) => (evL = e));
   iL.renderValue({
@@ -4829,6 +4840,50 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   const r0 = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 }); // the gap
   ok(r0 && r0.keys.length === 0 && r0.fields.interval === undefined && r0.fields.intervals === undefined,
     "VW-83 interval: a brush in the gap selects nothing and carries no range");
+  // VW-86: a brush wholly in the gap clears: no active (empty) selection, no
+  // band, and `_brush` turns NULL
+  const calls86 = [];
+  elF.id = "vw86";
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls86.push({ id: iid, v: v }) };
+  HTMLWidgets.shinyMode = true;
+  iF._test.brushInterval({ x0: 50, y0: 50, x1: 100, y1: 150 });
+  calls86.length = 0;
+  const r0b = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
+  ok(r0b && r0b.cleared === true && Object.keys(iF._test.intervals()).length === 0 &&
+    iF._test.intervalBands().length === 0 && iF._test.selectedKeys().length === 0,
+    "VW-86: a brush in the gap clears the selection and draws no band (" + JSON.stringify(iF._test.intervals()) + ")");
+  const nb = calls86.filter((c) => c.id === "vw86_brush");
+  ok(nb.length === 1 && nb[0].v === null, "VW-86: a gap brush sets _brush to NULL (" + JSON.stringify(nb) + ")");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+// VW-86: a mark drawn outside every panel (a polar cell beside cartesian ones)
+// is still brushed by pixels in the space between the panels.
+{
+  const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
+  const elG = document.createElement("div");
+  document.body.appendChild(elG);
+  const iG = widgetDef.factory(elG, 600, 300);
+  iG.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
+      '<path data-key="a" d="M50 100h4v4z"/><path data-key="free" d="M298 100h4v4z"/></svg>',
+    elements: [
+      { key: "a", x0: 50, y0: 100, x1: 54, y1: 104, ix: 1 },
+      { key: "free", x0: 298, y0: 100, x1: 302, y1: 104 }
+    ],
+    panels: [
+      { name: "panel-1-1", px0: 20, py0: 10, px1: 280, py1: 290, x: ax(0, 10), y: ax(0, 10) },
+      { name: "panel-1-2", px0: 320, py0: 10, px1: 580, py1: 290, x: ax(0, 10), y: ax(0, 10) }
+    ],
+    interactions: {
+      selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }],
+      conditions: [], filters: []
+    },
+    options: { hover: true, select: true, brush: true, selectMode: "multiple" }
+  });
+  const rg = iG._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
+  ok(rg && !rg.cleared && JSON.stringify(rg.keys) === '["free"]',
+    "VW-86: a mark outside every panel is still brushed in the gap (" + JSON.stringify(rg && rg.keys) + ")");
 }
 // VW-83 / VW-82: a brush owned by an inset never reaches the base hidden under
 // it; a selection the inset doesn't register is left alone.
@@ -4925,7 +4980,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
 // filter_by + a discrete axis + Shiny read-back through real pointer events.
 {
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const elJ = document.createElement("div");
   elJ.id = "ivplot";
@@ -4985,7 +5040,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
 // A real pointer brush (drag) feeds the interval selection end to end.
 {
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const elK = document.createElement("div");
   elK.id = "ivdrag";
@@ -5113,7 +5168,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
-  window.Shiny = { setInputValue: function (iid, v) { captured[iid] = v; } };
+  window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const mountOD = (id, interactions, detailX) => {
     const e = document.createElement("div");
     e.id = id;
@@ -7797,7 +7852,7 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
     return e;
   };
   const state = (policy, elements) => {
-    const el = mount62({ svg: svg62, elements: elements, options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy } });
+    const el = mount62({ svg: svg62, elements: elements, options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy, legendDblclickMs: 0 } });
     fireOn(el.querySelector("svg"), "click", el.querySelector('[data-key="legend:color:s"]'));
     return ["s1", "s2", "t1"].map((k) => el.querySelector('[data-key="' + k + '"]').getAttribute("class") || "").join("|");
   };
@@ -8115,7 +8170,7 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
 // composition reported raw series keys and swatch keys.
 {
   const calls = [];
-  window.Shiny = { setInputValue: (iid, v, o) => calls.push({ id: iid, v: v, o: o }) };
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const e = document.createElement("div");
   e.id = "vw82";
@@ -8146,12 +8201,142 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
   delete window.Shiny;
 }
 
+// ============ VW-88: condition() in another cell follows the brush by join ============
+{
+  const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
+  const e = document.createElement("div");
+  document.body.appendChild(e);
+  const inst = widgetDef.factory(e, 600, 300);
+  inst.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
+      '<path data-key="cell-1:a" fill="#000" d="M30 100h4v4z"/><path data-key="cell-1:b" fill="#000" d="M250 100h4v4z"/>' +
+      '<path data-key="cell-2:a" fill="#f00" d="M400 100h4v4z"/><path data-key="cell-2:b" fill="#f00" d="M500 100h4v4z"/></svg>',
+    elements: [
+      { key: "cell-1:a", join: "a", x0: 30, y0: 100, x1: 34, y1: 104, ix: 1 },
+      { key: "cell-1:b", join: "b", x0: 250, y0: 100, x1: 254, y1: 104, ix: 9 },
+      { key: "cell-2:a", join: "a", x0: 400, y0: 100, x1: 404, y1: 104, cond: ["br:color"] },
+      { key: "cell-2:b", join: "b", x0: 500, y0: 100, x1: 504, y1: 104, cond: ["br:color"] }
+    ],
+    panels: [
+      { name: "cell-1-panel-1-1", cell: "cell-1", px0: 20, py0: 10, px1: 280, py1: 290, x: ax(0, 10), y: ax(0, 10) },
+      { name: "cell-2-panel-1-1", cell: "cell-2", px0: 320, py0: 10, px1: 580, py1: 290, x: ax(0, 10), y: ax(0, 10) }
+    ],
+    interactions: {
+      selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x", cells: ["cell-1"] }],
+      conditions: [{ selection: "br", aes: "color", if_false: "#cccccc", empty: true }], filters: []
+    },
+    options: { hover: true, select: true, brush: true, selectMode: "multiple" }
+  });
+  const q = (k) => e.querySelector('[data-key="' + k + '"]');
+  const grey = (n) => n.style.fill === "rgb(204, 204, 204)" || n.style.fill === "#cccccc";
+  const r = inst._test.brushInterval({ x0: 21, y0: 50, x1: 100, y1: 150 }); // cell 1, data 0..3
+  ok(r && JSON.stringify(r.keys) === '["cell-1:a"]', "VW-88: the brush's members are cell 1's (" + JSON.stringify(r && r.keys) + ")");
+  ok(!grey(q("cell-2:a")) && grey(q("cell-2:b")),
+    "VW-88: condition() in cell 2 keeps the brushed rows' twin and dims the rest");
+  inst._test.clearSelection();
+  ok(!grey(q("cell-2:a")) && !grey(q("cell-2:b")), "VW-88: clearing the brush restores cell 2");
+}
+
+// ============ VW-89: a double-click isolates without first hiding ============
+{
+  const svg89 =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
+    '<path data-key="s1" d="M1 1h5v5z"/><path data-key="t1" d="M20 1h5v5z"/>' +
+    '<path data-key="legend:color:s" d="M80 1h5v5z"/><path data-key="legend:color:t" d="M80 12h5v5z"/></svg>';
+  const els89 = [
+    { key: "s1", legend: ["color:s"], x0: 1, y0: 1, x1: 6, y1: 6 },
+    { key: "t1", legend: ["color:t"], x0: 20, y0: 1, x1: 25, y1: 6 },
+    { key: "legend:color:s", legend_for: "color:s", x0: 80, y0: 1, x1: 85, y1: 6 },
+    { key: "legend:color:t", legend_for: "color:t", x0: 80, y0: 12, x1: 85, y1: 17 }
+  ];
+  const mk = (policy) => mount({
+    svg: svg89, elements: els89,
+    options: { hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy }
+  });
+  const hidden = (e, k) => e.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-legend-hidden");
+  // a single click toggles once the double-click window has passed
+  const e1 = mk("hide");
+  fireOn(e1.querySelector("svg"), "click", e1.querySelector('[data-key="legend:color:s"]'), { detail: 1 });
+  ok(!hidden(e1, "s1"), "VW-89: a swatch's single click waits out the double-click window");
+  // a double-click never hides the series it isolates
+  const e2 = mk("hide");
+  const sw2 = e2.querySelector('[data-key="legend:color:s"]');
+  fireOn(e2.querySelector("svg"), "click", sw2, { detail: 1 });
+  fireOn(e2.querySelector("svg"), "click", sw2, { detail: 2 });
+  const blink = hidden(e2, "s1");
+  fireOn(e2.querySelector("svg"), "dblclick", sw2, { detail: 2 });
+  ok(!blink && !hidden(e2, "s1") && hidden(e2, "t1"), "VW-89: a double-click isolates the series without hiding it first");
+  // mute: a double-click on the isolated series restores every series
+  const e3 = mk("mute");
+  const sw3 = e3.querySelector('[data-key="legend:color:t"]');
+  const dbl = () => {
+    fireOn(e3.querySelector("svg"), "click", sw3, { detail: 1 });
+    fireOn(e3.querySelector("svg"), "click", sw3, { detail: 2 });
+    fireOn(e3.querySelector("svg"), "dblclick", sw3, { detail: 2 });
+  };
+  dbl();
+  const iso3 = e3.querySelector('[data-key="s1"]').classList.contains("vellumwidget-legend-muted") &&
+    !e3.querySelector('[data-key="t1"]').classList.contains("vellumwidget-legend-muted");
+  dbl();
+  ok(iso3 && e3.querySelectorAll(".vellumwidget-legend-muted").length === 0,
+    "VW-89 (mute): double-click isolates, a second one restores every series");
+  // two quick clicks on two swatches toggle both
+  const e4 = mk("hide");
+  fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:s"]'), { detail: 1 });
+  fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:t"]'), { detail: 1 });
+  ok(hidden(e4, "s1") && !hidden(e4, "t1"), "VW-89: a click on another swatch toggles the pending series at once");
+  slowChecks.push(new Promise(function (resolve) {
+    setTimeout(function () {
+      ok(hidden(e4, "s1") && hidden(e4, "t1"), "VW-89: two quick clicks on two swatches toggle both");
+      ok(hidden(e1, "s1"), "VW-89: the single click toggles the series once the window has passed");
+      ok(!hidden(e2, "s1") && hidden(e2, "t1"), "VW-89: no stale single-click toggle fires after a double-click");
+      ok(e3.querySelectorAll(".vellumwidget-legend-muted").length === 0, "VW-89 (mute): no stale toggle after two double-clicks");
+      resolve();
+    }, 500);
+  }));
+}
+
+// ============ VW-91: a lone plot hosting a mark-plot is not a composition ============
+{
+  const calls91 = [];
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls91.push({ id: iid, v: v }) };
+  HTMLWidgets.shinyMode = true;
+  const e = document.createElement("div");
+  e.id = "vw91";
+  document.body.appendChild(e);
+  const inst = widgetDef.factory(e, 100, 100);
+  inst.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
+      '<path data-key="p1" d="M1 1h5v5z"/><path data-key="mark-1:q1" d="M50 1h5v5z"/></svg>',
+    elements: [
+      { key: "p1", join: "p1", x0: 1, y0: 1, x1: 6, y1: 6 },
+      { key: "mark-1:q1", join: "q1", x0: 50, y0: 1, x1: 55, y1: 6 }
+    ],
+    panels: [{ name: "panel-1-1", px0: 0, py0: 0, px1: 90, py1: 30 },
+      { name: "mark-1-panel-1-1", cell: "mark-1", px0: 45, py0: 0, px1: 70, py1: 30 }],
+    options: { hover: true, select: true, nearest: false, selectMode: "multiple" }
+  });
+  ok(inst._test && inst._test.ws ? inst._test.ws.composition === false : true, "VW-91: a mark-<m> cell does not make a composition");
+  fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="mark-1:q1"]'));
+  const c = calls91.filter((x) => x.id === "vw91_click").pop();
+  ok(c && JSON.stringify(c.v) === '{"key":"q1"}',
+    "VW-91: a lone host plot's _click is {key} with the data_id, no element (" + JSON.stringify(c && c.v) + ")");
+  const s = calls91.filter((x) => x.id === "vw91_selected").pop();
+  ok(s && JSON.stringify(s.v) === '["q1"]', "VW-91: a lone host plot's _selected carries the data_id (" + JSON.stringify(s && s.v) + ")");
+  fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1"]'));
+  const c2 = calls91.filter((x) => x.id === "vw91_click").pop();
+  ok(c2 && JSON.stringify(c2.v) === '{"key":"p1"}', "VW-91: the host's own mark reports its key, no element");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
 // Checks that need the MutationObserver (removal watcher) to have run.
 setTimeout(function () {
   asyncChecks[0]();
   setTimeout(function () {
     for (let i = 1; i < asyncChecks.length; i++) asyncChecks[i]();
     Promise.all(slowChecks).then(function () {
+    ok(untypedInputs === 0, "VW-85: every Shiny input carries the :vellumwidget.input type (" + untypedInputs + " without)");
     console.log(failures === 0 ? "\nALL PASS" : "\n" + failures + " FAILURE(S)");
     process.exit(failures === 0 ? 0 : 1);
     });

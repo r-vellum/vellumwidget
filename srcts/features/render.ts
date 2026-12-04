@@ -302,8 +302,12 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     // A composition (hconcat(), vconcat(), wrap_plots()): its panels name
     // their cell. Only there does a mark's `join` stand for its data_id
     // outside the widget (VW-74); a lone plot's joins (facet keys, graph
-    // nodes, flow branches) stay internal to filter_by().
+    // nodes, flow branches) stay internal to filter_by(). A plot drawn as a
+    // mark scopes its panels as "mark-<m>" (vellumplot R-16) and its keys
+    // too, so its joins speak for it as well; but only "cell-<k>" cells make
+    // the inputs carry element keys (VW-91).
     ws.composition = ws.panels.some((p) => p.cell != null);
+    ws.cellComposition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
     ws.byJoin = {};
     ws.dataIds = {};
     ws.linkedMsg = null;
@@ -321,6 +325,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.neighbourExpand = null;
     ws.legendIndex = {};
     ws.legendSwatch = {};
+    ws.fx.cancelLegendClick(); // a pending swatch toggle belongs to the old render (VW-89)
+    ws.legendBeforeClick = null;
     ws.legendOff = {};
     ws.hiddenKeySet = {};
     ws.filteredKeySet = {};

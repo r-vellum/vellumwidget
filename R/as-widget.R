@@ -74,7 +74,9 @@
 #'   the series, a double-click isolates it (hides every other series; double-click
 #'   again to restore all) — the reflexive legend interaction in plotly / ECharts /
 #'   Highcharts. `"mute"` is the same but dims the series instead of removing it
-#'   (its layout is kept). Hovering a swatch still highlights its series under every
+#'   (its layout is kept). A single click toggles once the double-click window
+#'   (300 ms) has passed, so a double-click never hides the series it isolates.
+#'   Hovering a swatch still highlights its series under every
 #'   policy. Applies only where the plot draws an interactive legend (a discrete
 #'   `color` / `shape` scale in `vellumplot`). In Shiny, `input$<id>_click` and
 #'   `input$<id>_hover` report the swatch's own key (`"legend:color:s"`), as
@@ -2558,6 +2560,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   }
   nm <- unique(pn)
   nm <- nm[!grepl("(^|-)legend(-|$)", nm)]
+  # A marginal plot's strip ("marginal-top", "cell-1-marginal-right") has no
+  # pan group: a keyed mark there would leave the runtime no panel to place
+  # the mark layer in, and the split render would lose axis zoom. Its marks
+  # stay furniture, like the legend's swatches (VW-87).
+  nm <- nm[!grepl("(^|-)marginal-(top|bottom|left|right)$", nm)]
   if (length(nm)) nm else NULL
 }
 
@@ -2619,7 +2626,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #' A widget rendered as `vellumwidgetOutput("plot")` reports the user's interactions back
 #' to the server as reactive inputs, keyed by the output id. All values are the
 #' element **data keys** (the `data_id` a `vellumplot` mark declares); map them back to
-#' your data by that key.
+#' your data by that key. An array in an input arrives as an atomic vector
+#' (`keys`, a range `c(lo, hi)`); an array of records (`panels`, `intervals`)
+#' as a list of named lists.
 #'
 #' \describe{
 #'   \item{`input$plot_selected`}{Character vector of the currently selected keys

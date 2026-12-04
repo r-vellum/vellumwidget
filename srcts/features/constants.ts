@@ -20,6 +20,10 @@ export const PICK_CANDIDATES = 256;
 // for the zoom to settle (SETTLE_MS without another view change).
 export const LIVE_DRAW_MAX = 50000;
 export const SETTLE_MS = 120;
+// VW-89: a legend swatch's single click waits this long (ms) for a second
+// click before it toggles the series, so a double-click isolates it without
+// first hiding it (plotly defers its legend click the same way).
+export const LEGEND_DBLCLICK_MS = 300;
 // The default maximum zoom (VW-44, `render_options(max_zoom =)`): at 100x one
 // step of vellum's 0.01 px SVG coordinate grid, and the display list's compact
 // coordinates' 0.005 px error bound doubled, is one screen pixel, so a mark is

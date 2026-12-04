@@ -156,8 +156,9 @@ export function declarativeFeature(
       const colorAes = isColorAes(c.aes);
       const vals = colorAes || isAlphaAes(c.aes) ? ws.condTagVals[tag] || null : null;
       const sel = selByName[c.selection];
-      const members = sel ? selectionMembers(sel) : {};
-      const active = Object.keys(members).length > 0 || c.empty === false;
+      const sm = sel ? selectionMembers(sel) : {};
+      const active = Object.keys(sm).length > 0 || c.empty === false;
+      const members = ws.composition ? joinedMembers(sm, tagged) : sm;
       if (ms) ws.fx.condStateSet(tag, tagged, members, active, look, vals, !colorAes);
       if (ring) continue;
       for (let i = 0; i < tagged.length; i++) {
@@ -192,6 +193,27 @@ export function declarativeFeature(
       if (rows) for (let r = 0; r < rows.length; r++) js[rows[r]] = true;
     }
     return js;
+  }
+
+  // In a composition a condition can style another cell than the one its
+  // selection is made in (VW-88): there the members' keys are the brushed
+  // cell's, so a tagged key is a member when its join (its data_id outside
+  // the cell), or a row of the line it draws, is a member's, as filter_by()
+  // matches. Returns the selection's members plus the tagged keys it reaches
+  // that way.
+  function joinedMembers(members: Record<string, boolean>, tagged: string[]): Record<string, boolean> {
+    if (!tagged.length) return members;
+    const keep = memberJoins(members);
+    const out: Record<string, boolean> = Object.assign({}, members);
+    for (let i = 0; i < tagged.length; i++) {
+      const k = tagged[i];
+      if (out[k]) continue;
+      const j = ws.joinOf[k] != null ? ws.joinOf[k] : k;
+      if (keep[j]) { out[k] = true; continue; }
+      const rows = rowIds(k);
+      if (rows) for (let r = 0; r < rows.length; r++) if (keep[rows[r]]) { out[k] = true; break; }
+    }
+    return out;
   }
 
   // The cross-view identities of the rows a multi-row mark draws (X-15).

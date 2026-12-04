@@ -1,12 +1,14 @@
 // Legend click-to-hide / -isolate.
 
 import type { WidgetFns, WidgetState } from "../state";
+import { LEGEND_DBLCLICK_MS } from "./constants";
 
 export function legendFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
   "legendPolicy" | "swatchSeries" | "applyLegend" | "legendToggle" | "legendIsolate"
+  | "legendClick" | "legendDblClick" | "cancelLegendClick"
 > {
   // --- legend click-to-hide / -isolate ---
   function legendPolicy(): "select" | "hide" | "mute" {
@@ -49,17 +51,60 @@ export function legendFeature(
   }
 
   // Double click: isolate this series (turn every other off); if it is already
-  // isolated, restore all — the plotly/echarts legend convention. The first
-  // click of a double-click has already toggled `series` itself, so only the
-  // other series tell whether it was isolated.
+  // isolated (it alone is on), restore all: the plotly/echarts legend
+  // convention.
   function legendIsolate(series: string): void {
     const all = Object.keys(ws.legendIndex);
     const others = all.filter((s) => s !== series);
-    const isolated = others.length > 0 && others.every((s) => ws.legendOff[s]);
+    const isolated = others.length > 0 && !ws.legendOff[series] && others.every((s) => ws.legendOff[s]);
     ws.legendOff = {};
     if (!isolated) for (let i = 0; i < others.length; i++) ws.legendOff[others[i]] = true;
     applyLegend();
   }
 
-  return { legendPolicy, swatchSeries, applyLegend, legendToggle, legendIsolate };
+  // A pointer click on a swatch (the first click of a possible double-click).
+  // The toggle waits out the double-click window, so a double-click isolates
+  // the series without first hiding it (VW-89). legendOff as this click found
+  // it is kept: when the toggle has already run (a 0 ms window, or a slow
+  // second click the browser still reads as a double-click), the double-click
+  // undoes it before isolating. A click on another series first flushes the
+  // pending toggle, so two quick clicks on two swatches toggle both.
+  function legendClick(series: string): void {
+    if (ws.legendClickTimer != null && ws.legendClickSeries !== series) flushLegendClick();
+    cancelLegendClick();
+    ws.legendBeforeClick = Object.assign({}, ws.legendOff);
+    const ms = ws.opts.legendDblclickMs != null ? ws.opts.legendDblclickMs : LEGEND_DBLCLICK_MS;
+    if (!(ms > 0)) { legendToggle(series); return; }
+    ws.legendClickSeries = series;
+    ws.legendClickTimer = setTimeout(flushLegendClick, ms);
+  }
+
+  // Run the pending single-click toggle now.
+  function flushLegendClick(): void {
+    const s = ws.legendClickSeries;
+    cancelLegendClick();
+    if (s != null) legendToggle(s);
+  }
+
+  // A pointer double-click on a swatch: drop the pending single-click toggle
+  // (or undo one that already ran), then isolate.
+  function legendDblClick(series: string): void {
+    const pending = ws.legendClickTimer != null;
+    cancelLegendClick();
+    if (!pending && ws.legendBeforeClick) ws.legendOff = ws.legendBeforeClick;
+    ws.legendBeforeClick = null;
+    legendIsolate(series);
+  }
+
+  // Drop a pending single-click toggle (a double-click, a re-render).
+  function cancelLegendClick(): void {
+    if (ws.legendClickTimer != null) clearTimeout(ws.legendClickTimer);
+    ws.legendClickTimer = null;
+    ws.legendClickSeries = null;
+  }
+
+  return {
+    legendPolicy, swatchSeries, applyLegend, legendToggle, legendIsolate,
+    legendClick, legendDblClick, cancelLegendClick
+  };
 }

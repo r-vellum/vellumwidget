@@ -183,6 +183,10 @@ export interface Options {
   // (single click) / isolate it (double click). "mute": same, but dim rather than
   // remove. Hover always highlights the series regardless of this policy.
   legendClick?: "select" | "hide" | "mute";
+  // VW-89: how long (ms) a swatch's single click waits for a second click
+  // before it toggles the series (default 300, the double-click window); 0
+  // toggles at once. Not an as_widget() argument: the runtime's own default.
+  legendDblclickMs?: number;
   navigator?: boolean; // show an overview x-range navigator strip below the plot
   navigatorHeight?: number; // strip height in px (default 56)
   axisZoom?: boolean; // axis-aware zoom: scale the data region + re-tick the axes, keeping the frame fixed (linear cartesian panels; SVG only)
