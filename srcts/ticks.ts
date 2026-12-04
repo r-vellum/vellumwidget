@@ -463,8 +463,15 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     const sq = ax.transform === "sqrt";
     const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
-    const ticks = niceTicks(dlo, dhi, n);
-    const step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+    let ticks = niceTicks(dlo, dhi, n);
+    let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+    // Integer-coded breaks under a word ("Q1", "Week 3") stay on whole
+    // numbers: "Q2.5" is no label the plot could have shown (VW-100).
+    if (f.intOnly && !(step >= 1)) {
+      ticks = [];
+      for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
+      step = 1;
+    }
     return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) }; });
   }
   return statics();
@@ -472,16 +479,25 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
 
 // --- custom labellers (VW-100) ---
 // How a continuous axis's static labels write their break values: a number
-// times `mult` (100 for a percent labeller), with thousands commas, between a
-// prefix and a suffix shared by every label ("$2", "200%", "2,000", "2 t").
-// The default labels are the plain case (mult 1, no decoration).
-export interface LabelFormat { prefix: string; suffix: string; comma: boolean; mult: number; }
-const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1 };
+// times `mult` (100 for a percent labeller), with thousands commas and at
+// least `minDec` decimals, between a prefix and a suffix shared by every
+// label ("$2", "200%", "2,000", "2 t", "$2.50"); a negative one carries
+// `minus` ("-" or the unicode minus) before the prefix ("-$4", `signOutside`)
+// or after it. `intOnly`: integer breaks under a prefix of words ("Q1",
+// "Week 3"), which count things, re-ticked on whole numbers only; a symbol
+// ("$3") or a suffix ("3 kg") is a quantity and re-ticks freely. The default
+// labels are the plain case.
+export interface LabelFormat {
+  prefix: string; suffix: string; comma: boolean; mult: number;
+  minDec: number; minus: string; signOutside: boolean; intOnly: boolean;
+}
+const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false };
 const formatCache: WeakMap<AxisScale, LabelFormat | null> = new WeakMap();
 
 // The format that reproduces every static label of `ax` from its break, or
-// null when none does (a labeller such as `function(x) letters[x]`, or labels
-// rounded past their breaks): the re-ticker then keeps the static breaks and
+// null when none does (a labeller such as `function(x) letters[x]`, labels
+// rounded past their breaks, or separators this can't read for sure, such as
+// "1.000" for a thousand): the re-ticker then keeps the static breaks and
 // labels, re-positioned, rather than write numbers the plot never showed.
 // An axis without static labels is plain.
 export function labelFormat(ax: AxisScale): LabelFormat | null {
@@ -492,6 +508,10 @@ export function labelFormat(ax: AxisScale): LabelFormat | null {
   return f;
 }
 
+// One label read as [outer sign][prefix][inner sign]number[suffix]; null
+// when it is not one decorated number (prefix and suffix hold no digit).
+const LABEL_RE = /^([-\u2212]?)([^\d\-\u2212]*?)([-\u2212]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?)([^\d]*)$/;
+
 function findLabelFormat(ax: AxisScale): LabelFormat | null {
   if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
   const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
@@ -499,13 +519,35 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   for (let i = 0; i < b.length; i++) {
     if (!isFinite(b[i])) continue;
     const v = nativeToData(ax, b[i]);
-    if (isFinite(v)) { d.push(v); l.push(labs[i]); }
+    if (isFinite(v)) { d.push(v); l.push(labs[i].trim()); }
   }
   if (!d.length) return PLAIN_FORMAT;
-  // (parseSecLabels needs two labels: a lone one is paired with itself)
-  const parsed = parseSecLabels(l.length > 1 ? l : [l[0], l[0]]);
-  if (!parsed) return null;
-  const vals = parsed.vals.slice(0, d.length);
+  let prefix: string | null = null, suffix = "", comma = false, minus = "", outside: boolean | null = null;
+  let minDec = Infinity;
+  const vals: number[] = [];
+  for (let i = 0; i < l.length; i++) {
+    const m = LABEL_RE.exec(l[i]);
+    if (!m || (m[1] && m[3])) return null;
+    if (prefix === null) { prefix = m[2]; suffix = m[5]; }
+    else if (m[2] !== prefix || m[5] !== suffix) return null;
+    const sg = m[1] || m[3];
+    if (sg) {
+      if (minus && sg !== minus) return null;
+      minus = sg;
+      const out = !!m[1];
+      if (outside !== null && outside !== out) return null;
+      outside = out;
+    }
+    const num = m[4];
+    if (num.indexOf(",") >= 0) comma = true;
+    const mant = num.replace(/[eE].*$/, "");
+    const dot = mant.indexOf(".");
+    if (!/[eE]/.test(num)) minDec = Math.min(minDec, dot < 0 ? 0 : mant.length - dot - 1);
+    const v = Number(num.replace(/,/g, "")) * (sg ? -1 : 1);
+    if (!isFinite(v)) return null;
+    vals.push(v);
+  }
+  if (!isFinite(minDec)) minDec = 0;
   // The multiplier, from the break farthest from zero, rounded to 6
   // significant digits (100, 1000, 0.001, ...); all-zero breaks need none.
   let at = 0;
@@ -524,8 +566,31 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
     const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
     if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
   }
-  if (mult === 1 && !parsed.prefix && !parsed.suffix && !parsed.comma) return PLAIN_FORMAT;
-  return { prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma, mult: mult };
+  const pre = prefix || "";
+  // Plain numbers, as the default labels write them ("2", "2.5", "1e+05"):
+  // the re-ticker's own formatting, as before.
+  if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
+  let integer = true;
+  for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
+  const f: LabelFormat = {
+    prefix: pre, suffix: suffix, comma: comma, mult: mult, minDec: minDec,
+    minus: minus || "-", signOutside: outside === true, intOnly: integer && /[A-Za-z]/.test(pre)
+  };
+  // A decorated format holds only if it writes every static label back
+  // exactly: "1.000" read as one (mult 0.001) or "0,250" as 250 (mult 1000)
+  // fails here, as the plot's decimal mark may be a comma.
+  // (each static value at the fewest decimals that write them all exactly:
+  // a 2.5 step needs one, which a 1/2/5 step formatter would not give it)
+  let k = 0;
+  while (k < 15 && d.some(function (x) { const v = x * mult * Math.pow(10, k); return Math.abs(v - Math.round(v)) > 1e-6 * Math.max(1, Math.abs(v)); })) k++;
+  const step = Math.pow(10, -k);
+  const logAx = ax.transform === "log10";
+  const nums = logAx ? fmtRNum(d.map(function (x) { return x * mult; })) : null;
+  for (let i = 0; i < d.length; i++) {
+    const s = nums ? nums[i] : fmtTick(d[i] * mult, step);
+    if (decorate(s, f) !== l[i]) return null;
+  }
+  return f;
 }
 
 // A formatted number with thousands commas in its integer part.
@@ -540,7 +605,16 @@ function groupThousands(s: string): string {
 // A formatted number (already scaled by `f.mult`) dressed as the static labels.
 function decorate(s: string, f: LabelFormat): string {
   if (f === PLAIN_FORMAT) return s;
-  return f.prefix + (f.comma ? groupThousands(s) : s) + f.suffix;
+  const neg = s.charAt(0) === "-";
+  let body = neg ? s.slice(1) : s;
+  if (f.minDec > 0 && !/[eE]/.test(body)) {
+    const dot = body.indexOf(".");
+    const have = dot < 0 ? 0 : body.length - dot - 1;
+    if (have < f.minDec) body = (dot < 0 ? body + "." : body) + new Array(f.minDec - have + 1).join("0");
+  }
+  if (f.comma) body = groupThousands(body);
+  const sign = neg ? f.minus : "";
+  return f.signOutside ? sign + f.prefix + body + f.suffix : f.prefix + sign + body + f.suffix;
 }
 
 // The linear ticks for the visible native range [lo, hi] with labels of at
@@ -551,11 +625,10 @@ function decorate(s: string, f: LabelFormat): string {
 export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: number, dec: number): Tick[] | null {
   if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
   if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
-  // Decimals count in the labels' own units: a scaled labeller (percent) has
-  // other decimals than its data, and one the re-ticker can't reproduce keeps
-  // its static ticks (VW-100).
+  // Plain labels only: a labeller's decimals count in its own units, and one
+  // the re-ticker can't reproduce keeps its static ticks (VW-100).
   const f = labelFormat(ax);
-  if (f === null || f.mult !== 1) return null;
+  if (f !== PLAIN_FORMAT) return null;
   const sq = ax.transform === "sqrt";
   const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
   const dlo = Math.min(a, b), dhi = Math.max(a, b);
@@ -568,7 +641,7 @@ export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: nu
     }
     if (vals.length < 2) return null; // a coarser step leaves fewer still
     if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
-      return vals.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d, step), f) }; });
+      return vals.map(function (d) { return { n: dataToNative(ax, d), label: fmtTick(d, step) }; });
     }
   }
   return null;

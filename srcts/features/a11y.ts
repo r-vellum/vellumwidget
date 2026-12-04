@@ -2,6 +2,7 @@
 // and the hidden data-table fallback.
 
 import { isTiplessLabel, keyOf, shownKey } from "../dom";
+import { applyAffine6, hasBbox, parseTransformList } from "../geometry";
 import type { WidgetFns, WidgetState } from "../state";
 import { stripTags } from "../tooltip";
 
@@ -15,8 +16,8 @@ export function a11yFeature(
   // A stable, plain-text label for a mark: its tooltip (tags stripped) or key.
   // A label keyed only by vellumplot's made-up key reads its own text instead
   // (VW-95, VW-96): "p1-1:l2:3" means nothing to a listener. Empty when that
-  // text can't be found (an outlined or rasterised label); such a mark is left
-  // out of the traversal and the data table.
+  // text can't be found (an outlined label, or the raster detail tier); such
+  // a mark is left out of the traversal and the data table.
   function a11yLabel(k: string): string {
     const m = ws.meta[k];
     if (m && m.tooltip) return stripTags(m.tooltip);
@@ -26,9 +27,11 @@ export function a11yFeature(
 
   // The text a tip-less label shows: a text mark's own; for a `mark_label()`
   // box (the round rect is keyed, its text drawn unkeyed after it) the
-  // unkeyed text of the same layer whose centre lies in the box. Cached for a
-  // render's a11y pass.
+  // unkeyed text of the same layer anchored inside the box. Read from the
+  // SVG's own coordinates, not the layout, so a widget drawn while hidden
+  // names its boxes too. Cached for a render's a11y pass.
   let textCache: Record<string, string> = {};
+  let boxTexts: Record<string, string> | null = null;
   function labelText(k: string): string {
     if (k in textCache) return textCache[k];
     let out = "";
@@ -36,26 +39,65 @@ export function a11yFeature(
     const n = nodes && nodes.length ? nodes[0] : null;
     if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
       out = (n.textContent || "").trim();
-    } else if (n && ws.svgEl) {
-      const r = n.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        // the layer's groups ("layer-3-label-g3" -> "layer-3-")
-        const g = n.closest("[data-vellum-id]");
-        const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
-        const sel = m ? '[data-vellum-id^="' + m[1] + '"] text' : "text";
-        const ts = ws.svgEl.querySelectorAll(sel);
-        for (let i = 0; i < ts.length; i++) {
-          if (ts[i].closest("[data-key]")) continue;
-          const b = ts[i].getBoundingClientRect();
-          const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-          if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
-            out = (ts[i].textContent || "").trim();
-            break;
+    } else if (n) {
+      if (!boxTexts) boxTexts = pairBoxTexts();
+      out = boxTexts[k] || "";
+    }
+    textCache[k] = out;
+    return out;
+  }
+
+  // The layer prefix of a node's group ("layer-3-label-g3" -> "layer-3-").
+  function layerOf(n: Element): string {
+    const g = n.closest("[data-vellum-id]");
+    const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+    return m ? m[1] : "";
+  }
+
+  // Every tip-less label box's text, in one pass: the label layers' unkeyed
+  // texts are bucketed on a grid by their anchor (x, y through the text's own
+  // transform, in the scene coordinates the element boxes use), and each box
+  // takes the first text of its layer anchored inside it.
+  function pairBoxTexts(): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!ws.svgEl) return out;
+    const CELL = 24;
+    const grid: Record<string, { x: number; y: number; layer: string; text: string }[]> = {};
+    const ts = ws.svgEl.querySelectorAll('[data-vellum-id*="-label-g"] text');
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i];
+      if (t.closest("[data-key]")) continue;
+      let x = parseFloat(t.getAttribute("x") || ""), y = parseFloat(t.getAttribute("y") || "");
+      if (!isFinite(x) || !isFinite(y)) continue;
+      const tr = (t.getAttribute("transform") || "").trim();
+      if (tr) {
+        const m = parseTransformList(tr);
+        if (!m) continue;
+        const p = applyAffine6(m, x, y);
+        x = p.x; y = p.y;
+      }
+      const c = Math.floor(x / CELL) + "," + Math.floor(y / CELL);
+      (grid[c] || (grid[c] = [])).push({ x: x, y: y, layer: layerOf(t), text: (t.textContent || "").trim() });
+    }
+    for (let i = 0; i < ws.elements.length; i++) {
+      const e = ws.elements[i];
+      if (e.mark !== "roundrect" || !hasBbox(e) || !isTiplessLabel(ws.meta[e.key], e.key) || e.key in out) continue;
+      const nodes = ws.nodesByKey[e.key];
+      const layer = nodes && nodes.length ? layerOf(nodes[0]) : "";
+      const x0 = Math.min(e.x0, e.x1), x1 = Math.max(e.x0, e.x1), y0 = Math.min(e.y0, e.y1), y1 = Math.max(e.y0, e.y1);
+      let found: string | null = null;
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL) && found == null; cx++) {
+        for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL) && found == null; cy++) {
+          const b = grid[cx + "," + cy];
+          if (!b) continue;
+          for (let j = 0; j < b.length; j++) {
+            const q = b[j];
+            if (q.layer === layer && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) { found = q.text; break; }
           }
         }
       }
+      if (found != null) out[e.key] = found;
     }
-    textCache[k] = out;
     return out;
   }
 
@@ -190,6 +232,7 @@ export function a11yFeature(
     ws.focusables = [];
     ws.focusIdx = -1;
     textCache = {};
+    boxTexts = null;
     if (!ws.opts.a11y || !ws.svgEl) {
       buildDataTable(); // (a no-op when a11y is off — also clears a stale table)
       return;

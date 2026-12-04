@@ -1048,6 +1048,162 @@
     ctx.restore();
   }
 
+  // srcts/geometry.ts
+  function rectsIntersect(a, b) {
+    return a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
+  }
+  function distToBbox(x, y, b) {
+    const dx = Math.max(b.x0 - x, 0, x - b.x1);
+    const dy = Math.max(b.y0 - y, 0, y - b.y1);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function hasBbox(e) {
+    return typeof e.x0 === "number" && typeof e.y0 === "number";
+  }
+  function isRoundMark(mark) {
+    return mark === "point" || mark === "points" || mark === "circle" || mark === "circles";
+  }
+  function distToSegment2(x, y, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay;
+    const len2 = vx * vx + vy * vy;
+    let t = len2 > 0 ? ((x - ax) * vx + (y - ay) * vy) / len2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = x - (ax + t * vx), dy = y - (ay + t * vy);
+    return dx * dx + dy * dy;
+  }
+  function distToGeom(x, y, g, gx, gy, box) {
+    const at = g.at, n = g.n;
+    if (n <= 0) return Infinity;
+    if (g.kind === "point") {
+      const dx = x - gx[at], dy = y - gy[at];
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const r = box ? Math.min(box.x1 - box.x0, box.y1 - box.y0) / 2 : 0;
+      return d > r ? d - r : 0;
+    }
+    if (n === 1) {
+      const dx = x - gx[at], dy = y - gy[at];
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    if (g.kind === "rect" || g.kind === "text" || g.kind === "roundrect") {
+      return distToBbox(x, y, {
+        x0: Math.min(gx[at], gx[at + 1]),
+        x1: Math.max(gx[at], gx[at + 1]),
+        y0: Math.min(gy[at], gy[at + 1]),
+        y1: Math.max(gy[at], gy[at + 1])
+      });
+    }
+    const closed = g.kind === "polygon" || g.kind === "path" || g.kind === "hexagon" || g.kind === "sector";
+    const rings2 = g.rings || [n];
+    let best = Infinity;
+    let cross = 0;
+    let wind = 0;
+    let ra = at;
+    for (let r = 0; r < rings2.length; r++) {
+      const rn = rings2[r] | 0;
+      if (rn <= 0) continue;
+      if (closed && rn >= 3) {
+        for (let i = 0, j = rn - 1; i < rn; j = i++) {
+          const xi = gx[ra + i], yi = gy[ra + i];
+          const xj = gx[ra + j], yj = gy[ra + j];
+          if (yi > y !== yj > y) {
+            if (x < (xj - xi) * (y - yi) / (yj - yi) + xi) cross++;
+            const side = (xi - xj) * (y - yj) - (x - xj) * (yi - yj);
+            if (yi > yj) {
+              if (side > 0) wind++;
+            } else if (side < 0) wind--;
+          }
+        }
+      }
+      for (let i = 1; i < rn; i++) {
+        const d2 = distToSegment2(x, y, gx[ra + i - 1], gy[ra + i - 1], gx[ra + i], gy[ra + i]);
+        if (d2 < best) best = d2;
+      }
+      if (closed && rn >= 3) {
+        const d2 = distToSegment2(x, y, gx[ra + rn - 1], gy[ra + rn - 1], gx[ra], gy[ra]);
+        if (d2 < best) best = d2;
+      }
+      ra += rn;
+    }
+    if (closed && (g.evenodd ? (cross & 1) === 1 : wind !== 0)) return 0;
+    return Math.sqrt(best);
+  }
+  function unionBbox(elems, keys) {
+    let out = null;
+    for (let i = 0; i < elems.length; i++) {
+      const e = elems[i];
+      if (!hasBbox(e) || !keys[e.key]) continue;
+      if (!out) out = { x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1 };
+      else {
+        out.x0 = Math.min(out.x0, e.x0);
+        out.y0 = Math.min(out.y0, e.y0);
+        out.x1 = Math.max(out.x1, e.x1);
+        out.y1 = Math.max(out.y1, e.y1);
+      }
+    }
+    return out;
+  }
+  function mul6(m, n) {
+    return [
+      m[0] * n[0] + m[2] * n[1],
+      m[1] * n[0] + m[3] * n[1],
+      m[0] * n[2] + m[2] * n[3],
+      m[1] * n[2] + m[3] * n[3],
+      m[0] * n[4] + m[2] * n[5] + m[4],
+      m[1] * n[4] + m[3] * n[5] + m[5]
+    ];
+  }
+  function parseTransformList(t) {
+    const s = (t || "").trim();
+    if (!s) return null;
+    const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+    let m = [1, 0, 0, 1, 0, 0];
+    let any = false, rest = s, f;
+    while ((f = re.exec(s)) !== null) {
+      rest = rest.replace(f[0], "");
+      const v = f[2].trim() === "" ? [] : f[2].trim().split(/[\s,]+/).map(Number);
+      if (v.some((x) => !isFinite(x))) return null;
+      let n;
+      switch (f[1]) {
+        case "matrix":
+          if (v.length !== 6) return null;
+          n = [v[0], v[1], v[2], v[3], v[4], v[5]];
+          break;
+        case "translate":
+          if (v.length < 1 || v.length > 2) return null;
+          n = [1, 0, 0, 1, v[0], v.length > 1 ? v[1] : 0];
+          break;
+        case "scale":
+          if (v.length < 1 || v.length > 2) return null;
+          n = [v[0], 0, 0, v.length > 1 ? v[1] : v[0], 0, 0];
+          break;
+        case "rotate": {
+          if (v.length !== 1 && v.length !== 3) return null;
+          const r = v[0] * Math.PI / 180, co = Math.cos(r), si = Math.sin(r);
+          const cx = v.length === 3 ? v[1] : 0, cy = v.length === 3 ? v[2] : 0;
+          n = [co, si, -si, co, cx - co * cx + si * cy, cy - si * cx - co * cy];
+          break;
+        }
+        case "skewX":
+          if (v.length !== 1) return null;
+          n = [1, 0, Math.tan(v[0] * Math.PI / 180), 1, 0, 0];
+          break;
+        case "skewY":
+          if (v.length !== 1) return null;
+          n = [1, Math.tan(v[0] * Math.PI / 180), 0, 1, 0, 0];
+          break;
+        default:
+          return null;
+      }
+      m = mul6(m, n);
+      any = true;
+    }
+    if (!any || rest.replace(/[\s,]/g, "") !== "") return null;
+    return m;
+  }
+  function applyAffine6(m, x, y) {
+    return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
+  }
+
   // srcts/tooltip.ts
   var TIP_TAGS = ["b", "i", "em", "strong", "br", "span"];
   function sanitizeTip(s) {
@@ -1070,6 +1226,7 @@
       return shownKey(k);
     }
     let textCache = {};
+    let boxTexts = null;
     function labelText(k) {
       if (k in textCache) return textCache[k];
       let out = "";
@@ -1077,25 +1234,62 @@
       const n = nodes && nodes.length ? nodes[0] : null;
       if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
         out = (n.textContent || "").trim();
-      } else if (n && ws.svgEl) {
-        const r = n.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-          const g = n.closest("[data-vellum-id]");
-          const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
-          const sel = m ? '[data-vellum-id^="' + m[1] + '"] text' : "text";
-          const ts = ws.svgEl.querySelectorAll(sel);
-          for (let i = 0; i < ts.length; i++) {
-            if (ts[i].closest("[data-key]")) continue;
-            const b = ts[i].getBoundingClientRect();
-            const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-            if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
-              out = (ts[i].textContent || "").trim();
-              break;
+      } else if (n) {
+        if (!boxTexts) boxTexts = pairBoxTexts();
+        out = boxTexts[k] || "";
+      }
+      textCache[k] = out;
+      return out;
+    }
+    function layerOf(n) {
+      const g = n.closest("[data-vellum-id]");
+      const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+      return m ? m[1] : "";
+    }
+    function pairBoxTexts() {
+      const out = {};
+      if (!ws.svgEl) return out;
+      const CELL = 24;
+      const grid = {};
+      const ts = ws.svgEl.querySelectorAll('[data-vellum-id*="-label-g"] text');
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        if (t.closest("[data-key]")) continue;
+        let x = parseFloat(t.getAttribute("x") || ""), y = parseFloat(t.getAttribute("y") || "");
+        if (!isFinite(x) || !isFinite(y)) continue;
+        const tr = (t.getAttribute("transform") || "").trim();
+        if (tr) {
+          const m = parseTransformList(tr);
+          if (!m) continue;
+          const p = applyAffine6(m, x, y);
+          x = p.x;
+          y = p.y;
+        }
+        const c = Math.floor(x / CELL) + "," + Math.floor(y / CELL);
+        (grid[c] || (grid[c] = [])).push({ x, y, layer: layerOf(t), text: (t.textContent || "").trim() });
+      }
+      for (let i = 0; i < ws.elements.length; i++) {
+        const e = ws.elements[i];
+        if (e.mark !== "roundrect" || !hasBbox(e) || !isTiplessLabel(ws.meta[e.key], e.key) || e.key in out) continue;
+        const nodes = ws.nodesByKey[e.key];
+        const layer = nodes && nodes.length ? layerOf(nodes[0]) : "";
+        const x0 = Math.min(e.x0, e.x1), x1 = Math.max(e.x0, e.x1), y0 = Math.min(e.y0, e.y1), y1 = Math.max(e.y0, e.y1);
+        let found = null;
+        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL) && found == null; cx++) {
+          for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL) && found == null; cy++) {
+            const b = grid[cx + "," + cy];
+            if (!b) continue;
+            for (let j = 0; j < b.length; j++) {
+              const q = b[j];
+              if (q.layer === layer && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
+                found = q.text;
+                break;
+              }
             }
           }
         }
+        if (found != null) out[e.key] = found;
       }
-      textCache[k] = out;
       return out;
     }
     function focusLabel(k) {
@@ -1194,6 +1388,7 @@
       ws.focusables = [];
       ws.focusIdx = -1;
       textCache = {};
+      boxTexts = null;
       if (!ws.opts.a11y || !ws.svgEl) {
         buildDataTable();
         return;
@@ -1531,162 +1726,6 @@
       return { playing, frame: currentFrame(), frames: info.frames.length };
     }
     return { buildAnimControls, animState, animPlay: setPlaying, animSeek: seek };
-  }
-
-  // srcts/geometry.ts
-  function rectsIntersect(a, b) {
-    return a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
-  }
-  function distToBbox(x, y, b) {
-    const dx = Math.max(b.x0 - x, 0, x - b.x1);
-    const dy = Math.max(b.y0 - y, 0, y - b.y1);
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-  function hasBbox(e) {
-    return typeof e.x0 === "number" && typeof e.y0 === "number";
-  }
-  function isRoundMark(mark) {
-    return mark === "point" || mark === "points" || mark === "circle" || mark === "circles";
-  }
-  function distToSegment2(x, y, ax, ay, bx, by) {
-    const vx = bx - ax, vy = by - ay;
-    const len2 = vx * vx + vy * vy;
-    let t = len2 > 0 ? ((x - ax) * vx + (y - ay) * vy) / len2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const dx = x - (ax + t * vx), dy = y - (ay + t * vy);
-    return dx * dx + dy * dy;
-  }
-  function distToGeom(x, y, g, gx, gy, box) {
-    const at = g.at, n = g.n;
-    if (n <= 0) return Infinity;
-    if (g.kind === "point") {
-      const dx = x - gx[at], dy = y - gy[at];
-      const d = Math.sqrt(dx * dx + dy * dy);
-      const r = box ? Math.min(box.x1 - box.x0, box.y1 - box.y0) / 2 : 0;
-      return d > r ? d - r : 0;
-    }
-    if (n === 1) {
-      const dx = x - gx[at], dy = y - gy[at];
-      return Math.sqrt(dx * dx + dy * dy);
-    }
-    if (g.kind === "rect" || g.kind === "text" || g.kind === "roundrect") {
-      return distToBbox(x, y, {
-        x0: Math.min(gx[at], gx[at + 1]),
-        x1: Math.max(gx[at], gx[at + 1]),
-        y0: Math.min(gy[at], gy[at + 1]),
-        y1: Math.max(gy[at], gy[at + 1])
-      });
-    }
-    const closed = g.kind === "polygon" || g.kind === "path" || g.kind === "hexagon" || g.kind === "sector";
-    const rings2 = g.rings || [n];
-    let best = Infinity;
-    let cross = 0;
-    let wind = 0;
-    let ra = at;
-    for (let r = 0; r < rings2.length; r++) {
-      const rn = rings2[r] | 0;
-      if (rn <= 0) continue;
-      if (closed && rn >= 3) {
-        for (let i = 0, j = rn - 1; i < rn; j = i++) {
-          const xi = gx[ra + i], yi = gy[ra + i];
-          const xj = gx[ra + j], yj = gy[ra + j];
-          if (yi > y !== yj > y) {
-            if (x < (xj - xi) * (y - yi) / (yj - yi) + xi) cross++;
-            const side = (xi - xj) * (y - yj) - (x - xj) * (yi - yj);
-            if (yi > yj) {
-              if (side > 0) wind++;
-            } else if (side < 0) wind--;
-          }
-        }
-      }
-      for (let i = 1; i < rn; i++) {
-        const d2 = distToSegment2(x, y, gx[ra + i - 1], gy[ra + i - 1], gx[ra + i], gy[ra + i]);
-        if (d2 < best) best = d2;
-      }
-      if (closed && rn >= 3) {
-        const d2 = distToSegment2(x, y, gx[ra + rn - 1], gy[ra + rn - 1], gx[ra], gy[ra]);
-        if (d2 < best) best = d2;
-      }
-      ra += rn;
-    }
-    if (closed && (g.evenodd ? (cross & 1) === 1 : wind !== 0)) return 0;
-    return Math.sqrt(best);
-  }
-  function unionBbox(elems, keys) {
-    let out = null;
-    for (let i = 0; i < elems.length; i++) {
-      const e = elems[i];
-      if (!hasBbox(e) || !keys[e.key]) continue;
-      if (!out) out = { x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1 };
-      else {
-        out.x0 = Math.min(out.x0, e.x0);
-        out.y0 = Math.min(out.y0, e.y0);
-        out.x1 = Math.max(out.x1, e.x1);
-        out.y1 = Math.max(out.y1, e.y1);
-      }
-    }
-    return out;
-  }
-  function mul6(m, n) {
-    return [
-      m[0] * n[0] + m[2] * n[1],
-      m[1] * n[0] + m[3] * n[1],
-      m[0] * n[2] + m[2] * n[3],
-      m[1] * n[2] + m[3] * n[3],
-      m[0] * n[4] + m[2] * n[5] + m[4],
-      m[1] * n[4] + m[3] * n[5] + m[5]
-    ];
-  }
-  function parseTransformList(t) {
-    const s = (t || "").trim();
-    if (!s) return null;
-    const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
-    let m = [1, 0, 0, 1, 0, 0];
-    let any = false, rest = s, f;
-    while ((f = re.exec(s)) !== null) {
-      rest = rest.replace(f[0], "");
-      const v = f[2].trim() === "" ? [] : f[2].trim().split(/[\s,]+/).map(Number);
-      if (v.some((x) => !isFinite(x))) return null;
-      let n;
-      switch (f[1]) {
-        case "matrix":
-          if (v.length !== 6) return null;
-          n = [v[0], v[1], v[2], v[3], v[4], v[5]];
-          break;
-        case "translate":
-          if (v.length < 1 || v.length > 2) return null;
-          n = [1, 0, 0, 1, v[0], v.length > 1 ? v[1] : 0];
-          break;
-        case "scale":
-          if (v.length < 1 || v.length > 2) return null;
-          n = [v[0], 0, 0, v.length > 1 ? v[1] : v[0], 0, 0];
-          break;
-        case "rotate": {
-          if (v.length !== 1 && v.length !== 3) return null;
-          const r = v[0] * Math.PI / 180, co = Math.cos(r), si = Math.sin(r);
-          const cx = v.length === 3 ? v[1] : 0, cy = v.length === 3 ? v[2] : 0;
-          n = [co, si, -si, co, cx - co * cx + si * cy, cy - si * cx - co * cy];
-          break;
-        }
-        case "skewX":
-          if (v.length !== 1) return null;
-          n = [1, 0, Math.tan(v[0] * Math.PI / 180), 1, 0, 0];
-          break;
-        case "skewY":
-          if (v.length !== 1) return null;
-          n = [1, Math.tan(v[0] * Math.PI / 180), 0, 1, 0, 0];
-          break;
-        default:
-          return null;
-      }
-      m = mul6(m, n);
-      any = true;
-    }
-    if (!any || rest.replace(/[\s,]/g, "") !== "") return null;
-    return m;
-  }
-  function applyAffine6(m, x, y) {
-    return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
   }
 
   // srcts/features/constants.ts
@@ -2294,15 +2333,20 @@
       const sq = ax.transform === "sqrt";
       const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
       const dlo = Math.min(a, b), dhi = Math.max(a, b);
-      const ticks = niceTicks(dlo, dhi, n);
-      const step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+      let ticks = niceTicks(dlo, dhi, n);
+      let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+      if (f.intOnly && !(step >= 1)) {
+        ticks = [];
+        for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
+        step = 1;
+      }
       return ticks.map(function(d) {
         return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) };
       });
     }
     return statics();
   }
-  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1 };
+  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false };
   var formatCache = /* @__PURE__ */ new WeakMap();
   function labelFormat(ax) {
     const hit = formatCache.get(ax);
@@ -2311,6 +2355,7 @@
     formatCache.set(ax, f);
     return f;
   }
+  var LABEL_RE = /^([-\u2212]?)([^\d\-\u2212]*?)([-\u2212]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?)([^\d]*)$/;
   function findLabelFormat(ax) {
     if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
     const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
@@ -2320,13 +2365,38 @@
       const v = nativeToData(ax, b[i]);
       if (isFinite(v)) {
         d.push(v);
-        l.push(labs[i]);
+        l.push(labs[i].trim());
       }
     }
     if (!d.length) return PLAIN_FORMAT;
-    const parsed = parseSecLabels(l.length > 1 ? l : [l[0], l[0]]);
-    if (!parsed) return null;
-    const vals = parsed.vals.slice(0, d.length);
+    let prefix = null, suffix = "", comma = false, minus = "", outside = null;
+    let minDec = Infinity;
+    const vals = [];
+    for (let i = 0; i < l.length; i++) {
+      const m = LABEL_RE.exec(l[i]);
+      if (!m || m[1] && m[3]) return null;
+      if (prefix === null) {
+        prefix = m[2];
+        suffix = m[5];
+      } else if (m[2] !== prefix || m[5] !== suffix) return null;
+      const sg = m[1] || m[3];
+      if (sg) {
+        if (minus && sg !== minus) return null;
+        minus = sg;
+        const out = !!m[1];
+        if (outside !== null && outside !== out) return null;
+        outside = out;
+      }
+      const num = m[4];
+      if (num.indexOf(",") >= 0) comma = true;
+      const mant = num.replace(/[eE].*$/, "");
+      const dot = mant.indexOf(".");
+      if (!/[eE]/.test(num)) minDec = Math.min(minDec, dot < 0 ? 0 : mant.length - dot - 1);
+      const v = Number(num.replace(/,/g, "")) * (sg ? -1 : 1);
+      if (!isFinite(v)) return null;
+      vals.push(v);
+    }
+    if (!isFinite(minDec)) minDec = 0;
     let at = 0;
     for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
     let mult = 1;
@@ -2342,8 +2412,35 @@
       const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
       if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
     }
-    if (mult === 1 && !parsed.prefix && !parsed.suffix && !parsed.comma) return PLAIN_FORMAT;
-    return { prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma, mult };
+    const pre = prefix || "";
+    if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
+    let integer = true;
+    for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
+    const f = {
+      prefix: pre,
+      suffix,
+      comma,
+      mult,
+      minDec,
+      minus: minus || "-",
+      signOutside: outside === true,
+      intOnly: integer && /[A-Za-z]/.test(pre)
+    };
+    let k = 0;
+    while (k < 15 && d.some(function(x) {
+      const v = x * mult * Math.pow(10, k);
+      return Math.abs(v - Math.round(v)) > 1e-6 * Math.max(1, Math.abs(v));
+    })) k++;
+    const step = Math.pow(10, -k);
+    const logAx = ax.transform === "log10";
+    const nums = logAx ? fmtRNum(d.map(function(x) {
+      return x * mult;
+    })) : null;
+    for (let i = 0; i < d.length; i++) {
+      const s = nums ? nums[i] : fmtTick(d[i] * mult, step);
+      if (decorate(s, f) !== l[i]) return null;
+    }
+    return f;
   }
   function groupThousands(s) {
     const neg = s.charAt(0) === "-";
@@ -2354,13 +2451,22 @@
   }
   function decorate(s, f) {
     if (f === PLAIN_FORMAT) return s;
-    return f.prefix + (f.comma ? groupThousands(s) : s) + f.suffix;
+    const neg = s.charAt(0) === "-";
+    let body = neg ? s.slice(1) : s;
+    if (f.minDec > 0 && !/[eE]/.test(body)) {
+      const dot = body.indexOf(".");
+      const have = dot < 0 ? 0 : body.length - dot - 1;
+      if (have < f.minDec) body = (dot < 0 ? body + "." : body) + new Array(f.minDec - have + 1).join("0");
+    }
+    if (f.comma) body = groupThousands(body);
+    const sign2 = neg ? f.minus : "";
+    return f.signOutside ? sign2 + f.prefix + body + f.suffix : f.prefix + sign2 + body + f.suffix;
   }
   function axisTicksAtDecimals(ax, lo, hi, n, dec) {
     if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
     if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
     const f = labelFormat(ax);
-    if (f === null || f.mult !== 1) return null;
+    if (f !== PLAIN_FORMAT) return null;
     const sq = ax.transform === "sqrt";
     const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
@@ -2374,7 +2480,7 @@
       if (vals.length < 2) return null;
       if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
         return vals.map(function(d) {
-          return { n: dataToNative(ax, d), label: decorate(fmtTick(d, step), f) };
+          return { n: dataToNative(ax, d), label: fmtTick(d, step) };
         });
       }
     }
@@ -7351,6 +7457,13 @@
       const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
       return under != null ? under : k;
     }
+    function keyThrough(k) {
+      if (!tiplessText(k)) return k;
+      const m = ws.meta[k];
+      if (!m || !hasBbox(m)) return k;
+      const under = ws.fx.markUnder((m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2, (q) => tiplessText(q) || ws.fx.inert(q));
+      return under != null ? under : k;
+    }
     function isSwatchKey(k) {
       const m = ws.meta[k];
       return m != null && m.legend_for != null || k.lastIndexOf("legend:", 0) === 0;
@@ -7753,8 +7866,9 @@
             ws.fx.legendToggle(series);
             ws.fx.announce(ws.fx.a11yLabel(k) + (ws.legendOff[series] ? ", hidden" : ", shown"));
           } else {
-            if (ws.opts.select) ws.fx.toggleSelect(k);
-            ws.fx.announce(ws.fx.a11yLabel(k) + (ws.selected[k] ? ", selected" : ", not selected"));
+            const sk = keyThrough(k);
+            if (ws.opts.select) ws.fx.toggleSelect(sk);
+            ws.fx.announce(ws.fx.a11yLabel(sk) + (ws.selected[sk] ? ", selected" : ", not selected"));
           }
           ev.preventDefault();
           return;

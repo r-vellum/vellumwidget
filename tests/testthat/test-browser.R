@@ -1821,6 +1821,41 @@ test_that("VW-95: screen readers read a tip-less label's text, never its key", {
   ))
   expect_false(any(grepl("p1-1:l[2-5]:", texts)))
   expect_true(all(c("Lb", "Tb", "5") %in% texts))
+  # Enter on a focused tip-less label selects what a click on it selects:
+  # the bar beneath the value label, the label itself over nothing (VW-97)
+  enter <- function(key) {
+    jsonlite::fromJSON(ev(sprintf(
+      "(function(){var w=document.querySelector('#w1'),n=w.querySelector('svg [data-key=\"%s\"]');n.focus();w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));var s=JSON.stringify(HTMLWidgets.find('#w1')._test.selectedKeys());w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return s})()",
+      key
+    )))
+  }
+  expect_identical(enter("p1-1:l2:2"), "p1-1:l1:2")
+  expect_identical(enter("p1-1:l4:2"), "p1-1:l1:2")
+  expect_identical(enter("p1-1:l5:2"), "p1-1:l5:2")
+})
+
+test_that("VW-95: a widget drawn while hidden still names its label boxes", {
+  skip_browser()
+  w <- as_widget(tipless_label_plot(), elementId = "w1")
+  w <- htmlwidgets::prependContent(
+    w,
+    htmltools::tags$style("#htmlwidget_container{display:none}")
+  )
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  name <- function(key) {
+    ev(sprintf(
+      "document.querySelector('#w1 svg [data-key=\"%s\"]').getAttribute('aria-label')",
+      key
+    ))
+  }
+  expect_identical(name("p1-1:l4:2"), "Lb")
+  ev(
+    "document.getElementById('htmlwidget_container').style.display='block'; window.dispatchEvent(new Event('resize')); 1"
+  )
+  Sys.sleep(0.7)
+  expect_identical(name("p1-1:l4:2"), "Lb")
+  expect_identical(name("p1-1:l5:2"), "Tb")
 })
 
 test_that("VW-97: a click on a tip-less label selects the bar beneath it", {

@@ -3,6 +3,7 @@
 
 import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey } from "../dom";
 import { SVGNS } from "./constants";
+import { hasBbox } from "../geometry";
 import { polyBounds } from "../spatial";
 import type { WidgetFns, WidgetState } from "../state";
 import type { Bbox } from "../types";
@@ -41,6 +42,17 @@ export function pointerFeature(
     if (!tiplessText(k)) return k;
     const u = ws.fx.clientToScene(clientX, clientY);
     const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
+    return under != null ? under : k;
+  }
+
+  // The same for the keyboard: a focused tip-less label acts on the mark
+  // under its centre, so Enter selects the bar a click on its value label
+  // selects (VW-97); over nothing, the label itself.
+  function keyThrough(k: string): string {
+    if (!tiplessText(k)) return k;
+    const m = ws.meta[k];
+    if (!m || !hasBbox(m)) return k;
+    const under = ws.fx.markUnder((m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2, (q) => tiplessText(q) || ws.fx.inert(q));
     return under != null ? under : k;
   }
 
@@ -546,8 +558,9 @@ export function pointerFeature(
           ws.fx.legendToggle(series);
           ws.fx.announce(ws.fx.a11yLabel(k) + (ws.legendOff[series] ? ", hidden" : ", shown"));
         } else {
-          if (ws.opts.select) ws.fx.toggleSelect(k);
-          ws.fx.announce(ws.fx.a11yLabel(k) + (ws.selected[k] ? ", selected" : ", not selected"));
+          const sk = keyThrough(k);
+          if (ws.opts.select) ws.fx.toggleSelect(sk);
+          ws.fx.announce(ws.fx.a11yLabel(sk) + (ws.selected[sk] ? ", selected" : ", not selected"));
         }
         ev.preventDefault();
         return;
