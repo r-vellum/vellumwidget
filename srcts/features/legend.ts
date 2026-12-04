@@ -67,16 +67,23 @@ export function legendFeature(
   // the series without first hiding it (VW-89). legendOff as this click found
   // it is kept: when the toggle has already run (a 0 ms window, or a slow
   // second click the browser still reads as a double-click), the double-click
-  // undoes it before isolating.
+  // undoes it before isolating. A click on another series first flushes the
+  // pending toggle, so two quick clicks on two swatches toggle both.
   function legendClick(series: string): void {
+    if (ws.legendClickTimer != null && ws.legendClickSeries !== series) flushLegendClick();
     cancelLegendClick();
     ws.legendBeforeClick = Object.assign({}, ws.legendOff);
     const ms = ws.opts.legendDblclickMs != null ? ws.opts.legendDblclickMs : LEGEND_DBLCLICK_MS;
     if (!(ms > 0)) { legendToggle(series); return; }
-    ws.legendClickTimer = setTimeout(function () {
-      ws.legendClickTimer = null;
-      legendToggle(series);
-    }, ms);
+    ws.legendClickSeries = series;
+    ws.legendClickTimer = setTimeout(flushLegendClick, ms);
+  }
+
+  // Run the pending single-click toggle now.
+  function flushLegendClick(): void {
+    const s = ws.legendClickSeries;
+    cancelLegendClick();
+    if (s != null) legendToggle(s);
   }
 
   // A pointer double-click on a swatch: drop the pending single-click toggle
@@ -93,6 +100,7 @@ export function legendFeature(
   function cancelLegendClick(): void {
     if (ws.legendClickTimer != null) clearTimeout(ws.legendClickTimer);
     ws.legendClickTimer = null;
+    ws.legendClickSeries = null;
   }
 
   return {

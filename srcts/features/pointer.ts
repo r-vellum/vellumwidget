@@ -93,7 +93,7 @@ export function pointerFeature(
   // cells apart; `vw_select()` takes them as they are. `_hover` stays a bare
   // key.
   function brushElements(keys: string[]): Record<string, unknown> {
-    return ws.composition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
+    return ws.cellComposition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
   }
 
   // --- brush overlay (screen coords for display; user coords for hit-test) ---
@@ -405,7 +405,9 @@ export function pointerFeature(
     // `key` is null for an empty-space click.
     // `key` is the mark's data id (its join in a composition, VW-80); a
     // composition adds `element`, the mark's own key, to tell the cells apart.
-    ws.fx.shinyInput("click", ws.composition ? { key: inputKey(k), element: k } : { key: shownKey(k) }, { priority: "event" });
+    // A lone plot hosting a plot-as-mark reports joins too, but no element
+    // (VW-91).
+    ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
     // Click-to-source: surface the data rows behind the clicked grob (keyed by
     // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
     // inspect_source(); a no-op otherwise and on empty space / in raster mode

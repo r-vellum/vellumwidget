@@ -4840,12 +4840,22 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   const r0 = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 }); // the gap
   ok(r0 && r0.keys.length === 0 && r0.fields.interval === undefined && r0.fields.intervals === undefined,
     "VW-83 interval: a brush in the gap selects nothing and carries no range");
-  // VW-86: a brush wholly in the gap clears: no active (empty) selection, no band
+  // VW-86: a brush wholly in the gap clears: no active (empty) selection, no
+  // band, and `_brush` turns NULL
+  const calls86 = [];
+  elF.id = "vw86";
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls86.push({ id: iid, v: v }) };
+  HTMLWidgets.shinyMode = true;
   iF._test.brushInterval({ x0: 50, y0: 50, x1: 100, y1: 150 });
+  calls86.length = 0;
   const r0b = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
   ok(r0b && r0b.cleared === true && Object.keys(iF._test.intervals()).length === 0 &&
     iF._test.intervalBands().length === 0 && iF._test.selectedKeys().length === 0,
     "VW-86: a brush in the gap clears the selection and draws no band (" + JSON.stringify(iF._test.intervals()) + ")");
+  const nb = calls86.filter((c) => c.id === "vw86_brush");
+  ok(nb.length === 1 && nb[0].v === null, "VW-86: a gap brush sets _brush to NULL (" + JSON.stringify(nb) + ")");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
 }
 // VW-86: a mark drawn outside every panel (a polar cell beside cartesian ones)
 // is still brushed by pixels in the space between the panels.
@@ -8270,13 +8280,19 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
   dbl();
   ok(iso3 && e3.querySelectorAll(".vellumwidget-legend-muted").length === 0,
     "VW-89 (mute): double-click isolates, a second one restores every series");
+  // two quick clicks on two swatches toggle both
+  const e4 = mk("hide");
+  fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:s"]'), { detail: 1 });
+  fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:t"]'), { detail: 1 });
+  ok(hidden(e4, "s1") && !hidden(e4, "t1"), "VW-89: a click on another swatch toggles the pending series at once");
   slowChecks.push(new Promise(function (resolve) {
     setTimeout(function () {
+      ok(hidden(e4, "s1") && hidden(e4, "t1"), "VW-89: two quick clicks on two swatches toggle both");
       ok(hidden(e1, "s1"), "VW-89: the single click toggles the series once the window has passed");
       ok(!hidden(e2, "s1") && hidden(e2, "t1"), "VW-89: no stale single-click toggle fires after a double-click");
       ok(e3.querySelectorAll(".vellumwidget-legend-muted").length === 0, "VW-89 (mute): no stale toggle after two double-clicks");
       resolve();
-    }, 400);
+    }, 500);
   }));
 }
 
@@ -8303,8 +8319,13 @@ const slowChecks = []; // promises resolved after timers (settle redraws)
   ok(inst._test && inst._test.ws ? inst._test.ws.composition === false : true, "VW-91: a mark-<m> cell does not make a composition");
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="mark-1:q1"]'));
   const c = calls91.filter((x) => x.id === "vw91_click").pop();
-  ok(c && JSON.stringify(c.v) === '{"key":"mark-1:q1"}',
-    "VW-91: a lone host plot's _click is {key}, no element (" + JSON.stringify(c && c.v) + ")");
+  ok(c && JSON.stringify(c.v) === '{"key":"q1"}',
+    "VW-91: a lone host plot's _click is {key} with the data_id, no element (" + JSON.stringify(c && c.v) + ")");
+  const s = calls91.filter((x) => x.id === "vw91_selected").pop();
+  ok(s && JSON.stringify(s.v) === '["q1"]', "VW-91: a lone host plot's _selected carries the data_id (" + JSON.stringify(s && s.v) + ")");
+  fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1"]'));
+  const c2 = calls91.filter((x) => x.id === "vw91_click").pop();
+  ok(c2 && JSON.stringify(c2.v) === '{"key":"p1"}', "VW-91: the host's own mark reports its key, no element");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
 }

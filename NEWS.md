@@ -1,5 +1,13 @@
 # vellumwidget (development version)
 
+## Breaking changes
+
+* `input$<id>_selected` is `character(0)` when nothing is selected, as
+  `?vellumwidget-shiny` documents, instead of `NULL` (VW-85). It now has a
+  value from start-up and after every clear, so an `observeEvent()` on it
+  runs then too (it skipped `NULL` before), and an `is.null()` test for "no
+  selection" no longer matches: test `length(x) == 0` instead.
+
 ## Bug fixes
 
 * Shiny inputs arrive with their arrays as vectors, as `?vellumwidget-shiny`
@@ -8,8 +16,8 @@
   as lists, and so did `_zoom`'s per-panel ranges and `_source`'s rows. The
   widget now sends its inputs with the `vellumwidget.input` type, whose
   handler turns each array of scalars into an atomic vector; arrays of
-  records (`panels`, `intervals`) stay lists of named lists. An empty
-  `_selected` is `character(0)`, as documented, instead of `NULL`.
+  records (`panels`, `intervals`) stay lists of named lists. (An empty
+  `_selected` is now `character(0)`; see Breaking changes.)
 
 * A `select_interval()` brush wholly in the gap between facets clears the
   selection, as a click on empty space does (VW-86). Before, it left a
@@ -33,14 +41,16 @@
 
 * A double-click on a legend swatch under `legend_click = "hide"` or
   `"mute"` isolates the series without first hiding it (VW-89, #34). The
-  single click now waits out the double-click window (250 ms) before it
-  toggles the series, as plotly's legend does; a double-click cancels it.
+  single click now waits out the double-click window (300 ms) before it
+  toggles the series, as plotly's legend does; a double-click cancels it,
+  and a click on another swatch toggles the pending one at once.
   Enter or Space on a focused swatch still toggles at once.
 
 * A lone plot that draws another plot as a mark (`annotate("grob")` with a
-  plot, cell `"mark-<m>"`) is no longer taken for a composition (VW-91). Its
-  `_click` and `_brush` lose the `element(s)` fields again and its keys are
-  not read as joins; only a `"cell-<k>"` names a composition cell.
+  plot, cell `"mark-<m>"`) no longer reports like a composition (VW-91): its
+  `_click` and `_brush` lose the `element` / `elements` fields, which only a
+  composition of `"cell-<k>"` cells carries. Its keys stay the marks'
+  `data_id`s (the inner plot's without its `"mark-<m>:"` scope).
 
 * A brush over several panels (facets or composition cells) reports a
   data-space range for each panel it covers (VW-83). `input$<id>_brush`

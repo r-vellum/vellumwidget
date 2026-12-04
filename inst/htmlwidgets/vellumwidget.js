@@ -1648,7 +1648,7 @@
   var PICK_CANDIDATES = 256;
   var LIVE_DRAW_MAX = 5e4;
   var SETTLE_MS = 120;
-  var LEGEND_DBLCLICK_MS = 250;
+  var LEGEND_DBLCLICK_MS = 300;
   var DEFAULT_MAX_ZOOM = 100;
   var SVGNS = "http://www.w3.org/2000/svg";
   var TIP_MULTI_CAP = 30;
@@ -5853,10 +5853,7 @@
         if (ws.panels.length) {
           const meta = gapKeys.map((k) => ws.meta[k]);
           gapKeys = gapKeys.filter((k, i) => !meta[i] || ws.fx.elemPanel(meta[i]) == null);
-          if (!gapKeys.length) {
-            clearIntervals();
-            return { keys: [], band: rect, fields: {}, cleared: true };
-          }
+          if (!gapKeys.length) return { keys: [], band: rect, fields: {}, cleared: true };
         }
       }
       const eligible = (k) => !ws.hiddenKeySet[k] && !ws.colorHiddenSet[k];
@@ -6065,6 +6062,7 @@
       applyLegend();
     }
     function legendClick(series) {
+      if (ws.legendClickTimer != null && ws.legendClickSeries !== series) flushLegendClick();
       cancelLegendClick();
       ws.legendBeforeClick = Object.assign({}, ws.legendOff);
       const ms = ws.opts.legendDblclickMs != null ? ws.opts.legendDblclickMs : LEGEND_DBLCLICK_MS;
@@ -6072,10 +6070,13 @@
         legendToggle(series);
         return;
       }
-      ws.legendClickTimer = setTimeout(function() {
-        ws.legendClickTimer = null;
-        legendToggle(series);
-      }, ms);
+      ws.legendClickSeries = series;
+      ws.legendClickTimer = setTimeout(flushLegendClick, ms);
+    }
+    function flushLegendClick() {
+      const s = ws.legendClickSeries;
+      cancelLegendClick();
+      if (s != null) legendToggle(s);
     }
     function legendDblClick(series) {
       const pending = ws.legendClickTimer != null;
@@ -6087,6 +6088,7 @@
     function cancelLegendClick() {
       if (ws.legendClickTimer != null) clearTimeout(ws.legendClickTimer);
       ws.legendClickTimer = null;
+      ws.legendClickSeries = null;
     }
     return {
       legendPolicy,
@@ -7210,7 +7212,7 @@
       return out;
     }
     function brushElements(keys) {
-      return ws.composition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
+      return ws.cellComposition ? { elements: keys.filter((k) => !isSwatchKey(k)) } : {};
     }
     function positionBrush(x, y, w, h) {
       ws.brushBox.style.left = x + "px";
@@ -7465,7 +7467,7 @@
         if (k != null && ws.fx.inert(k)) k = null;
       }
       if (k != null && ws.emptySwatchSet[k]) return;
-      ws.fx.shinyInput("click", ws.composition ? { key: inputKey(k), element: k } : { key: shownKey(k) }, { priority: "event" });
+      ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
       if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
       const series = ws.fx.swatchSeries(k);
       if (series != null && ws.fx.legendPolicy() !== "select") {
@@ -10363,7 +10365,8 @@ void main() {
       ws.condTagVals = {};
       ws.filtSelElems = {};
       ws.joinOf = {};
-      ws.composition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
+      ws.composition = ws.panels.some((p) => p.cell != null);
+      ws.cellComposition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
       ws.byJoin = {};
       ws.dataIds = {};
       ws.linkedMsg = null;
@@ -11344,6 +11347,7 @@ void main() {
       filtSelElems: {},
       joinOf: {},
       composition: false,
+      cellComposition: false,
       byJoin: {},
       dataIds: {},
       linkedMsg: null,
@@ -11366,6 +11370,7 @@ void main() {
       legendSwatch: {},
       legendOff: {},
       legendClickTimer: null,
+      legendClickSeries: null,
       legendBeforeClick: null,
       hiddenKeySet: {},
       filteredKeySet: {},

@@ -64,9 +64,9 @@ export function intervalFeature(
   // members plus the fields the `_brush` event carries, or null when no
   // selection applies.
   // - A brush wholly outside the registered panels (the gap between facets)
-  //   that holds no mark drawn outside them either is a clear (VW-86): the
-  //   selections empty, no band is drawn, and `cleared` is set for the
-  //   caller to clear the selection as an empty-space click does.
+  //   that holds no mark drawn outside them either is a clear (VW-86):
+  //   nothing changes here and `cleared` is set, for the caller to clear the
+  //   selection as an empty-space click does.
   function applyIntervalBrush(rect: Bbox, base?: Bbox | null): { keys: string[]; band: Bbox; fields: Record<string, unknown>; cleared?: boolean } | null {
     const bp = ws.fx.brushPanels(rect, base);
     const ownerHit = bp.primary >= 0 ? bp.hits[bp.primary] : null;
@@ -97,10 +97,9 @@ export function intervalFeature(
       if (ws.panels.length) {
         const meta = gapKeys.map((k) => ws.meta[k]);
         gapKeys = gapKeys.filter((k, i) => !meta[i] || ws.fx.elemPanel(meta[i]) == null);
-        if (!gapKeys.length) {
-          clearIntervals();
-          return { keys: [], band: rect, fields: {}, cleared: true };
-        }
+        // The caller clears (clearSelection(), which also empties the
+        // intervals and sends `_brush` = NULL when one was active).
+        if (!gapKeys.length) return { keys: [], band: rect, fields: {}, cleared: true };
       }
     }
     // A legend- or colorbar-hidden mark is never a member; a mark hidden by this

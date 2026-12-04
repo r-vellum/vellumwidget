@@ -184,7 +184,7 @@ export interface Options {
   // remove. Hover always highlights the series regardless of this policy.
   legendClick?: "select" | "hide" | "mute";
   // VW-89: how long (ms) a swatch's single click waits for a second click
-  // before it toggles the series (default 250, the double-click window); 0
+  // before it toggles the series (default 300, the double-click window); 0
   // toggles at once. Not an as_widget() argument: the runtime's own default.
   legendDblclickMs?: number;
   navigator?: boolean; // show an overview x-range navigator strip below the plot
