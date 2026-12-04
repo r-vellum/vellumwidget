@@ -1,7 +1,8 @@
 // Accessibility: screen-reader labels, announcements, roving keyboard focus
 // and the hidden data-table fallback.
 
-import { keyOf, shownKey } from "../dom";
+import { isTiplessLabel, keyOf, shownKey } from "../dom";
+import { applyAffine6, hasBbox, parseTransformList } from "../geometry";
 import type { WidgetFns, WidgetState } from "../state";
 import { stripTags } from "../tooltip";
 
@@ -13,9 +14,91 @@ export function a11yFeature(
 > {
   // --- accessibility (screen reader + keyboard traversal) ---
   // A stable, plain-text label for a mark: its tooltip (tags stripped) or key.
+  // A label keyed only by vellumplot's made-up key reads its own text instead
+  // (VW-95, VW-96): "p1-1:l2:3" means nothing to a listener. Empty when that
+  // text can't be found (an outlined label, or the raster detail tier); such
+  // a mark is left out of the traversal and the data table.
   function a11yLabel(k: string): string {
     const m = ws.meta[k];
-    return m && m.tooltip ? stripTags(m.tooltip) : shownKey(k);
+    if (m && m.tooltip) return stripTags(m.tooltip);
+    if (isTiplessLabel(m, k)) return labelText(k);
+    return shownKey(k);
+  }
+
+  // The text a tip-less label shows: a text mark's own; for a `mark_label()`
+  // box (the round rect is keyed, its text drawn unkeyed after it) the
+  // unkeyed text of the same layer anchored inside the box. Read from the
+  // SVG's own coordinates, not the layout, so a widget drawn while hidden
+  // names its boxes too. Cached for a render's a11y pass.
+  let textCache: Record<string, string> = {};
+  let boxTexts: Record<string, string> | null = null;
+  function labelText(k: string): string {
+    if (k in textCache) return textCache[k];
+    let out = "";
+    const nodes = ws.nodesByKey[k];
+    const n = nodes && nodes.length ? nodes[0] : null;
+    if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
+      out = (n.textContent || "").trim();
+    } else if (n) {
+      if (!boxTexts) boxTexts = pairBoxTexts();
+      out = boxTexts[k] || "";
+    }
+    textCache[k] = out;
+    return out;
+  }
+
+  // The layer prefix of a node's group ("layer-3-label-g3" -> "layer-3-").
+  function layerOf(n: Element): string {
+    const g = n.closest("[data-vellum-id]");
+    const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+    return m ? m[1] : "";
+  }
+
+  // Every tip-less label box's text, in one pass: the label layers' unkeyed
+  // texts are bucketed on a grid by their anchor (x, y through the text's own
+  // transform, in the scene coordinates the element boxes use), and each box
+  // takes the first text of its layer anchored inside it.
+  function pairBoxTexts(): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!ws.svgEl) return out;
+    const CELL = 24;
+    const grid: Record<string, { x: number; y: number; layer: string; text: string }[]> = {};
+    const ts = ws.svgEl.querySelectorAll('[data-vellum-id*="-label-g"] text');
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i];
+      if (t.closest("[data-key]")) continue;
+      let x = parseFloat(t.getAttribute("x") || ""), y = parseFloat(t.getAttribute("y") || "");
+      if (!isFinite(x) || !isFinite(y)) continue;
+      const tr = (t.getAttribute("transform") || "").trim();
+      if (tr) {
+        const m = parseTransformList(tr);
+        if (!m) continue;
+        const p = applyAffine6(m, x, y);
+        x = p.x; y = p.y;
+      }
+      const c = Math.floor(x / CELL) + "," + Math.floor(y / CELL);
+      (grid[c] || (grid[c] = [])).push({ x: x, y: y, layer: layerOf(t), text: (t.textContent || "").trim() });
+    }
+    for (let i = 0; i < ws.elements.length; i++) {
+      const e = ws.elements[i];
+      if (e.mark !== "roundrect" || !hasBbox(e) || !isTiplessLabel(ws.meta[e.key], e.key) || e.key in out) continue;
+      const nodes = ws.nodesByKey[e.key];
+      const layer = nodes && nodes.length ? layerOf(nodes[0]) : "";
+      const x0 = Math.min(e.x0, e.x1), x1 = Math.max(e.x0, e.x1), y0 = Math.min(e.y0, e.y1), y1 = Math.max(e.y0, e.y1);
+      let found: string | null = null;
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL) && found == null; cx++) {
+        for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL) && found == null; cy++) {
+          const b = grid[cx + "," + cy];
+          if (!b) continue;
+          for (let j = 0; j < b.length; j++) {
+            const q = b[j];
+            if (q.layer === layer && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) { found = q.text; break; }
+          }
+        }
+      }
+      if (found != null) out[e.key] = found;
+    }
+    return out;
   }
 
   // The label plus current selection state, for a spoken announcement.
@@ -122,12 +205,17 @@ export function a11yFeature(
       const k = ws.elements[i].key;
       if (seen[k]) continue;
       seen[k] = true;
+      const desc = a11yLabel(k);
+      // A tip-less label is listed by its text, not its made-up key, or not
+      // at all when its text can't be found (VW-95).
+      const tipless = isTiplessLabel(ws.meta[k], k);
+      if (tipless && !desc) continue;
       const tr = document.createElement("tr");
       const th = document.createElement("th");
       th.setAttribute("scope", "row");
-      th.textContent = k;
+      th.textContent = tipless ? desc : k;
       const td = document.createElement("td");
-      td.textContent = a11yLabel(k);
+      td.textContent = desc;
       tr.appendChild(th);
       tr.appendChild(td);
       tbl.appendChild(tr);
@@ -143,6 +231,8 @@ export function a11yFeature(
   function setupA11y(): void {
     ws.focusables = [];
     ws.focusIdx = -1;
+    textCache = {};
+    boxTexts = null;
     if (!ws.opts.a11y || !ws.svgEl) {
       buildDataTable(); // (a no-op when a11y is off — also clears a stale table)
       return;
@@ -194,10 +284,12 @@ export function a11yFeature(
       const nodes = ws.nodesByKey[k];
       if (!nodes || !nodes.length) continue;
       seen[k] = true;
+      const label = a11yLabel(k);
+      if (!label) continue; // a tip-less label whose text can't be found (VW-95)
       const node = nodes[0];
       node.setAttribute("role", "graphics-symbol");
       node.setAttribute("tabindex", "-1");
-      node.setAttribute("aria-label", a11yLabel(k));
+      node.setAttribute("aria-label", label);
       node.addEventListener("focus", onMarkFocus as EventListener);
       node.addEventListener("blur", onMarkBlur as EventListener);
       ws.focusables.push({ key: k, node });

@@ -1,7 +1,7 @@
 // Small DOM helpers: data-key / data-vellum-id lookup from an event target, the
 // provenance source-table resolver, a file download, and the drag threshold.
 
-import type { Provenance } from "./types";
+import type { ElemMeta, Provenance } from "./types";
 
 export function keyOf(target: EventTarget | null): string | null {
   const el = target as Element | null;
@@ -54,6 +54,14 @@ export function download(blob: Blob, name: string): void {
 // to a reader (VW-93).
 export function isAutoKey(k: string): boolean {
   return /(^|:)p\d+-\d+:l\d+:\d+$/.test(k);
+}
+
+// A label with no tooltip and no `data_id`, only vellumplot's made-up key: a
+// text mark (VW-93) or a `mark_label()` box (keyed on its round rect, VW-96).
+// It means nothing as a key: hover and click pass through it to the mark
+// beneath, it shows no tooltip of its own, and a screen reader reads its text.
+export function isTiplessLabel(m: ElemMeta | null | undefined, k: string): boolean {
+  return m != null && (m.mark === "text" || m.mark === "roundrect") && !m.tooltip && isAutoKey(k);
 }
 
 export const DRAG_THRESHOLD = 3; // px before a mousedown becomes a drag (vs a click)

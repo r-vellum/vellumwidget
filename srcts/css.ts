@@ -26,6 +26,10 @@ export const VELLUMWIDGET_CSS = `
 .vellumwidget-root.vellumwidget-mode-pan .vellumwidget-svg-holder svg { cursor: grab; }
 .vellumwidget-root.vellumwidget-panning .vellumwidget-svg-holder svg { cursor: grabbing; }
 .vellumwidget-root [data-key] { cursor: pointer; }
+/* A mark_label()'s text is drawn unkeyed over its keyed box ("layer-<n>-label-g<k>"
+   groups): let the pointer through to the box, so a click on the text reaches
+   the label (or, for a tip-less one, the mark beneath it, VW-97). */
+.vellumwidget-root [data-vellum-id^="layer-"][data-vellum-id*="-label-g"] text:not([data-key]) { pointer-events: none; }
 [data-key].vellumwidget-filtered { display: none; }
 /* Legend click-to-hide / -mute (independent of the crosstalk cross-filter above,
    so the two never clobber each other). hidden removes the series' marks; muted

@@ -197,6 +197,87 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     "VW-93: vellumplot's made-up keys are told from data_ids");
 }
 
+// VW-95 / VW-96: a tip-less auto-keyed label reads its own text to a screen
+// reader: a text mark's own text, a label box the unkeyed text anchored in it
+// (from the SVG's coordinates: jsdom has no layout, as a hidden widget). A box
+// whose text can't be found is left out of the traversal and the data table.
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-rect-g1"><path data-key="p1-1:l1:1" d="M1 1h9v9z"/></g>' +
+      '<g data-vellum-id="layer-2-text-g2"><text data-key="p1-1:l2:1" x="5" y="5">42</text></g>' +
+      '<g data-vellum-id="layer-3-label-g3"><path data-key="p1-1:l3:1" d="M20 1h9v9z"/><path data-key="p1-1:l3:2" d="M40 1h9v9z"/></g>' +
+      '<g data-vellum-id="layer-3-label-g4"><text x="4" y="5" transform="matrix(1 0 0 1 20 0)">b</text>' +
+      '<text x="44" y="25">far</text></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "rect", tooltip: "bar a", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "p1-1:l2:1", mark: "text", x0: 3, y0: 3, x1: 7, y1: 7 },
+      { key: "p1-1:l3:1", mark: "roundrect", x0: 20, y0: 1, x1: 29, y1: 10 },
+      { key: "p1-1:l3:2", mark: "roundrect", x0: 40, y0: 1, x1: 49, y1: 10 }
+    ],
+    options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
+  });
+  const txt = e.querySelector('[data-key="p1-1:l2:1"]');
+  ok(txt.getAttribute("aria-label") === "42", "VW-95: a tip-less text mark is named by its text (" + txt.getAttribute("aria-label") + ")");
+  const box = e.querySelector('[data-key="p1-1:l3:1"]');
+  ok(box.getAttribute("aria-label") === "b", "VW-96: a label box is named by the text anchored in it, through its transform (" + box.getAttribute("aria-label") + ")");
+  const lost = e.querySelector('[data-key="p1-1:l3:2"]');
+  ok(!lost.hasAttribute("aria-label") && !lost.hasAttribute("tabindex"),
+    "VW-96: a label box whose text can't be found gets no key for a name and is not focusable");
+  const ths = [].map.call(e.querySelectorAll("table.vellumwidget-data-table th[scope=row]"), (t) => t.textContent);
+  ok(JSON.stringify(ths) === JSON.stringify(["p1-1:l1:1", "42", "b"]),
+    "VW-95: the data table lists a tip-less label by its text and never by its made-up key (" + JSON.stringify(ths) + ")");
+}
+
+// VW-100: the re-ticker writes its labels as the plot's labeller did, or keeps
+// the static ticks when it can't.
+{
+  const TK = window.__vellumwidgetTest;
+  const axb = (breaks, labels) => ({ type: "continuous", transform: "identity", data_lo: Math.min.apply(null, breaks) - 1,
+    data_hi: Math.max.apply(null, breaks) + 1, native_lo: Math.min.apply(null, breaks) - 1, native_hi: Math.max.apply(null, breaks) + 1,
+    breaks: breaks, labels: labels });
+  const ax = (labels) => axb([2, 3, 4, 5], labels);
+  const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const plain = TK.labelFormat(ax(["2", "3", "4", "5"]));
+  ok(plain && plain.mult === 1 && !plain.prefix && !plain.suffix && !plain.comma, "VW-100: default labels are plain");
+  const pct = TK.labelFormat(axb([0.2, 0.3, 0.4], ["20%", "30%", "40%"]));
+  ok(pct && pct.mult === 100 && pct.suffix === "%" && !pct.intOnly, "VW-100: a percent labeller is found (" + JSON.stringify(pct) + ")");
+  ok(TK.labelFormat(ax(["a", "b", "c", "d"])) === null, "VW-100: a labeller with no numbers can't be reproduced");
+  ok(TK.labelFormat(ax(["2", "3", "5", "4"])) === null, "VW-100: labels that are not their breaks can't be reproduced");
+  const dol = axb([0.2, 0.3, 0.4, 0.5], ["$0.2", "$0.3", "$0.4", "$0.5"]);
+  ok(lab(dol, 0.2, 0.3).every((l) => /^\$0\.\d+$/.test(l)) && lab(dol, 0.2, 0.3).length > 2,
+    "VW-100: re-ticked labels keep a prefix (" + lab(dol, 0.2, 0.3) + ")");
+  const t = axb([0.2, 0.3, 0.4, 0.5], ["0.2 t", "0.3 t", "0.4 t", "0.5 t"]);
+  ok(same(lab(t, 0.2, 0.3), ["0.2 t", "0.22 t", "0.24 t", "0.26 t", "0.28 t", "0.3 t"]),
+    "VW-100: re-ticked labels keep a suffix (" + lab(t, 0.2, 0.3) + ")");
+  ok(same(lab(ax(["2,000", "3,000", "4,000", "5,000"]), 2, 3).slice(0, 2), ["2,000", "2,200"]),
+    "VW-100: a scaled labeller with thousands commas is carried");
+  ok(same(lab(ax(["a", "b", "c", "d"]), 1.5, 4.5), ["a", "b", "c"]),
+    "VW-100: an unreproducible labeller keeps the static ticks in view");
+  // review: European separators can't be read for sure -> static ticks
+  ok(TK.labelFormat(axb([0, 1000, 2000, 3000], ["0", "1.000", "2.000", "3.000"])) === null,
+    "VW-100: '1.000' for a thousand (big.mark '.') is not read as one");
+  ok(TK.labelFormat(axb([0, 0.25, 0.5, 0.75, 1], ["0,000", "0,250", "0,500", "0,750", "1,000"])) === null,
+    "VW-100: '0,250' (decimal mark ',') is not read as 250");
+  // integer-coded breaks under a word stay on whole numbers
+  const q = axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"]);
+  ok(same(lab(q, 1.5, 3.5), ["Q2", "Q3"]) && same(lab(q, 1.8, 2.2), ["Q2"]),
+    "VW-100: 'Q1'..'Q4' re-tick on whole numbers (" + lab(q, 1.5, 3.5) + " / " + lab(q, 1.8, 2.2) + ")");
+  ok(same(lab(axb([1, 2, 3], ["Week 1", "Week 2", "Week 3"]), 2.5, 3.7), ["Week 3"]), "VW-100: 'Week 3', never 'Week 3.6'");
+  // a dollar labeller across zero ("-$4") and a fixed number of decimals
+  const sd = axb([-4, 0, 4], ["-$4", "$0", "$4"]);
+  ok(TK.labelFormat(sd) && same(lab(sd, -3, 3).filter((l) => l.charAt(0) === "-").slice(0, 1), ["-$3"]),
+    "VW-100: label_dollar's sign before the prefix (" + lab(sd, -3, 3) + ")");
+  const cents = axb([0.5, 1, 1.5], ["$0.50", "$1.00", "$1.50"]);
+  ok(same(lab(cents, 0.5, 1), ["$0.50", "$0.60", "$0.70", "$0.80", "$0.90", "$1.00"]), "VW-100: cents keep two decimals (" + lab(cents, 0.5, 1) + ")");
+  // the unicode minus is kept
+  const um = axb([-0.2, 0, 0.2], ["\u22120.2", "0.0", "0.2"]);
+  ok(lab(um, -0.2, 0).some((l) => l.charAt(0) === "\u2212") && !lab(um, -0.2, 0).some((l) => l.charAt(0) === "-"),
+    "VW-100: a unicode minus stays (" + lab(um, -0.2, 0) + ")");
+}
+
 // ===================== Phase 4: geometry helpers (pure) =====================
 const T = window.__vellumwidgetTest;
 ok(!!T, "pure geometry helpers exposed for testing");

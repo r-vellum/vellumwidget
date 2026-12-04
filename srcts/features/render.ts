@@ -215,7 +215,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
   function wire(svg: SVGSVGElement): void {
     // Pointer events cover mouse + touch + pen in one path.
     svg.addEventListener("pointermove", ws.fx.onHoverMove);
-    svg.addEventListener("pointerleave", ws.fx.clearHover);
+    svg.addEventListener("pointerleave", ws.fx.onHoverLeave);
     svg.addEventListener("pointerdown", ws.fx.onDown);
     svg.addEventListener("click", ws.fx.onClick);
     svg.addEventListener("dblclick", ws.fx.onDblClick);

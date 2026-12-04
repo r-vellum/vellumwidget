@@ -1,8 +1,9 @@
 // Pointer interaction: hover, brush / lasso / pan drags, touch pinch-zoom,
 // click, double click, wheel and keyboard.
 
-import { DRAG_THRESHOLD, isAutoKey, keyOf, shownKey } from "../dom";
+import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey } from "../dom";
 import { SVGNS } from "./constants";
+import { hasBbox } from "../geometry";
 import { polyBounds } from "../spatial";
 import type { WidgetFns, WidgetState } from "../state";
 import type { Bbox } from "../types";
@@ -12,7 +13,7 @@ export function pointerFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "clearLasso" | "onHoverMove" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
+  "clearLasso" | "onHoverMove" | "onHoverLeave" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
 > {
   // The key the hover, click and brush inputs report for a mark (VW-80): in a
   // composition its join (the data_id without the cell's key prefix, as
@@ -27,11 +28,32 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
-  // A text mark with no tooltip and no `data_id`, only vellumplot's made-up
-  // key (VW-93). A text mark with a `data_id` is a mark like any other.
+  // A label with no tooltip and no `data_id`, only vellumplot's made-up key
+  // (VW-93, VW-96). A label with a `data_id` is a mark like any other.
   function tiplessText(k: string): boolean {
+    return isTiplessLabel(ws.meta[k], k);
+  }
+
+  // The mark a tip-less label at client (x, y) passes the pointer through to:
+  // the topmost other mark whose shape holds the point (a bar under its value
+  // label), or the label itself over nothing. Hover and click both go
+  // through it (VW-93, VW-97).
+  function passThrough(k: string, clientX: number, clientY: number): string {
+    if (!tiplessText(k)) return k;
+    const u = ws.fx.clientToScene(clientX, clientY);
+    const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
+    return under != null ? under : k;
+  }
+
+  // The same for the keyboard: a focused tip-less label acts on the mark
+  // under its centre, so Enter selects the bar a click on its value label
+  // selects (VW-97); over nothing, the label itself.
+  function keyThrough(k: string): string {
+    if (!tiplessText(k)) return k;
     const m = ws.meta[k];
-    return m != null && m.mark === "text" && !m.tooltip && isAutoKey(k);
+    if (!m || !hasBbox(m)) return k;
+    const under = ws.fx.markUnder((m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2, (q) => tiplessText(q) || ws.fx.inert(q));
+    return under != null ? under : k;
   }
 
   // A legend swatch ("legend:<aes>:<value>", or any element carrying
@@ -159,11 +181,7 @@ export function pointerFeature(
     // mark it is drawn over (a bar under its value label), whose tooltip it
     // used to hide behind its own key (VW-93). Over nothing, it is hovered,
     // with no tooltip.
-    if (k != null && tiplessText(k)) {
-      const u = ws.fx.clientToScene(clientX, clientY);
-      const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
-      if (under != null) k = under;
-    }
+    if (k != null) k = passThrough(k, clientX, clientY);
     if (k == null) {
       ws.fx.clearHover(); // emits hover = null
       return;
@@ -244,6 +262,16 @@ export function pointerFeature(
       else seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8); // ~2% of the view width
       hoverAt(seed, cx, cy);
     });
+  }
+
+  // The pointer left the svg: drop any pending per-frame lookup (a tip-less
+  // label's pass-through or the open-space scan), which would otherwise run
+  // after the leave and hover a mark again for a frame (VW-99), then clear.
+  function onHoverLeave(): void {
+    if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
+    ws.hoverRAF = 0;
+    passPending = false;
+    ws.fx.clearHover();
   }
 
   // Drag move/up are bound to `window` only for the lifetime of a press (added
@@ -434,6 +462,17 @@ export function pointerFeature(
       k = ws.fx.nearestKeyAt(u.x, u.y, rad);
       if (k != null && ws.fx.inert(k)) k = null; // don't click-snap to a hidden/filtered mark
     }
+    // A tip-less label selects the mark it is drawn over, as it hovers it
+    // (VW-97); over nothing it is clicked itself.
+    let target: EventTarget | null = ev.target;
+    if (k != null) {
+      const via = passThrough(k, ev.clientX, ev.clientY);
+      if (via !== k) {
+        const ns = ws.nodesByKey[via];
+        if (ns && ns.length) target = ns[0]; // click-to-source reads the mark beneath
+        k = via;
+      }
+    }
     // A legend swatch whose whole series is filtered out does nothing (VW-67).
     if (k != null && ws.emptySwatchSet[k]) return;
     // A click is a discrete event (fires every time, even on the same mark);
@@ -447,7 +486,7 @@ export function pointerFeature(
     // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
     // inspect_source(); a no-op otherwise and on empty space / in raster mode
     // (no per-element node to read the id from).
-    if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(ev.target);
+    if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(target);
     // A legend swatch under the hide/mute policy toggles its series instead of
     // selecting it, once the double-click window has passed (VW-89). The
     // second click of a double-click (detail >= 2) is left for onDblClick to
@@ -519,8 +558,9 @@ export function pointerFeature(
           ws.fx.legendToggle(series);
           ws.fx.announce(ws.fx.a11yLabel(k) + (ws.legendOff[series] ? ", hidden" : ", shown"));
         } else {
-          if (ws.opts.select) ws.fx.toggleSelect(k);
-          ws.fx.announce(ws.fx.a11yLabel(k) + (ws.selected[k] ? ", selected" : ", not selected"));
+          const sk = keyThrough(k);
+          if (ws.opts.select) ws.fx.toggleSelect(sk);
+          ws.fx.announce(ws.fx.a11yLabel(sk) + (ws.selected[sk] ? ", selected" : ", not selected"));
         }
         ev.preventDefault();
         return;
@@ -558,5 +598,5 @@ export function pointerFeature(
     }
   }
 
-  return { clearLasso, onHoverMove, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
+  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
 }
