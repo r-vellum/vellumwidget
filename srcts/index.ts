@@ -12,7 +12,7 @@
 // same coordinates drive rendering, brushing, and nearest-mark queries.
 
 import { ensureStyle } from "./css";
-import { sourceTable } from "./dom";
+import { isAutoKey, sourceTable } from "./dom";
 import { decodeBbox, decodeKeys, decodeRowKeys, dlColumn, normalizeElements, normalizePanels } from "./elements";
 import { decodeDisplayList, fillBboxes, tracePoint, traceShape } from "./dlist";
 import { a11yFeature } from "./features/a11y";
@@ -109,6 +109,8 @@ HTMLWidgets.widget({
       // (jsdom has no layout, so client->user coordinate mapping is degenerate).
       _test: {
         nearestKeyAt: ws.fx.nearestKeyAt,
+        markUnder: ws.fx.markUnder,
+        meta: function (k: string) { return ws.meta[k] || null; },
         brushKeysIn: ws.fx.brushKeysIn,
         indexSize: function () { return ws.spatialIndex ? ws.spatialIndex.numItems : 0; },
         // True-geometry picking (WI-3): whether the payload carried geometry, and
@@ -287,6 +289,7 @@ registerProxyHandler();
 
 // Test seam: expose the pure helpers for the headless behaviour suite.
 (window as unknown as { __vellumwidgetTest?: unknown }).__vellumwidgetTest = {
+  isAutoKey,
   rectsIntersect,
   distToBbox,
   distToSegment2,

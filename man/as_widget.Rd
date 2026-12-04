@@ -81,6 +81,9 @@ again to restore all) — the reflexive legend interaction in plotly / ECharts /
 Highcharts. \code{"mute"} is the same but dims the series instead of removing it
 (its layout is kept). A single click toggles once the double-click window
 (300 ms) has passed, so a double-click never hides the series it isolates.
+A slower double-click (an operating system may allow up to about 500 ms)
+still isolates the series, but the first click's toggle runs first, so
+the series disappears for a moment before it is isolated.
 Hovering a swatch still highlights its series under every
 policy. Applies only where the plot draws an interactive legend (a discrete
 \code{color} / \code{shape} scale in \code{vellumplot}). In Shiny, \verb{input$<id>_click} and

@@ -2,7 +2,7 @@
 // tooltip (placement, delay, sticky).
 
 import { SVGNS, TIP_MULTI_CAP } from "./constants";
-import { shownKey } from "../dom";
+import { isAutoKey, shownKey } from "../dom";
 import { hasBbox } from "../geometry";
 import type { WidgetFns, WidgetState } from "../state";
 import { sanitizeTip } from "../tooltip";
@@ -216,19 +216,33 @@ export function hoverFeature(
     }
   }
 
-  function showTip(clientX: number, clientY: number, k: string): void {
+  // A mark's tooltip text: its own tooltip, or else its key as people see it.
+  // A text mark keyed only by vellumplot's made-up key has no key fallback
+  // (VW-93): a value label showed "p1-1:l2:3". One with a `data_id` shows it.
+  function tipText(k: string): string | null {
     const m = ws.meta[k];
-    revealTip(() => { ws.tip.innerHTML = sanitizeTip((m && m.tooltip) || shownKey(k)); }, clientX, clientY, k);
+    if (m && m.tooltip) return m.tooltip;
+    if (m && m.mark === "text" && isAutoKey(k)) return null;
+    return shownKey(k);
+  }
+
+  function showTip(clientX: number, clientY: number, k: string): void {
+    const t = tipText(k);
+    if (t == null) { hideTip(); return; }
+    revealTip(() => { ws.tip.innerHTML = sanitizeTip(t); }, clientX, clientY, k);
   }
 
   function showTipMulti(clientX: number, clientY: number, keys: string[]): void {
+    const tips: string[] = [];
+    for (let i = 0; i < keys.length; i++) {
+      const t = tipText(keys[i]);
+      if (t != null) tips.push(t);
+    }
+    if (!tips.length) { hideTip(); return; }
     revealTip(() => {
       const rows: string[] = [];
-      for (let i = 0; i < keys.length && rows.length < TIP_MULTI_CAP; i++) {
-        const m = ws.meta[keys[i]];
-        rows.push(sanitizeTip((m && m.tooltip) || shownKey(keys[i])));
-      }
-      if (keys.length > TIP_MULTI_CAP) rows.push("…");
+      for (let i = 0; i < tips.length && rows.length < TIP_MULTI_CAP; i++) rows.push(sanitizeTip(tips[i]));
+      if (tips.length > TIP_MULTI_CAP) rows.push("…");
       ws.tip.innerHTML = rows.join("<br>");
     }, clientX, clientY, keys[0] || null);
   }

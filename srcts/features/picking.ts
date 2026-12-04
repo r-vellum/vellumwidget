@@ -18,7 +18,7 @@ export function pickingFeature(
 ): Pick<
   WidgetFns,
   "buildSpatialIndex" | "buildGeometry" | "distToElem" | "buildHoverAxis" | "nearestAxisKey"
-  | "columnKeys" | "nearestKeyAt" | "brushKeysIn" | "lassoKeysIn" | "brushSelectable" | "constBox"
+  | "columnKeys" | "nearestKeyAt" | "markUnder" | "brushKeysIn" | "lassoKeysIn" | "brushSelectable" | "constBox"
 > {
   // --- spatial index (nearest / brush) ---
   // Rebuild the Flatbush index from the current elements' bboxes. Only bboxed
@@ -320,6 +320,21 @@ export function pickingFeature(
     return best;
   }
 
+  // The key of the topmost mark (last in paint order) whose shape holds the
+  // scene point (x, y), skipping the keys `skip` rejects; null when none does.
+  // A text label without a tooltip passes the hover through to what it is
+  // drawn over (VW-93).
+  function markUnder(x: number, y: number, skip: (k: string) => boolean): string | null {
+    const eids = candidates({ x0: x, y0: y, x1: x, y1: y });
+    for (let i = eids.length - 1; i >= 0; i--) {
+      const e = ws.elements[eids[i]];
+      if (skip(e.key)) continue;
+      if (e.source != null && !ws.geomByKey[e.key]) continue; // an edge known only by its box
+      if (distToElem(x, y, e) <= 0) return e.key;
+    }
+    return null;
+  }
+
   // Whether a constant-size mark's box can reach past its record box: a panel
   // zoomed out below 1x grows it (VW-47), so the index, built on the record
   // boxes, can no longer prefilter a brush or lasso.
@@ -393,5 +408,5 @@ export function pickingFeature(
     return dropPartialSeries(ws.elements, keys, inside);
   }
 
-  return { buildSpatialIndex, buildGeometry, distToElem, buildHoverAxis, nearestAxisKey, columnKeys, nearestKeyAt, brushKeysIn, lassoKeysIn, brushSelectable, constBox };
+  return { buildSpatialIndex, buildGeometry, distToElem, buildHoverAxis, nearestAxisKey, columnKeys, nearestKeyAt, markUnder, brushKeysIn, lassoKeysIn, brushSelectable, constBox };
 }

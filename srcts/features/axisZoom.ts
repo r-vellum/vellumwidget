@@ -32,6 +32,8 @@ export function axisZoomFeature(
       const g = ws.azPanels[i].grid;
       if (g && g.parentNode) g.parentNode.removeChild(g);
     }
+    for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
+    margs = [];
     ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
     if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
     // Raster mode zooms by axis only with the split render's mark layer inside
@@ -75,6 +77,7 @@ export function axisZoomFeature(
     ws.azPanels = found;
     ws.panGroup = found[0].pan;
     ws.axisZoomActive = true;
+    findMarginals();
     scrapeAxisStyle();
     for (let i = 0; i < found.length; i++) scrapePanelGrid(found[i]);
     scrapeAxisAnchors();
@@ -118,6 +121,71 @@ export function axisZoomFeature(
       const m = ws.azPanels[i].mirror; // the above-marks layer zooms with the panel
       if (m) { m.setAttribute("transform", ws.fx.fmtPan(t)); setPanScaleVars(m, t); }
     }
+    // A marginal strip follows its panel along the axis it shares (VW-94).
+    for (let i = 0; i < margs.length; i++) {
+      const t = ws.fx.azT(margs[i].a);
+      const u: PanTransform = margs[i].axis === "x"
+        ? { sx: t.sx, sy: 1, tx: t.tx, ty: 0 }
+        : { sx: 1, sy: t.sy, tx: 0, ty: t.ty };
+      margs[i].g.setAttribute("transform", ws.fx.fmtPan(u));
+      setPanScaleVars(margs[i].g, u);
+    }
+  }
+
+  // The marginal strips of a marginal plot (VW-94): vellumplot draws each in
+  // its own clipped viewport ("marginal-top", "cell-1-marginal-right"), with
+  // no pan group, sharing the x (top/bottom) or y (left/right) scale of the
+  // panel in its scope ("cell-1-panel-1-1" for "cell-1-marginal-right"). Each
+  // strip's content, inside its clip, is wrapped in a group that axis zoom
+  // moves along that one axis, so the strip stays lined up with the panel and
+  // its clip keeps it in place. In the base svg and in the above-marks layer.
+  let margs: { g: SVGGElement; axis: "x" | "y"; a: AzPanel }[] = [];
+  const MARGINAL_RE = /^(.*?)marginal-(top|bottom|left|right)$/;
+  function findMarginals(): void {
+    const roots = [ws.svgEl, ws.aboveEl];
+    for (let r = 0; r < roots.length; r++) {
+      const root = roots[r];
+      if (!root) continue;
+      const strips = root.querySelectorAll("[data-vellum-panel]");
+      for (let i = 0; i < strips.length; i++) {
+        const m = MARGINAL_RE.exec(strips[i].getAttribute("data-vellum-panel") || "");
+        if (!m) continue;
+        const scope = m[1];
+        let a: AzPanel | null = null;
+        for (let j = 0; j < ws.azPanels.length && !a; j++) {
+          const nm = ws.azPanels[j].p.name;
+          if (nm.lastIndexOf(scope, 0) === 0 && /^panel-\d+-\d+$/.test(nm.slice(scope.length))) a = ws.azPanels[j];
+        }
+        if (!a) continue;
+        // The content sits inside the strip's clip groups: one for a density,
+        // one per bar for a histogram, each clipped to the strip. Wrap the
+        // content of every outermost clip group, so the clips stay put (once:
+        // a later setup reuses the wrappers). A strip with no clip group is
+        // wrapped whole.
+        const axis: "x" | "y" = m[2] === "top" || m[2] === "bottom" ? "x" : "y";
+        const all = strips[i].querySelectorAll("[clip-path]");
+        const clips: Element[] = [];
+        for (let c = 0; c < all.length; c++) {
+          const up = all[c].parentElement ? all[c].parentElement!.closest("[clip-path]") : null;
+          if (!up || !strips[i].contains(up)) clips.push(all[c]);
+        }
+        if (!clips.length) clips.push(strips[i]);
+        for (let c = 0; c < clips.length; c++) margs.push({ g: marginalWrap(clips[c]), axis: axis, a: a });
+      }
+    }
+  }
+
+  // `clip`'s content wrapped in one `g.vellumwidget-marginal-pan` (the one
+  // already there when set up before).
+  function marginalWrap(clip: Element): SVGGElement {
+    for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.classList.contains("vellumwidget-marginal-pan")) return c as SVGGElement;
+    }
+    const g = document.createElementNS(SVGNS, "g") as SVGGElement;
+    g.setAttribute("class", "vellumwidget-marginal-pan");
+    while (clip.firstChild) g.appendChild(clip.firstChild);
+    clip.appendChild(g);
+    return g;
   }
 
   // The inverse of the pan-group scale, published as CSS custom properties so
@@ -188,6 +256,7 @@ export function axisZoomFeature(
       constantFurnitureIn(a.pan);
       if (a.mirror) constantFurnitureIn(a.mirror);
     }
+    for (let i = 0; i < margs.length; i++) constantFurnitureIn(margs[i].g);
   }
 
   const SHAPES: Record<string, boolean> = { path: true, line: true, polyline: true, polygon: true, rect: true, circle: true, ellipse: true };

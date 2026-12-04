@@ -10,6 +10,23 @@
 
 ## Bug fixes
 
+* A text mark with neither a tooltip nor a `data_id` no longer shows the key
+  vellumplot made up for it (`"p1-1:l2:3"`) as its tooltip (VW-93). Hovering
+  such a value label drawn over a bar now hovers the bar, with the bar's
+  tooltip and `input$<id>_hover`, where the label used to hide it; one over
+  nothing is still hovered, with no tooltip. A text mark with a `data_id`,
+  and every other mark, still shows its key when it has no tooltip.
+
+* A marginal plot's strips (`vellumplot::add_marginal()`) follow the panel's
+  axis zoom along the axis they share: the top strip pans and zooms in x
+  with the panel and the right strip in y, each still clipped to its strip.
+  They used to stay put while the panel zoomed (VW-94).
+
+* In raster mode, a plot with no keyed marks (no tooltip, `data_id` or
+  selection) zooms by axis like any other: its axes re-tick and the titles
+  and legend stay put. Its mark layer had nowhere to go, so wheel zoom fell
+  back to zooming the whole scene, axes and legend included (VW-94).
+
 * Shiny inputs arrive with their arrays as vectors, as `?vellumwidget-shiny`
   documents (VW-85). Shiny leaves an input's nested arrays as lists, so
   `input$<id>_brush$keys`, `$interval$x` and each `$intervals[[i]]$x` came
@@ -210,6 +227,10 @@
   image or a video (VW-70).
 
 ## Documentation
+
+* `?as_widget`'s `legend_click` says what a double-click slower than the
+  300 ms window does: it still isolates the series, but the series is hidden
+  for a moment first (VW-94).
 
 * `render_options()`: the `mode =` notes no longer say that gradients and
   grouped marks show conditions and filters only in the detail tier (the
