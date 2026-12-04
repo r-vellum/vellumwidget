@@ -157,22 +157,35 @@ export function axisZoomFeature(
           if (nm.lastIndexOf(scope, 0) === 0 && /^panel-\d+-\d+$/.test(nm.slice(scope.length))) a = ws.azPanels[j];
         }
         if (!a) continue;
-        // The content sits inside the strip's clip group; wrap it there (once:
-        // a later setup reuses the wrapper).
-        const clip = strips[i].querySelector("[clip-path]") || strips[i];
-        let g: SVGGElement | null = null;
-        for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
-          if (c.classList.contains("vellumwidget-marginal-pan")) g = c as SVGGElement;
+        // The content sits inside the strip's clip groups: one for a density,
+        // one per bar for a histogram, each clipped to the strip. Wrap the
+        // content of every outermost clip group, so the clips stay put (once:
+        // a later setup reuses the wrappers). A strip with no clip group is
+        // wrapped whole.
+        const axis: "x" | "y" = m[2] === "top" || m[2] === "bottom" ? "x" : "y";
+        const all = strips[i].querySelectorAll("[clip-path]");
+        const clips: Element[] = [];
+        for (let c = 0; c < all.length; c++) {
+          const up = all[c].parentElement ? all[c].parentElement!.closest("[clip-path]") : null;
+          if (!up || !strips[i].contains(up)) clips.push(all[c]);
         }
-        if (!g) {
-          g = document.createElementNS(SVGNS, "g") as SVGGElement;
-          g.setAttribute("class", "vellumwidget-marginal-pan");
-          while (clip.firstChild) g.appendChild(clip.firstChild);
-          clip.appendChild(g);
-        }
-        margs.push({ g: g, axis: m[2] === "top" || m[2] === "bottom" ? "x" : "y", a: a });
+        if (!clips.length) clips.push(strips[i]);
+        for (let c = 0; c < clips.length; c++) margs.push({ g: marginalWrap(clips[c]), axis: axis, a: a });
       }
     }
+  }
+
+  // `clip`'s content wrapped in one `g.vellumwidget-marginal-pan` (the one
+  // already there when set up before).
+  function marginalWrap(clip: Element): SVGGElement {
+    for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.classList.contains("vellumwidget-marginal-pan")) return c as SVGGElement;
+    }
+    const g = document.createElementNS(SVGNS, "g") as SVGGElement;
+    g.setAttribute("class", "vellumwidget-marginal-pan");
+    while (clip.firstChild) g.appendChild(clip.firstChild);
+    clip.appendChild(g);
+    return g;
   }
 
   // The inverse of the pan-group scale, published as CSS custom properties so

@@ -157,11 +157,14 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
       '<path data-key="bar1" d="M10 10h20v80h-20z"/>' +
       '<text data-key="p1-1:l2:1" x="12" y="50">3</text>' +
-      '<text data-key="p1-1:l2:2" x="60" y="50">5</text></svg>',
+      '<text data-key="p1-1:l2:2" x="60" y="50">5</text>' +
+      '<text data-key="lab3" x="14" y="70">c</text></svg>',
     elements: [
       { key: "bar1", mark: "rect", tooltip: "Bar one", x0: 10, y0: 10, x1: 30, y1: 90 },
       { key: "p1-1:l2:1", mark: "text", x0: 12, y0: 44, x1: 20, y1: 52 },
-      { key: "p1-1:l2:2", mark: "text", x0: 60, y0: 44, x1: 68, y1: 52 }
+      { key: "p1-1:l2:2", mark: "text", x0: 60, y0: 44, x1: 68, y1: 52 },
+      // a label with a data_id (its own key): a mark like any other
+      { key: "lab3", mark: "text", x0: 14, y0: 64, x1: 22, y1: 72 }
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
   });
@@ -183,6 +186,15 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(t93.textContent !== "p1-1:l2:2", "VW-93: its key is never the tooltip");
   ok(e.querySelector('[data-key="p1-1:l2:2"]').classList.contains("vellumwidget-hl"),
     "VW-93: the label itself is still hovered");
+  hover93("lab3", 18, 68);
+  ok(t93.textContent === "lab3" && t93.classList.contains("vellumwidget-show"),
+    "VW-93: a label with a data_id shows its key, as before (" + t93.textContent + ")");
+  ok(e.querySelector('[data-key="lab3"]').classList.contains("vellumwidget-hl") &&
+    !e.querySelector('[data-key="bar1"]').classList.contains("vellumwidget-hl"),
+    "VW-93: a label with a data_id is hovered itself, over the bar");
+  const TK = window.__vellumwidgetTest;
+  ok(TK.isAutoKey("p1-1:l2:3") && TK.isAutoKey("cell-2:p1-1:l1:4") && !TK.isAutoKey("lab3") && !TK.isAutoKey("p1"),
+    "VW-93: vellumplot's made-up keys are told from data_ids");
 }
 
 // ===================== Phase 4: geometry helpers (pure) =====================

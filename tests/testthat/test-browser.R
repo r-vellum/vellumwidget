@@ -1596,43 +1596,53 @@ test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marg
 test_that("VW-94: marginal strips follow their panel's axis zoom", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
-  p <- vellumplot::vplot(mt) |>
-    vellumplot::mark_point(x = wt, y = mpg, data_id = id) |>
-    vellumplot::add_marginal()
-  for (mode in c("svg", "raster")) {
-    w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
-    b <- open_widget(w)
-    ev <- function(js) b$Runtime$evaluate(js)$result$value
-    expect_true(
-      ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
-      label = mode
-    )
-    wheel_in(b, round(panel_rect(b)))
-    tf <- function(sel) {
-      ev(sprintf(
-        "(function(){var g=document.querySelector('#w1 svg [data-vellum-%s] .vellumwidget-marginal-pan');return g?g.getAttribute('transform')||'':'none'})()",
-        sel
+  base <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = id)
+  # a histogram draws each bar in its own clip group: every bar moves
+  for (type in c("density", "histogram")) {
+    p <- vellumplot::add_marginal(base, type = type)
+    for (mode in c("svg", "raster")) {
+      lab <- paste(type, mode)
+      w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
+      b <- open_widget(w)
+      ev <- function(js) b$Runtime$evaluate(js)$result$value
+      expect_true(
+        ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
+        label = lab
+      )
+      wheel_in(b, round(panel_rect(b)))
+      num <- function(t) {
+        as.numeric(strsplit(gsub("matrix\\(|\\)", "", t), " ")[[1]])
+      }
+      # the transforms of every drawn piece of a strip, and whether each sits
+      # in a moved wrapper inside its clip group
+      strip <- function(side) {
+        jsonlite::fromJSON(ev(sprintf(
+          "(function(){var s=document.querySelector('#w1 svg [data-vellum-panel=\"marginal-%s\"]');return JSON.stringify([].map.call(s.querySelectorAll('path'),function(n){var g=n.closest('.vellumwidget-marginal-pan');return g&&g.parentNode.closest('[clip-path]')?g.getAttribute('transform')||'':'none'}))})()",
+          side
+        )))
+      }
+      pan <- num(ev(
+        "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
       ))
+      expect_gt(pan[1], 1.1)
+      top <- strip("top")
+      right <- strip("right")
+      if (type == "histogram") {
+        expect_gt(length(top), 3L)
+      }
+      # every piece of a strip moves the same way
+      expect_length(unique(top), 1L)
+      expect_length(unique(right), 1L)
+      top <- num(top[1])
+      right <- num(right[1])
+      # the top strip moves along x as the panel does, and not along y
+      expect_equal(top[c(1, 5)], pan[c(1, 5)], tolerance = 1e-6, label = lab)
+      expect_equal(top[c(4, 6)], c(1, 0), label = lab)
+      # the right strip along y
+      expect_equal(right[c(4, 6)], pan[c(4, 6)], tolerance = 1e-6, label = lab)
+      expect_equal(right[c(1, 5)], c(1, 0), label = lab)
     }
-    num <- function(t) {
-      as.numeric(strsplit(gsub("matrix\\(|\\)", "", t), " ")[[1]])
-    }
-    pan <- num(ev(
-      "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
-    ))
-    top <- num(tf('panel="marginal-top"'))
-    right <- num(tf('panel="marginal-right"'))
-    expect_gt(pan[1], 1.1)
-    # the top strip moves along x as the panel does, and not along y
-    expect_equal(top[c(1, 5)], pan[c(1, 5)], tolerance = 1e-6, label = mode)
-    expect_equal(top[c(4, 6)], c(1, 0), label = mode)
-    # the right strip along y
-    expect_equal(right[c(4, 6)], pan[c(4, 6)], tolerance = 1e-6, label = mode)
-    expect_equal(right[c(1, 5)], c(1, 0), label = mode)
-    # still clipped to its strip: the wrapper sits inside the clip group
-    expect_true(ev(
-      "!!document.querySelector('#w1 [data-vellum-panel=\"marginal-top\"] [clip-path] > .vellumwidget-marginal-pan')"
-    ))
   }
 })
 
@@ -1664,11 +1674,20 @@ test_that("VW-93: a value label passes hover to its bar and never shows its key"
     vellumplot::mark_bar(x = x, y = y, tooltip = paste("bar", x)) |>
     vellumplot::mark_text(x = x, y = y / 2, label = y) |>
     vellumplot::mark_text(x = x, y = y + 0.6, label = x) |>
+    vellumplot::mark_text(
+      x = x,
+      y = y / 4,
+      label = x,
+      data_id = paste0("id-", x)
+    ) |>
     vellumplot::select_point("s")
   for (mode in c("svg", "raster")) {
     w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
+    ev(
+      "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
+    )
     # client centre of a mark from its scene box
     centre <- function(key) {
       as.numeric(strsplit(
@@ -1697,6 +1716,25 @@ test_that("VW-93: a value label passes hover to its bar and never shows its key"
     expect_identical(tip("p1-1:l2:2"), "bar b", label = mode)
     # the category label above bar 2, over nothing: no tooltip, never its key
     expect_identical(tip("p1-1:l3:2"), "", label = mode)
+    # a label with a data_id is hovered itself and shows its key, as before
+    expect_identical(tip("id-b"), "id-b", label = mode)
+    # and `input$<id>_hover` reports it
+    expect_identical(
+      ev(
+        "JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_hover'}).pop()[1])"
+      ),
+      '"id-b"',
+      label = mode
+    )
+    # a value label in bar 2 reports the bar
+    tip("p1-1:l2:2")
+    expect_identical(
+      ev(
+        "JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_hover'}).pop()[1])"
+      ),
+      '"p1-1:l1:2"',
+      label = mode
+    )
   }
 })
 

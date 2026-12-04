@@ -10,11 +10,12 @@
 
 ## Bug fixes
 
-* A text mark with no tooltip of its own no longer shows its element key
-  (`"p1-1:l2:3"`) as one (VW-93). Hovering a value label drawn over a bar
-  now hovers the bar, with the bar's tooltip, where the label used to hide
-  it; a label over nothing is still hovered, with no tooltip. Other marks
-  keep their key as the fallback tooltip.
+* A text mark with neither a tooltip nor a `data_id` no longer shows the key
+  vellumplot made up for it (`"p1-1:l2:3"`) as its tooltip (VW-93). Hovering
+  such a value label drawn over a bar now hovers the bar, with the bar's
+  tooltip and `input$<id>_hover`, where the label used to hide it; one over
+  nothing is still hovered, with no tooltip. A text mark with a `data_id`,
+  and every other mark, still shows its key when it has no tooltip.
 
 * A marginal plot's strips (`vellumplot::add_marginal()`) follow the panel's
   axis zoom along the axis they share: the top strip pans and zooms in x

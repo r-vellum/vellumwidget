@@ -2,7 +2,7 @@
 // tooltip (placement, delay, sticky).
 
 import { SVGNS, TIP_MULTI_CAP } from "./constants";
-import { shownKey } from "../dom";
+import { isAutoKey, shownKey } from "../dom";
 import { hasBbox } from "../geometry";
 import type { WidgetFns, WidgetState } from "../state";
 import { sanitizeTip } from "../tooltip";
@@ -217,12 +217,12 @@ export function hoverFeature(
   }
 
   // A mark's tooltip text: its own tooltip, or else its key as people see it.
-  // A text mark has no key fallback (VW-93): a value label showed an internal
-  // key such as "p1-1:l2:3".
+  // A text mark keyed only by vellumplot's made-up key has no key fallback
+  // (VW-93): a value label showed "p1-1:l2:3". One with a `data_id` shows it.
   function tipText(k: string): string | null {
     const m = ws.meta[k];
     if (m && m.tooltip) return m.tooltip;
-    if (m && m.mark === "text") return null;
+    if (m && m.mark === "text" && isAutoKey(k)) return null;
     return shownKey(k);
   }
 

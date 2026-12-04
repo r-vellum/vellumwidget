@@ -12,7 +12,7 @@
 // same coordinates drive rendering, brushing, and nearest-mark queries.
 
 import { ensureStyle } from "./css";
-import { sourceTable } from "./dom";
+import { isAutoKey, sourceTable } from "./dom";
 import { decodeBbox, decodeKeys, decodeRowKeys, dlColumn, normalizeElements, normalizePanels } from "./elements";
 import { decodeDisplayList, fillBboxes, tracePoint, traceShape } from "./dlist";
 import { a11yFeature } from "./features/a11y";
@@ -289,6 +289,7 @@ registerProxyHandler();
 
 // Test seam: expose the pure helpers for the headless behaviour suite.
 (window as unknown as { __vellumwidgetTest?: unknown }).__vellumwidgetTest = {
+  isAutoKey,
   rectsIntersect,
   distToBbox,
   distToSegment2,

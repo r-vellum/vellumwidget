@@ -317,6 +317,9 @@
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
+  function isAutoKey(k) {
+    return /(^|:)p\d+-\d+:l\d+:\d+$/.test(k);
+  }
   var DRAG_THRESHOLD = 3;
   function shownKey(k) {
     if (k == null) return k;
@@ -2578,20 +2581,27 @@
             if (nm.lastIndexOf(scope, 0) === 0 && /^panel-\d+-\d+$/.test(nm.slice(scope.length))) a = ws.azPanels[j];
           }
           if (!a) continue;
-          const clip = strips[i].querySelector("[clip-path]") || strips[i];
-          let g = null;
-          for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
-            if (c.classList.contains("vellumwidget-marginal-pan")) g = c;
+          const axis = m[2] === "top" || m[2] === "bottom" ? "x" : "y";
+          const all = strips[i].querySelectorAll("[clip-path]");
+          const clips = [];
+          for (let c = 0; c < all.length; c++) {
+            const up = all[c].parentElement ? all[c].parentElement.closest("[clip-path]") : null;
+            if (!up || !strips[i].contains(up)) clips.push(all[c]);
           }
-          if (!g) {
-            g = document.createElementNS(SVGNS, "g");
-            g.setAttribute("class", "vellumwidget-marginal-pan");
-            while (clip.firstChild) g.appendChild(clip.firstChild);
-            clip.appendChild(g);
-          }
-          margs.push({ g, axis: m[2] === "top" || m[2] === "bottom" ? "x" : "y", a });
+          if (!clips.length) clips.push(strips[i]);
+          for (let c = 0; c < clips.length; c++) margs.push({ g: marginalWrap(clips[c]), axis, a });
         }
       }
+    }
+    function marginalWrap(clip) {
+      for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
+        if (c.classList.contains("vellumwidget-marginal-pan")) return c;
+      }
+      const g = document.createElementNS(SVGNS, "g");
+      g.setAttribute("class", "vellumwidget-marginal-pan");
+      while (clip.firstChild) g.appendChild(clip.firstChild);
+      clip.appendChild(g);
+      return g;
     }
     function setPanScaleVars(g, t) {
       g.style.setProperty("--vw-ix", String(t.sx ? 1 / t.sx : 1));
@@ -5780,7 +5790,7 @@
     function tipText(k) {
       const m = ws.meta[k];
       if (m && m.tooltip) return m.tooltip;
-      if (m && m.mark === "text") return null;
+      if (m && m.mark === "text" && isAutoKey(k)) return null;
       return shownKey(k);
     }
     function showTip(clientX, clientY, k) {
@@ -7235,7 +7245,7 @@
     }
     function tiplessText(k) {
       const m = ws.meta[k];
-      return m != null && m.mark === "text" && !m.tooltip;
+      return m != null && m.mark === "text" && !m.tooltip && isAutoKey(k);
     }
     function isSwatchKey(k) {
       const m = ws.meta[k];
@@ -7353,17 +7363,38 @@
       }
       ws.hoverSig = sig;
     }
+    let passK = "", passX = 0, passY = 0, passPending = false;
     function onHoverMove(ev) {
       if (ws.down || ws.pinchDist > 0) return;
       const hm = ws.opts.hoverMode || "closest";
       const k = keyOf(ev.target);
+      if (k != null && tiplessText(k)) {
+        passK = k;
+        passX = ev.clientX;
+        passY = ev.clientY;
+        if (passPending) return;
+        if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
+        passPending = true;
+        ws.hoverRAF = requestAnimationFrame(function() {
+          ws.hoverRAF = 0;
+          passPending = false;
+          hoverAt(passK, passX, passY);
+        });
+        return;
+      }
       if (k != null) {
+        passPending = false;
         if (ws.hoverRAF) {
           cancelAnimationFrame(ws.hoverRAF);
           ws.hoverRAF = 0;
         }
         hoverAt(k, ev.clientX, ev.clientY);
         return;
+      }
+      if (passPending) {
+        cancelAnimationFrame(ws.hoverRAF);
+        ws.hoverRAF = 0;
+        passPending = false;
       }
       if (!ws.elements.length || hm === "closest" && !ws.opts.nearest) {
         ws.fx.clearHover();
@@ -11883,6 +11914,7 @@ void main() {
   });
   registerProxyHandler();
   window.__vellumwidgetTest = {
+    isAutoKey,
     rectsIntersect,
     distToBbox,
     distToSegment2,

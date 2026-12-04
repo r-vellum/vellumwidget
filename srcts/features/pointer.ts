@@ -1,7 +1,7 @@
 // Pointer interaction: hover, brush / lasso / pan drags, touch pinch-zoom,
 // click, double click, wheel and keyboard.
 
-import { DRAG_THRESHOLD, keyOf, shownKey } from "../dom";
+import { DRAG_THRESHOLD, isAutoKey, keyOf, shownKey } from "../dom";
 import { SVGNS } from "./constants";
 import { polyBounds } from "../spatial";
 import type { WidgetFns, WidgetState } from "../state";
@@ -27,10 +27,11 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
-  // A text mark with no tooltip (VW-93).
+  // A text mark with no tooltip and no `data_id`, only vellumplot's made-up
+  // key (VW-93). A text mark with a `data_id` is a mark like any other.
   function tiplessText(k: string): boolean {
     const m = ws.meta[k];
-    return m != null && m.mark === "text" && !m.tooltip;
+    return m != null && m.mark === "text" && !m.tooltip && isAutoKey(k);
   }
 
   // A legend swatch ("legend:<aes>:<value>", or any element carrying
@@ -191,12 +192,29 @@ export function pointerFeature(
     ws.hoverSig = sig; // after setHoverKeys, which resets it
   }
 
+  let passK = "", passX = 0, passY = 0, passPending = false;
   function onHoverMove(ev: MouseEvent): void {
     if (ws.down || ws.pinchDist > 0) return;
     const hm = ws.opts.hoverMode || "closest";
     // Directly over a mark: resolve synchronously (cheap, no scan).
     const k = keyOf(ev.target);
+    if (k != null && tiplessText(k)) {
+      // Over a tip-less label the hover looks for the mark under it, which can
+      // be a scan of every mark: once per frame, at the latest pointer
+      // position, like the open-space path.
+      passK = k; passX = ev.clientX; passY = ev.clientY;
+      if (passPending) return;
+      if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
+      passPending = true;
+      ws.hoverRAF = requestAnimationFrame(function () {
+        ws.hoverRAF = 0;
+        passPending = false;
+        hoverAt(passK, passX, passY);
+      });
+      return;
+    }
     if (k != null) {
+      passPending = false;
       if (ws.hoverRAF) {
         cancelAnimationFrame(ws.hoverRAF);
         ws.hoverRAF = 0;
@@ -204,6 +222,8 @@ export function pointerFeature(
       hoverAt(k, ev.clientX, ev.clientY);
       return;
     }
+    // Off the label: drop its pending pass-through.
+    if (passPending) { cancelAnimationFrame(ws.hoverRAF); ws.hoverRAF = 0; passPending = false; }
     // In open space, the closest-mark path needs `nearest`; unified hover always
     // seeds off the nearest position on its axis (that snapping is the point).
     if (!ws.elements.length || (hm === "closest" && !ws.opts.nearest)) {

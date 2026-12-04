@@ -48,6 +48,14 @@ export function download(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+// Whether `k` is a key vellumplot made up for a mark with no `data_id`
+// ("p1-1:l2:3": panel, layer, row; a composition cell prefixes it, as in
+// "cell-2:p1-1:l1:4"), not one the plot declared. Such a key means nothing
+// to a reader (VW-93).
+export function isAutoKey(k: string): boolean {
+  return /(^|:)p\d+-\d+:l\d+:\d+$/.test(k);
+}
+
 export const DRAG_THRESHOLD = 3; // px before a mousedown becomes a drag (vs a click)
 
 // A key as people see it (X-15): vellumplot keys a multi-row mark (a line
