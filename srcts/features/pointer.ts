@@ -27,6 +27,12 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
+  // A text mark with no tooltip (VW-93).
+  function tiplessText(k: string): boolean {
+    const m = ws.meta[k];
+    return m != null && m.mark === "text" && !m.tooltip;
+  }
+
   // A legend swatch ("legend:<aes>:<value>", or any element carrying
   // `legend_for`) is not data: its key never leaves the widget (VW-73).
   function isSwatchKey(k: string): boolean {
@@ -148,6 +154,15 @@ export function pointerFeature(
     // but the nearest/column scans work off the index, which still holds it — drop
     // it so a hidden datum is never silently hovered/tooltipped.
     if (k != null && ws.fx.inert(k)) k = null;
+    // A text label with no tooltip of its own passes the hover through to the
+    // mark it is drawn over (a bar under its value label), whose tooltip it
+    // used to hide behind its own key (VW-93). Over nothing, it is hovered,
+    // with no tooltip.
+    if (k != null && tiplessText(k)) {
+      const u = ws.fx.clientToScene(clientX, clientY);
+      const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
+      if (under != null) k = under;
+    }
     if (k == null) {
       ws.fx.clearHover(); // emits hover = null
       return;

@@ -2459,6 +2459,8 @@
         const g = ws.azPanels[i].grid;
         if (g && g.parentNode) g.parentNode.removeChild(g);
       }
+      for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
+      margs = [];
       ws.azPanels = [];
       ws.panGroup = null;
       ws.axisZoomActive = false;
@@ -2515,6 +2517,7 @@
       ws.azPanels = found;
       ws.panGroup = found[0].pan;
       ws.axisZoomActive = true;
+      findMarginals();
       scrapeAxisStyle();
       for (let i = 0; i < found.length; i++) scrapePanelGrid(found[i]);
       scrapeAxisAnchors();
@@ -2548,6 +2551,45 @@
         if (m) {
           m.setAttribute("transform", ws.fx.fmtPan(t));
           setPanScaleVars(m, t);
+        }
+      }
+      for (let i = 0; i < margs.length; i++) {
+        const t = ws.fx.azT(margs[i].a);
+        const u = margs[i].axis === "x" ? { sx: t.sx, sy: 1, tx: t.tx, ty: 0 } : { sx: 1, sy: t.sy, tx: 0, ty: t.ty };
+        margs[i].g.setAttribute("transform", ws.fx.fmtPan(u));
+        setPanScaleVars(margs[i].g, u);
+      }
+    }
+    let margs = [];
+    const MARGINAL_RE = /^(.*?)marginal-(top|bottom|left|right)$/;
+    function findMarginals() {
+      const roots = [ws.svgEl, ws.aboveEl];
+      for (let r = 0; r < roots.length; r++) {
+        const root = roots[r];
+        if (!root) continue;
+        const strips = root.querySelectorAll("[data-vellum-panel]");
+        for (let i = 0; i < strips.length; i++) {
+          const m = MARGINAL_RE.exec(strips[i].getAttribute("data-vellum-panel") || "");
+          if (!m) continue;
+          const scope = m[1];
+          let a = null;
+          for (let j = 0; j < ws.azPanels.length && !a; j++) {
+            const nm = ws.azPanels[j].p.name;
+            if (nm.lastIndexOf(scope, 0) === 0 && /^panel-\d+-\d+$/.test(nm.slice(scope.length))) a = ws.azPanels[j];
+          }
+          if (!a) continue;
+          const clip = strips[i].querySelector("[clip-path]") || strips[i];
+          let g = null;
+          for (let c = clip.firstElementChild; c; c = c.nextElementSibling) {
+            if (c.classList.contains("vellumwidget-marginal-pan")) g = c;
+          }
+          if (!g) {
+            g = document.createElementNS(SVGNS, "g");
+            g.setAttribute("class", "vellumwidget-marginal-pan");
+            while (clip.firstChild) g.appendChild(clip.firstChild);
+            clip.appendChild(g);
+          }
+          margs.push({ g, axis: m[2] === "top" || m[2] === "bottom" ? "x" : "y", a });
         }
       }
     }
@@ -2589,6 +2631,7 @@
         constantFurnitureIn(a.pan);
         if (a.mirror) constantFurnitureIn(a.mirror);
       }
+      for (let i = 0; i < margs.length; i++) constantFurnitureIn(margs[i].g);
     }
     const SHAPES = { path: true, line: true, polyline: true, polygon: true, rect: true, circle: true, ellipse: true };
     function constantFurnitureIn(pan) {
@@ -5734,20 +5777,36 @@
         doShow();
       }
     }
-    function showTip(clientX, clientY, k) {
+    function tipText(k) {
       const m = ws.meta[k];
+      if (m && m.tooltip) return m.tooltip;
+      if (m && m.mark === "text") return null;
+      return shownKey(k);
+    }
+    function showTip(clientX, clientY, k) {
+      const t = tipText(k);
+      if (t == null) {
+        hideTip();
+        return;
+      }
       revealTip(() => {
-        ws.tip.innerHTML = sanitizeTip(m && m.tooltip || shownKey(k));
+        ws.tip.innerHTML = sanitizeTip(t);
       }, clientX, clientY, k);
     }
     function showTipMulti(clientX, clientY, keys) {
+      const tips = [];
+      for (let i = 0; i < keys.length; i++) {
+        const t = tipText(keys[i]);
+        if (t != null) tips.push(t);
+      }
+      if (!tips.length) {
+        hideTip();
+        return;
+      }
       revealTip(() => {
         const rows = [];
-        for (let i = 0; i < keys.length && rows.length < TIP_MULTI_CAP; i++) {
-          const m = ws.meta[keys[i]];
-          rows.push(sanitizeTip(m && m.tooltip || shownKey(keys[i])));
-        }
-        if (keys.length > TIP_MULTI_CAP) rows.push("\u2026");
+        for (let i = 0; i < tips.length && rows.length < TIP_MULTI_CAP; i++) rows.push(sanitizeTip(tips[i]));
+        if (tips.length > TIP_MULTI_CAP) rows.push("\u2026");
         ws.tip.innerHTML = rows.join("<br>");
       }, clientX, clientY, keys[0] || null);
     }
@@ -7100,6 +7159,16 @@
       }
       return best;
     }
+    function markUnder(x, y, skip) {
+      const eids = candidates({ x0: x, y0: y, x1: x, y1: y });
+      for (let i = eids.length - 1; i >= 0; i--) {
+        const e = ws.elements[eids[i]];
+        if (skip(e.key)) continue;
+        if (e.source != null && !ws.geomByKey[e.key]) continue;
+        if (distToElem(x, y, e) <= 0) return e.key;
+      }
+      return null;
+    }
     function constOutgrows() {
       if (!ws.axisZoomActive || ws.opts.zoomMarks === "scale") return false;
       return ws.azPanels.some(function(a) {
@@ -7154,7 +7223,7 @@
       };
       return dropPartialSeries(ws.elements, keys, inside);
     }
-    return { buildSpatialIndex, buildGeometry, distToElem, buildHoverAxis, nearestAxisKey, columnKeys, nearestKeyAt, brushKeysIn, lassoKeysIn, brushSelectable, constBox };
+    return { buildSpatialIndex, buildGeometry, distToElem, buildHoverAxis, nearestAxisKey, columnKeys, nearestKeyAt, markUnder, brushKeysIn, lassoKeysIn, brushSelectable, constBox };
   }
 
   // srcts/features/pointer.ts
@@ -7163,6 +7232,10 @@
       if (k == null) return k;
       const j = ws.composition ? ws.joinOf[k] : void 0;
       return j != null ? j : shownKey(k);
+    }
+    function tiplessText(k) {
+      const m = ws.meta[k];
+      return m != null && m.mark === "text" && !m.tooltip;
     }
     function isSwatchKey(k) {
       const m = ws.meta[k];
@@ -7249,6 +7322,11 @@
     }
     function hoverAt(k, clientX, clientY) {
       if (k != null && ws.fx.inert(k)) k = null;
+      if (k != null && tiplessText(k)) {
+        const u = ws.fx.clientToScene(clientX, clientY);
+        const under = ws.fx.markUnder(u.x, u.y, (q) => tiplessText(q) || ws.fx.inert(q));
+        if (under != null) k = under;
+      }
       if (k == null) {
         ws.fx.clearHover();
         return;
@@ -11544,6 +11622,10 @@ void main() {
         // (jsdom has no layout, so client->user coordinate mapping is degenerate).
         _test: {
           nearestKeyAt: ws.fx.nearestKeyAt,
+          markUnder: ws.fx.markUnder,
+          meta: function(k) {
+            return ws.meta[k] || null;
+          },
           brushKeysIn: ws.fx.brushKeysIn,
           indexSize: function() {
             return ws.spatialIndex ? ws.spatialIndex.numItems : 0;

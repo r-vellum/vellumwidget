@@ -109,6 +109,8 @@ HTMLWidgets.widget({
       // (jsdom has no layout, so client->user coordinate mapping is degenerate).
       _test: {
         nearestKeyAt: ws.fx.nearestKeyAt,
+        markUnder: ws.fx.markUnder,
+        meta: function (k: string) { return ws.meta[k] || null; },
         brushKeysIn: ws.fx.brushKeysIn,
         indexSize: function () { return ws.spatialIndex ? ws.spatialIndex.numItems : 0; },
         // True-geometry picking (WI-3): whether the payload carried geometry, and

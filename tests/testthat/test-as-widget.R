@@ -1021,6 +1021,36 @@ test_that("a marginal plot's strips stay in the furniture (VW-87)", {
   }
 })
 
+test_that("a plot with no keyed mark still places its mark layer in the panels (VW-94)", {
+  skip_if_not(.split_render_supported(), "vellum without the split render")
+  # no tooltip or id: nothing is keyed, but the (empty) mark layer goes into
+  # the panels' pan groups, so the runtime zooms by axis, not by viewBox
+  p <- vellumplot::vplot(faithful) |>
+    vellumplot::mark_point(x = eruptions, y = waiting)
+  w <- as_widget(p, render = render_options(mode = "raster"))
+  expect_identical(as.character(w$x$marks$panels), "panel-1-1")
+  expect_match(w$x$svg, 'data-vellum-pan="panel-1-1"', fixed = TRUE)
+  # facets: every panel
+  pf <- vellumplot::vplot(mtcars) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::facet_wrap(~cyl)
+  wf <- as_widget(pf, render = render_options(mode = "raster"))
+  expect_setequal(
+    as.character(wf$x$marks$panels),
+    vapply(wf$x$panels, function(p) p$name, "")
+  )
+  expect_length(wf$x$marks$panels, 3L)
+  # a raw scene with no keys and no panels is laid over the whole scene
+  sc <- vellum::vl_scene(2, 2, dpi = 100) |>
+    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5))
+  expect_null(
+    as_widget(sc, render = render_options(mode = "raster"))$x$marks$panels
+  )
+  expect_null(.scene_panel_names(list(
+    elements = data.frame(key = NA, panel = "panel-1-1")
+  )))
+})
+
 test_that("raster mode falls back to one image with an older vellum (VW-14)", {
   local_single_raster()
   df <- data.frame(x = 1:30, y = 1:30, id = 1:30)

@@ -1593,6 +1593,113 @@ test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marg
   }
 })
 
+test_that("VW-94: marginal strips follow their panel's axis zoom", {
+  skip_browser()
+  mt <- transform(mtcars, id = rownames(mtcars))
+  p <- vellumplot::vplot(mt) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = id) |>
+    vellumplot::add_marginal()
+  for (mode in c("svg", "raster")) {
+    w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
+    b <- open_widget(w)
+    ev <- function(js) b$Runtime$evaluate(js)$result$value
+    expect_true(
+      ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
+      label = mode
+    )
+    wheel_in(b, round(panel_rect(b)))
+    tf <- function(sel) {
+      ev(sprintf(
+        "(function(){var g=document.querySelector('#w1 svg [data-vellum-%s] .vellumwidget-marginal-pan');return g?g.getAttribute('transform')||'':'none'})()",
+        sel
+      ))
+    }
+    num <- function(t) {
+      as.numeric(strsplit(gsub("matrix\\(|\\)", "", t), " ")[[1]])
+    }
+    pan <- num(ev(
+      "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
+    ))
+    top <- num(tf('panel="marginal-top"'))
+    right <- num(tf('panel="marginal-right"'))
+    expect_gt(pan[1], 1.1)
+    # the top strip moves along x as the panel does, and not along y
+    expect_equal(top[c(1, 5)], pan[c(1, 5)], tolerance = 1e-6, label = mode)
+    expect_equal(top[c(4, 6)], c(1, 0), label = mode)
+    # the right strip along y
+    expect_equal(right[c(4, 6)], pan[c(4, 6)], tolerance = 1e-6, label = mode)
+    expect_equal(right[c(1, 5)], c(1, 0), label = mode)
+    # still clipped to its strip: the wrapper sits inside the clip group
+    expect_true(ev(
+      "!!document.querySelector('#w1 [data-vellum-panel=\"marginal-top\"] [clip-path] > .vellumwidget-marginal-pan')"
+    ))
+  }
+})
+
+test_that("VW-94: raster mode with no keyed marks zooms by axis", {
+  skip_browser()
+  p <- vellumplot::vplot(faithful) |>
+    vellumplot::mark_point(x = eruptions, y = waiting)
+  w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster"))
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"))
+  vb0 <- ev("document.querySelector('#w1 svg').getAttribute('viewBox')")
+  wheel_in(b, round(panel_rect(b)))
+  # the frame holds still (no viewBox zoom); the panel's pan group scales
+  expect_identical(
+    ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
+    vb0
+  )
+  tf <- ev(
+    "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
+  )
+  expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", tf)), 1.1)
+})
+
+test_that("VW-93: a value label passes hover to its bar and never shows its key", {
+  skip_browser()
+  d <- data.frame(x = c("a", "b", "c"), y = c(3, 5, 4))
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_bar(x = x, y = y, tooltip = paste("bar", x)) |>
+    vellumplot::mark_text(x = x, y = y / 2, label = y) |>
+    vellumplot::mark_text(x = x, y = y + 0.6, label = x) |>
+    vellumplot::select_point("s")
+  for (mode in c("svg", "raster")) {
+    w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
+    b <- open_widget(w)
+    ev <- function(js) b$Runtime$evaluate(js)$result$value
+    # client centre of a mark from its scene box
+    centre <- function(key) {
+      as.numeric(strsplit(
+        ev(sprintf(
+          "(function(){var s=document.querySelector('#w1 svg'),r=s.getBoundingClientRect(),vb=s.viewBox.baseVal,k=Math.min(r.width/vb.width,r.height/vb.height),m=HTMLWidgets.find('#w1')._test.meta('%s');return [r.left+(r.width-vb.width*k)/2+((m.x0+m.x1)/2-vb.x)*k, r.top+(r.height-vb.height*k)/2+((m.y0+m.y1)/2-vb.y)*k].join(',')})()",
+          key
+        )),
+        ","
+      )[[1]])
+    }
+    tip <- function(key) {
+      p <- centre(key)
+      b$Input$dispatchMouseEvent(
+        type = "mouseMoved",
+        x = p[1] - 30,
+        y = p[2] - 30
+      )
+      Sys.sleep(0.1)
+      b$Input$dispatchMouseEvent(type = "mouseMoved", x = p[1], y = p[2])
+      Sys.sleep(0.4)
+      ev(
+        "(function(){var t=document.querySelector('#w1 .vellumwidget-tip');return t.classList.contains('vellumwidget-show')?t.textContent:''})()"
+      )
+    }
+    # the value label inside bar 2: the bar's tooltip
+    expect_identical(tip("p1-1:l2:2"), "bar b", label = mode)
+    # the category label above bar 2, over nothing: no tooltip, never its key
+    expect_identical(tip("p1-1:l3:2"), "", label = mode)
+  }
+})
+
 test_that("VW-86: a brush in the facet gap under axis zoom clears the selection", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
@@ -1709,14 +1816,21 @@ test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composi
     )
     # the first mark with the key prefix whose centre is not covered by
     # another mark: its key and centre
-    hit <- strsplit(
-      ev(sprintf(
-        "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
-        key
-      )),
-      "|",
-      fixed = TRUE
-    )[[1]]
+    found <- ev(sprintf(
+      "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
+      key
+    ))
+    # no mark to click: say so, rather than fail on the CDP call (X-19)
+    if (!is.character(found) || !nzchar(found)) {
+      stop(
+        sprintf(
+          "click_input(): no mark whose key starts with \"%s\" is uncovered at its centre.",
+          key
+        ),
+        call. = FALSE
+      )
+    }
+    hit <- strsplit(found, "|", fixed = TRUE)[[1]]
     r <- as.numeric(hit[2:3])
     b$Input$dispatchMouseEvent(
       type = "mousePressed",
@@ -1765,6 +1879,12 @@ test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composi
       list(key = sub("^cell-2:", "", r$key), element = r$key),
       auto_unbox = TRUE
     ))
+  )
+  # no mark to click is a clear error, not a CDP failure (X-19)
+  expect_error(
+    click_input(host, "no-such-key"),
+    'no mark whose key starts with "no-such-key"',
+    fixed = TRUE
   )
 })
 

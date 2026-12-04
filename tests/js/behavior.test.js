@@ -148,6 +148,43 @@ Object.defineProperty(ev2, "target", { value: el2.querySelector('[data-key="k9"]
 svg2.dispatchEvent(ev2);
 ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip defaults to the data key");
 
+// --- VW-93: a text mark without a tooltip shows no key; over a bar, the bar's ---
+{
+  const e = document.createElement("div");
+  document.body.appendChild(e);
+  const i93 = widgetDef.factory(e, 100, 100);
+  i93.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
+      '<path data-key="bar1" d="M10 10h20v80h-20z"/>' +
+      '<text data-key="p1-1:l2:1" x="12" y="50">3</text>' +
+      '<text data-key="p1-1:l2:2" x="60" y="50">5</text></svg>',
+    elements: [
+      { key: "bar1", mark: "rect", tooltip: "Bar one", x0: 10, y0: 10, x1: 30, y1: 90 },
+      { key: "p1-1:l2:1", mark: "text", x0: 12, y0: 44, x1: 20, y1: 52 },
+      { key: "p1-1:l2:2", mark: "text", x0: 60, y0: 44, x1: 68, y1: 52 }
+    ],
+    options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
+  });
+  const s93 = e.querySelector("svg");
+  const t93 = e.querySelector(".vellumwidget-tip");
+  const hover93 = (k, x, y) => {
+    const ev = new window.MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperty(ev, "target", { value: e.querySelector('[data-key="' + k + '"]') });
+    s93.dispatchEvent(ev);
+  };
+  // the mark a tip-less label passes the hover to (jsdom lays nothing out, so
+  // the client -> scene step is covered by the browser test)
+  const notText = (k) => k.indexOf("p1-1:l2:") === 0;
+  ok(i93._test.markUnder(16, 48, notText) === "bar1", "VW-93: the bar is under the first label");
+  ok(i93._test.markUnder(64, 48, notText) === null, "VW-93: nothing is under the second label");
+  ok(i93._test.markUnder(16, 48, () => false) === "p1-1:l2:1", "VW-93: the topmost mark wins");
+  hover93("p1-1:l2:2", 64, 48);
+  ok(!t93.classList.contains("vellumwidget-show"), "VW-93: a tip-less label over nothing shows no tooltip");
+  ok(t93.textContent !== "p1-1:l2:2", "VW-93: its key is never the tooltip");
+  ok(e.querySelector('[data-key="p1-1:l2:2"]').classList.contains("vellumwidget-hl"),
+    "VW-93: the label itself is still hovered");
+}
+
 // ===================== Phase 4: geometry helpers (pure) =====================
 const T = window.__vellumwidgetTest;
 ok(!!T, "pure geometry helpers exposed for testing");

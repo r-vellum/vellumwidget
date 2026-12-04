@@ -76,6 +76,9 @@
 #'   Highcharts. `"mute"` is the same but dims the series instead of removing it
 #'   (its layout is kept). A single click toggles once the double-click window
 #'   (300 ms) has passed, so a double-click never hides the series it isolates.
+#'   A slower double-click (an operating system may allow up to about 500 ms)
+#'   still isolates the series, but the first click's toggle runs first, so
+#'   the series disappears for a moment before it is isolated.
 #'   Hovering a swatch still highlights its series under every
 #'   policy. Applies only where the plot draws an interactive legend (a discrete
 #'   `color` / `shape` scale in `vellumplot`). In Shiny, `input$<id>_click` and
@@ -2647,21 +2650,35 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # VP-222). NULL -- every keyed mark -- when the scene names no panels (a
 # raw vellum scene) or a keyed mark sits outside every panel; the runtime then
 # lays the mark layer over the whole scene instead of into the pan groups.
+#
+# A scene with no keyed mark at all (a plot without tooltips or ids) has an
+# empty mark layer, but it still goes into the data panels' pan groups: the
+# runtime zooms by axis only when it does, and otherwise falls back to viewBox
+# zoom, which magnifies the axes, titles and legend with the marks (VW-94).
 .scene_panel_names <- function(model) {
   el <- model$elements
-  if (is.null(el) || is.null(el$panel)) {
+  keyed <- if (is.null(el$key)) logical(0) else !is.na(el$key)
+  if (!any(keyed)) {
+    p <- .vellumwidget_panels(model)
+    return(.mark_layer_panels(vapply(p, `[[`, "", "name")))
+  }
+  if (is.null(el$panel)) {
     return(NULL)
   }
-  pn <- as.character(el$panel[!is.na(el$key)])
-  if (!length(pn) || anyNA(pn)) {
+  pn <- as.character(el$panel[keyed])
+  if (anyNA(pn)) {
     return(NULL)
   }
-  nm <- unique(pn)
+  .mark_layer_panels(unique(pn))
+}
+
+# Panel names minus the legends and the marginal strips. A marginal plot's
+# strip ("marginal-top", "cell-1-marginal-right") has no pan group: a keyed
+# mark there would leave the runtime no panel to place the mark layer in, and
+# the split render would lose axis zoom. Its marks stay furniture, like the
+# legend's swatches (VW-87). NULL when none is left.
+.mark_layer_panels <- function(nm) {
   nm <- nm[!grepl("(^|-)legend(-|$)", nm)]
-  # A marginal plot's strip ("marginal-top", "cell-1-marginal-right") has no
-  # pan group: a keyed mark there would leave the runtime no panel to place
-  # the mark layer in, and the split render would lose axis zoom. Its marks
-  # stay furniture, like the legend's swatches (VW-87).
   nm <- nm[!grepl("(^|-)marginal-(top|bottom|left|right)$", nm)]
   if (length(nm)) nm else NULL
 }
