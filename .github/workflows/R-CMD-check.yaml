@@ -29,9 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          # Trimmed to a single Linux job to conserve Actions minutes. The full
-          # matrix (macOS + R devel/release/oldrel-1) lived here — macOS bills at
-          # 10x, so it was the dominant cost. Restore before release.
+          # A single Linux job keeps CI fast. The full matrix (macOS + R
+          # devel/release/oldrel-1) lived here; restore it before release.
           - {os: ubuntu-latest,  r: 'release'}
           # Windows is deferred: `vellum`'s Rust toolchain needs the GNU target
           # wired to Rtools, which is finicky on CI. Add once that is proven.
@@ -45,6 +44,12 @@ jobs:
 
       # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
+          # from-source build: a new stable-rustc warning would fail CI. Its
+          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
+          rustflags: ""
+          cache: false
 
       - uses: r-lib/actions/setup-pandoc@v2
 

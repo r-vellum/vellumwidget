@@ -1119,7 +1119,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   span <- c(max(x0), max(y0), max(w), max(h)) - lo
   # Integers past 2^31 (a box ~21 million px out) would not survive the
   # typed column; keep the plain form there.
-  if (any(!is.finite(span)) || any(span >= 2^31) || any(abs(lo) >= 2^52)) {
+  if (!all(is.finite(span)) || any(span >= 2^31) || any(abs(lo) >= 2^52)) {
     return(NULL)
   }
   # A few odd extents (a legend swatch among a million dots) would widen every
@@ -1677,7 +1677,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     }
   }
   # colour tags: CSS colours (numbers are no colours here)
-  if (!num && any(!alpha)) {
+  if (!num && !all(alpha)) {
     vc <- vals[!alpha]
     tc <- tags[!alpha]
     ac <- at[!alpha]
