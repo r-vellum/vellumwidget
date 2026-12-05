@@ -2662,6 +2662,8 @@
 
   // srcts/features/axisZoom.ts
   function axisZoomFeature(ws) {
+    let matchedAxes = [];
+    let partial = false;
     function setupAxisZoom() {
       for (let i = 0; i < ws.azPanels.length; i++) {
         const g = ws.azPanels[i].grid;
@@ -2669,6 +2671,8 @@
       }
       for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
       margs = [];
+      matchedAxes = [];
+      partial = false;
       ws.azPanels = [];
       ws.panGroup = null;
       ws.axisZoomActive = false;
@@ -2682,24 +2686,25 @@
         if (!axisRetickable(ws.panels[i].x) || !axisRetickable(ws.panels[i].y)) return;
       }
       if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
+      const usable = ws.panels.filter(function(p) {
+        return p.px1 - p.px0 > 0 && p.py1 - p.py0 > 0 && !!ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') && !!ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
+      });
+      if (!usable.length) return;
+      const usableNames = {};
+      for (let i = 0; i < usable.length; i++) usableNames[usable[i].name] = true;
       const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
-      for (let i = 0; i < pans.length; i++) {
-        const nm = pans[i].getAttribute("data-vellum-pan");
-        if (!ws.panels.some(function(p) {
-          return p.name === nm;
-        })) return;
+      partial = usable.length < ws.panels.length;
+      for (let i = 0; i < pans.length && !partial; i++) {
+        if (!usableNames[pans[i].getAttribute("data-vellum-pan") || ""]) partial = true;
       }
-      const ref = ws.panels[0];
+      const ref = usable[0];
       const rw = ref.px1 - ref.px0, rh = ref.py1 - ref.py0;
-      if (!rw || !rh) return;
       const found = [];
-      for (let i = 0; i < ws.panels.length; i++) {
-        const p = ws.panels[i];
+      for (let i = 0; i < usable.length; i++) {
+        const p = usable[i];
         const pan = ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]');
         const outer = ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
-        if (!pan || !outer) return;
         const ax = (p.px1 - p.px0) / rw, ay = (p.py1 - p.py0) / rh;
-        if (!(ax > 0) || !(ay > 0)) return;
         const mirror = ws.aboveEl ? ws.aboveEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') : null;
         found.push({
           p,
@@ -3015,6 +3020,7 @@
           }
         }
         if (!best) continue;
+        matchedAxes.push(groups[g]);
         const t0 = texts[0];
         const rot = rotationOf(t0);
         const anchor = {
@@ -3167,9 +3173,16 @@
     }
     function hideStaticAxes() {
       if (!ws.svgEl) return;
-      const grids = ws.svgEl.querySelectorAll('[role="grid"]');
+      const grids = [];
+      const roots = partial ? ws.azPanels.map(function(a) {
+        return a.outer;
+      }) : [ws.svgEl];
+      for (let r = 0; r < roots.length; r++) {
+        const gs = roots[r].querySelectorAll('[role="grid"]');
+        for (let i = 0; i < gs.length; i++) grids.push(gs[i]);
+      }
       for (let i = 0; i < grids.length; i++) grids[i].style.display = "none";
-      const axes = ws.svgEl.querySelectorAll(AXIS_GROUPS);
+      const axes = partial ? matchedAxes : ws.svgEl.querySelectorAll(AXIS_GROUPS);
       for (let i = 0; i < axes.length; i++) {
         const kids = axes[i].children;
         let line = false;
