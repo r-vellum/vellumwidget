@@ -266,6 +266,32 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     "VW-101: a mark with a tooltip is listed by its data, described by its tooltip (" + JSON.stringify(rows[4]) + ")");
 }
 
+// VW-101 review: on a log axis a small value keeps its digits (a step from
+// the data span would round 10 to 0 on a 1 to 1e6 axis).
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
+      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-point-g1">' +
+      '<circle data-key="p1-1:l1:1" cx="8.333" cy="50" r="1"/><circle data-key="p1-1:l1:2" cx="16.667" cy="50" r="1"/>' +
+      '<circle data-key="p1-1:l1:3" cx="83.333" cy="50" r="1"/></g></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "point", x0: 7.333, y0: 49, x1: 9.333, y1: 51 },
+      { key: "p1-1:l1:2", mark: "point", x0: 15.667, y0: 49, x1: 17.667, y1: 51 },
+      { key: "p1-1:l1:3", mark: "point", x0: 82.333, y0: 49, x1: 84.333, y1: 51 }
+    ],
+    panels: [{
+      name: "panel-1-1", px0: 0, py0: 0, px1: 100, py1: 100,
+      x: { type: "continuous", transform: "log10", aes: "x", data_lo: 1, data_hi: 1e6, native_lo: 0, native_hi: 6 },
+      y: { type: "continuous", transform: "identity", aes: "y", data_lo: 0, data_hi: 10, native_lo: 0, native_hi: 10 }
+    }],
+    options: { tooltip: true, hover: true, select: true, a11y: true }
+  });
+  const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
+  ok(name("p1-1:l1:1") === "point 1, x 3.162, y 5" && name("p1-1:l1:2") === "point 2, x 10, y 5" && name("p1-1:l1:3") === "point 3, x 100000, y 5",
+    "VW-101: log-axis values keep their digits (" + [1, 2, 3].map((i) => name("p1-1:l1:" + i)).join(" / ") + ")");
+}
+
 // VW-100: the re-ticker writes its labels as the plot's labeller did, or keeps
 // the static ticks when it can't.
 {
@@ -367,6 +393,31 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "VW-102: re-positioned when zoomed");
   const dDeep = lab(dAx, 18270, 18276);
   ok(dDeep.length >= 2 && dDeep.every((l) => /^2020-01-\d\d$/.test(l)), "VW-102: between two breaks, calendar re-ticks (" + dDeep + ")");
+  // review: three capital letters are a currency only as an ISO 4217 code
+  for (const pre of ["LAP ", "ABC ", "DAY ", "SKU "]) {
+    const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
+    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency && same(lab(a, 2.2, 2.8), []),
+      "VW-103: '" + pre + "' still counts (" + lab(a, 2.2, 2.8) + ")");
+  }
+  for (const suf of [" MPH", " PSI", " RPM"]) {
+    const a = axb([20, 30, 40], [20, 30, 40].map((v) => v + suf));
+    ok(!TK.labelFormat(a).currency && same(lab(a, 30, 31).slice(0, 2), ["30" + suf, "30.2" + suf]),
+      "VW-103: '" + suf + "' is a unit, not a currency (" + lab(a, 30, 31) + ")");
+  }
+  ok(TK.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "VW-103: a code as a suffix is a currency");
+  // review: no cents under a scale
+  const mil = axb([2e6, 3e6, 4e6], ["$2M", "$3M", "$4M"]);
+  ok(same(lab(mil, 2e6, 3e6).slice(0, 2), ["$2M", "$2.2M"]), "VW-103: '$2M' (a scale) gets no cents (" + lab(mil, 2e6, 3e6) + ")");
+  const ek = axb([30000, 40000, 50000], ["EUR 30k", "EUR 40k", "EUR 50k"]);
+  ok(same(lab(ek, 30000, 31000).slice(0, 2), ["EUR 30k", "EUR 30.2k"]), "VW-103: 'EUR 30k' gets no cents (" + lab(ek, 30000, 31000) + ")");
+  // review: pretty()'s "%S" labels on a sub-minute datetime axis are the
+  // default format, not a custom labeller
+  const t0 = Date.UTC(2020, 0, 15, 3, 17, 0) / 1000;
+  const sAx = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0 - 2, data_hi: t0 + 32, native_lo: t0 - 2, native_hi: t0 + 32,
+    breaks: [0, 5, 10, 15, 20, 25, 30].map((k) => t0 + k), labels: ["00", "05", "10", "15", "20", "25", "30"] };
+  ok(TK.detectTimeFormat(sAx).fmt === "%S", "VW-102: a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
+  const sl = lab(sAx, t0 + 11, t0 + 19);
+  ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "VW-102: it re-ticks by the second (" + sl + ")");
   const isoAx = Object.assign({}, dAx, { labels: ["2020-01-01", "2020-02-01", "2020-03-01"] });
   ok(lab(isoAx, 18270, 18300).length >= 3 && lab(isoAx, 18270, 18300).every((l) => /^2020-0[12]-\d\d$/.test(l)),
     "VW-102: a known format still re-ticks (" + lab(isoAx, 18270, 18300) + ")");

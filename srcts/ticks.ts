@@ -151,9 +151,10 @@ export function fmtRank(fmt: string): number {
   return 5;
 }
 // Candidate formats tried against a date axis's static labels, finest first so an
-// ambiguous match keeps the most detail.
+// ambiguous match keeps the most detail. ("%S" is what pretty() writes on a
+// sub-minute datetime axis: "00", "05", "10"; never tried on a Date axis.)
 export const TIME_FORMATS = [
-  "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%H:%M:%S", "%H:%M", "%b %d %H:%M",
+  "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%H:%M:%S", "%H:%M", "%S", "%b %d %H:%M",
   "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%m/%d", "%d/%m",
   "%b %d", "%d %b", "%b %d %Y", "%d %b %Y", "%B %d", "%d %B", "%B %d, %Y", "%e %b",
   "%Y-%m", "%b %Y", "%B %Y", "%b %y", "%m/%Y", "%b", "%B", "%Y", "%y"
@@ -224,6 +225,7 @@ export function detectTimeFormat(ax: AxisScale): TimeFormatInfo {
     const lab = labels.map(function (l) { return l.trim(); });
     if (ax.time_unit !== "second") {
       for (let f = 0; f < TIME_FORMATS.length; f++) {
+        if (TIME_FORMATS[f] === "%S") continue;
         let all = true;
         for (let i = 0; i < ms.length && all; i++) all = strftimeUTC(TIME_FORMATS[f], ms[i]) === lab[i];
         if (all) { info = { fmt: TIME_FORMATS[f], off: 0 }; break; }
@@ -407,15 +409,6 @@ export function axisRetickable(ax: AxisScale | undefined): boolean {
   if (ax.type === "continuous" && NICE_TRANSFORMS[ax.transform]) return true;
   return hasStaticBreaks(ax);
 }
-// The ticks to draw for an axis whose visible native range is [lo, hi] (lo < hi):
-//  - discrete / binned / other transforms: vellumplot's own breaks that are still
-//    in view, with their labels (categories don't re-tick, they re-position);
-//  - date / datetime: calendar steps (timeTicks), or the static breaks under
-//    a labeller no known format matches (VW-102);
-//  - log10: decades + subdivisions (logTicks), labelled like the static axis;
-//  - linear / reverse / sqrt: nice 1-2-5 steps in data space (niceTicks).
-// A numeric labeller the re-ticker can't reproduce keeps the static breaks,
-// or unlabelled re-ticks when none is in view (VW-100, VW-104).
 // The static render's own breaks and labels inside the native range [lo, hi].
 export function staticTicks(ax: AxisScale, lo: number, hi: number): Tick[] {
   const b = asColumn(ax.breaks), l = asColumn(ax.labels);
@@ -441,6 +434,15 @@ export function minorBreaks(b: number[]): number[] {
   return out;
 }
 
+// The ticks to draw for an axis whose visible native range is [lo, hi] (lo < hi):
+//  - discrete / binned / other transforms: vellumplot's own breaks that are still
+//    in view, with their labels (categories don't re-tick, they re-position);
+//  - date / datetime: calendar steps (timeTicks), or the static breaks under
+//    a labeller no known format matches (VW-102);
+//  - log10: decades + subdivisions (logTicks), labelled like the static axis;
+//  - linear / reverse / sqrt: nice 1-2-5 steps in data space (niceTicks).
+// A numeric labeller the re-ticker can't reproduce keeps the static breaks,
+// or unlabelled re-ticks when none is in view (VW-100, VW-104).
 export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tick[] {
   if (!(hi > lo)) return [];
   const statics = function (): Tick[] { return staticTicks(ax, lo, hi); };
@@ -488,8 +490,9 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
       step = 1;
     }
     // A currency labeller writes cents once a value has any (VW-103), as
-    // scales::label_currency() does: "CHF 3.20", not "CHF 3.2".
-    const ff = f.currency && f.minDec === 0 && step * f.mult < 1 && step * f.mult >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+    // scales::label_currency() does: "CHF 3.20", not "CHF 3.2". Not under a
+    // scale ("$2.2M", "EUR 30.2k"): its decimals are millions, not cents.
+    const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
     return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) }; });
   }
   return statics();
@@ -524,10 +527,32 @@ export interface LabelFormat {
 }
 const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
 const CURRENCY_SYMBOL = /\p{Sc}/u;
-const CURRENCY_PREFIX = /^(?:[A-Z]{3}|Fr\.|Rs\.?)[\s\u00a0]?$/;
-const CURRENCY_SUFFIX = /^[\s\u00a0]?(?:[A-Z]{3}|kr\.?|Fr\.)$/;
+// ISO 4217 codes in use: only these read as a currency, so a count under a
+// three-letter word ("LAP 3", "SKU 12") or a unit (" MPH", " PSI") does not.
+const ISO_4217: Record<string, boolean> = (function () {
+  const out: Record<string, boolean> = {};
+  `
+  AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+  BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP
+  DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF
+  IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
+  LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN
+  NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+  SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+  TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF
+  XPF YER ZAR ZMW ZWG ZWL
+  `.trim().split(/\s+/).forEach(function (c) { out[c] = true; });
+  return out;
+})();
+const CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
+const CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+function currencyAffix(re: RegExp, s: string): boolean {
+  const m = re.exec(s);
+  return m !== null && (m[1] === undefined || ISO_4217[m[1]] === true);
+}
 function isCurrency(prefix: string, suffix: string): boolean {
-  return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || CURRENCY_PREFIX.test(prefix) || CURRENCY_SUFFIX.test(suffix);
+  return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) ||
+    currencyAffix(CURRENCY_PREFIX, prefix) || currencyAffix(CURRENCY_SUFFIX, suffix);
 }
 const formatCache: WeakMap<AxisScale, LabelFormat | null> = new WeakMap();
 

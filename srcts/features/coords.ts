@@ -14,7 +14,7 @@ export function coordsFeature(
   WidgetFns,
   "currentViewBox" | "toUser" | "toView" | "toAnchor" | "azNearest" | "azT" | "azMulti"
   | "fmtPan" | "calibrateXform" | "sceneToClient" | "clientToScene" | "panelAt" | "dataRangeOf"
-  | "brushDataFields" | "brushPanels" | "clientToBase" | "elemPanel"
+  | "brushDataFields" | "brushPanels" | "clientToBase" | "elemPanel" | "elemPanelInfo"
 > {
  // crosstalk filter handle
 
@@ -382,6 +382,13 @@ export function coordsFeature(
   // most specific cell), so a base mark under an inset stays the base's; else
   // the topmost.
   function elemPanel(e: ElemMeta): string | null {
+    const p = elemPanelInfo(e);
+    return p ? p.name : null;
+  }
+
+  // The panel itself (VW-101): its name can repeat (VL-23 keeps every panel
+  // of a repeated viewport name), so a lookup by name could pick another.
+  function elemPanelInfo(e: ElemMeta): PanelInfo | null {
     if (!hasBbox(e)) return null;
     const x = (e.x0! + e.x1!) / 2, y = (e.y0! + e.y1!) / 2;
     let top: PanelInfo | null = null, best: PanelInfo | null = null, bestLen = -1;
@@ -394,8 +401,7 @@ export function coordsFeature(
       // "inset-1:z" under cell-1, can be read as the inset's mark.
       if (c != null && c.length > bestLen && e.key.lastIndexOf(c + ":", 0) === 0) { best = p; bestLen = c.length; }
     }
-    const out = best || top;
-    return out ? out.name : null;
+    return best || top;
   }
 
   // Data-space fields to attach to a `_brush` event for a device-px region:
@@ -423,5 +429,5 @@ export function coordsFeature(
     return out;
   }
 
-  return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel };
+  return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel, elemPanelInfo };
 }

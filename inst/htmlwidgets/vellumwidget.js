@@ -1460,6 +1460,7 @@
     "%Y-%m-%d %H:%M",
     "%H:%M:%S",
     "%H:%M",
+    "%S",
     "%b %d %H:%M",
     "%Y-%m-%d",
     "%Y/%m/%d",
@@ -1551,6 +1552,7 @@
       });
       if (ax.time_unit !== "second") {
         for (let f = 0; f < TIME_FORMATS.length; f++) {
+          if (TIME_FORMATS[f] === "%S") continue;
           let all = true;
           for (let i = 0; i < ms.length && all; i++) all = strftimeUTC(TIME_FORMATS[f], ms[i]) === lab[i];
           if (all) {
@@ -1806,7 +1808,7 @@
         for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
         step = 1;
       }
-      const ff = f.currency && f.minDec === 0 && step * f.mult < 1 && step * f.mult >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+      const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
       return ticks.map(function(d) {
         return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) };
       });
@@ -1821,10 +1823,31 @@
   }
   var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
   var CURRENCY_SYMBOL = /\p{Sc}/u;
-  var CURRENCY_PREFIX = /^(?:[A-Z]{3}|Fr\.|Rs\.?)[\s\u00a0]?$/;
-  var CURRENCY_SUFFIX = /^[\s\u00a0]?(?:[A-Z]{3}|kr\.?|Fr\.)$/;
+  var ISO_4217 = function() {
+    const out = {};
+    `
+  AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+  BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP
+  DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF
+  IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
+  LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN
+  NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+  SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+  TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF
+  XPF YER ZAR ZMW ZWG ZWL
+  `.trim().split(/\s+/).forEach(function(c) {
+      out[c] = true;
+    });
+    return out;
+  }();
+  var CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
+  var CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+  function currencyAffix(re, s) {
+    const m = re.exec(s);
+    return m !== null && (m[1] === void 0 || ISO_4217[m[1]] === true);
+  }
   function isCurrency(prefix, suffix) {
-    return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || CURRENCY_PREFIX.test(prefix) || CURRENCY_SUFFIX.test(suffix);
+    return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || currencyAffix(CURRENCY_PREFIX, prefix) || currencyAffix(CURRENCY_SUFFIX, suffix);
   }
   var formatCache = /* @__PURE__ */ new WeakMap();
   function labelFormat(ax) {
@@ -2122,9 +2145,7 @@
       const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
       const parts = [kind + (row ? " " + row[1] : "")];
       if (m && hasBbox(m)) {
-        const pn = ws.fx.elemPanel(m);
-        let p = null;
-        for (let i = 0; i < ws.panels.length && pn != null; i++) if (ws.panels[i].name === pn) p = ws.panels[i];
+        const p = ws.fx.elemPanelInfo(m);
         if (p) {
           const glyph = m.mark != null && (GLYPH_MARKS[m.mark] === true || m.mark === "text");
           const xs = axisPart(p.x, p.px0, p.px1, m.x0, m.x1, glyph, false);
@@ -2166,6 +2187,7 @@
       if (!isFinite(v)) return "";
       if (ax.time_unit === "day") return strftimeUTC("%Y-%m-%d", Math.round(v) * 864e5);
       if (ax.time_unit === "second") return strftimeUTC("%Y-%m-%d %H:%M:%S", Math.round(v) * 1e3 + detectTimeFormat(ax).off);
+      if (ax.transform === "log10") return String(Number(v.toPrecision(4)));
       const span = Math.abs(nativeToData(ax, ax.native_hi) - nativeToData(ax, ax.native_lo)) || Math.abs(v) || 1;
       const step = Math.pow(10, Math.floor(Math.log10(span / 1e3)));
       const s = fmtTick(Math.round(v / step) * step, step);
@@ -5616,6 +5638,10 @@
       return { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
     }
     function elemPanel(e) {
+      const p = elemPanelInfo(e);
+      return p ? p.name : null;
+    }
+    function elemPanelInfo(e) {
       if (!hasBbox(e)) return null;
       const x = (e.x0 + e.x1) / 2, y = (e.y0 + e.y1) / 2;
       let top = null, best = null, bestLen = -1;
@@ -5629,8 +5655,7 @@
           bestLen = c.length;
         }
       }
-      const out = best || top;
-      return out ? out.name : null;
+      return best || top;
     }
     function brushDataFields(bb, base) {
       const bp = brushPanels(bb, base);
@@ -5657,7 +5682,7 @@
       out.panels = list;
       return out;
     }
-    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel };
+    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel, elemPanelInfo };
   }
 
   // srcts/types.ts

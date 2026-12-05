@@ -53,25 +53,31 @@
 * Zoomed in between two static breaks of such a labeller, an axis now keeps
   its ticks and gridlines, re-ticked for the view but unlabelled, where it
   showed an empty panel (VW-104). It writes no plain numbers there: under an
-  offset labeller (`x + 1900`) they would misread the data.
+  offset labeller (`x + 1900`) they would misread the data. (A date axis
+  labels this fallback, with ISO-style dates; see VW-102.)
 
 * A date or datetime labeller that matches none of the formats the re-ticker
   knows (a custom function, or a format such as `"%b '%y"`) keeps its static
   breaks and labels, moved with the zoom, as a numeric one does (VW-102). It
   used to switch to a format of the widget's choosing. Zoomed in between two
-  of them, the axis re-ticks with ISO-style dates.
+  of them, the axis re-ticks with ISO-style dates. The two-digit seconds
+  (`"00"`, `"05"`) a sub-minute datetime axis shows by default are read as
+  its format, not as a custom labeller.
 
 * A currency prefix written as a word (`label_currency(prefix = "CHF ")`,
   `"USD "`, `"EUR "`, `"US$"`) is read as a currency instead of a count like
   `"Q1"`, so a zoom re-ticks between whole units, and currency labels
   re-tick with cents (`"CHF 3.20"`, `"$3.20"`) once a step is under one unit,
-  as `label_currency()` writes them (VW-103).
+  as `label_currency()` writes them (VW-103). Only ISO 4217 codes count as a
+  currency (`"LAP 3"` is still a count, `" MPH"` a unit), and a scaled
+  currency (`"$2.2M"`, `"EUR 30.2k"`) gets no cents.
 
 * Whole-number labels from a fractional multiplier (`round(x * 2.20462)`)
   are no longer read as a rounded multiplier (2.2), which put every decimal
   re-tick about 0.2% off; such an axis keeps its static ticks. A whole
   multiplier (a percent) and a power of ten (`"2k"`) are still read
-  (VW-105).
+  (VW-105). The cost: a genuine fractional multiplier on whole-number labels
+  (x 2.5, x 0.5) keeps its static ticks too.
 
 * Screen readers and the hidden data table name a mark that has neither a
   tooltip nor a `data_id` from its data (`"bar 2, x b, y 0 to 5, color v"`:

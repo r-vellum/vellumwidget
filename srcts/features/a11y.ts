@@ -59,9 +59,7 @@ export function a11yFeature(
     const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
     const parts: string[] = [kind + (row ? " " + row[1] : "")];
     if (m && hasBbox(m)) {
-      const pn = ws.fx.elemPanel(m);
-      let p = null;
-      for (let i = 0; i < ws.panels.length && pn != null; i++) if (ws.panels[i].name === pn) p = ws.panels[i];
+      const p = ws.fx.elemPanelInfo(m);
       if (p) {
         const glyph = m.mark != null && (GLYPH_MARKS[m.mark] === true || m.mark === "text");
         const xs = axisPart(p.x, p.px0, p.px1, m.x0!, m.x1!, glyph, false);
@@ -104,11 +102,13 @@ export function a11yFeature(
 
   // A data value read back from the drawing, as a reader would write it: a
   // date or time as ISO (a time on the axis's own clock), a number to a
-  // thousandth of the axis's span.
+  // thousandth of the axis's span, or on a log axis to four significant
+  // digits (its span in data says nothing about a small value's precision).
   function fmtValue(ax: AxisScale, v: number): string {
     if (!isFinite(v)) return "";
     if (ax.time_unit === "day") return strftimeUTC("%Y-%m-%d", Math.round(v) * 86400000);
     if (ax.time_unit === "second") return strftimeUTC("%Y-%m-%d %H:%M:%S", Math.round(v) * 1000 + detectTimeFormat(ax).off);
+    if (ax.transform === "log10") return String(Number(v.toPrecision(4)));
     const span = Math.abs(nativeToData(ax, ax.native_hi) - nativeToData(ax, ax.native_lo)) || Math.abs(v) || 1;
     const step = Math.pow(10, Math.floor(Math.log10(span / 1000)));
     const s = fmtTick(Math.round(v / step) * step, step);
