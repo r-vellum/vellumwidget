@@ -150,10 +150,23 @@ export function fmtRank(fmt: string): number {
   if (/%[mbBh]/.test(fmt)) return 4;
   return 5;
 }
+// The coarsest calendar unit a format shows (same ranks as fmtRank). A format
+// is coarse enough for a tick step when it shows that step's unit or a coarser
+// one: "%S" ("00") can't tell two minutes apart, "%H:%M" two days.
+export function fmtCoarsest(fmt: string): number {
+  if (/%[Yy]/.test(fmt)) return 5;
+  if (/%[mbBh]/.test(fmt)) return 4;
+  if (/%[deja]|%A/.test(fmt)) return 3;
+  if (/%[HIp]/.test(fmt)) return 2;
+  if (/%M/.test(fmt)) return 1;
+  if (/%S/.test(fmt)) return 0;
+  return 5;
+}
 // Candidate formats tried against a date axis's static labels, finest first so an
-// ambiguous match keeps the most detail.
+// ambiguous match keeps the most detail. ("%S" is what pretty() writes on a
+// sub-minute datetime axis: "00", "05", "10"; never tried on a Date axis.)
 export const TIME_FORMATS = [
-  "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%H:%M:%S", "%H:%M", "%b %d %H:%M",
+  "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%H:%M:%S", "%H:%M", "%S", "%b %d %H:%M",
   "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%m/%d", "%d/%m",
   "%b %d", "%d %b", "%b %d %Y", "%d %b %Y", "%B %d", "%d %B", "%B %d, %Y", "%e %b",
   "%Y-%m", "%b %Y", "%B %Y", "%b %y", "%m/%Y", "%b", "%B", "%Y", "%y"
@@ -224,6 +237,7 @@ export function detectTimeFormat(ax: AxisScale): TimeFormatInfo {
     const lab = labels.map(function (l) { return l.trim(); });
     if (ax.time_unit !== "second") {
       for (let f = 0; f < TIME_FORMATS.length; f++) {
+        if (TIME_FORMATS[f] === "%S") continue;
         let all = true;
         for (let i = 0; i < ms.length && all; i++) all = strftimeUTC(TIME_FORMATS[f], ms[i]) === lab[i];
         if (all) { info = { fmt: TIME_FORMATS[f], off: 0 }; break; }
@@ -261,6 +275,10 @@ function detectZone(fmt: string, ms: number[], lab: string[]): TimeFormatInfo | 
     for (let i = 0; i < ms.length && all; i++) all = fits(i, TZ_OFFSETS[o]);
     if (all) fixed = TZ_OFFSETS[o];
   }
+  // A format that shows no hour ("%S", "%M:%S") fits every whole-hour offset
+  // alike: the labels can't name a zone, so keep the nearest-UTC fixed offset
+  // (as an unmatched format did) rather than guess the viewer's.
+  if (fmtCoarsest(fmt) < 2) return fixed === null ? null : { fmt: fmt, off: fixed };
   const midnights = (offs: number[]) => {
     let c = 0;
     for (let i = 0; i < ms.length; i++) if ((((ms[i] + offs[i]) % DAY) + DAY) % DAY === 0) c++;
@@ -369,7 +387,7 @@ export function timeTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   }
   const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d"
     : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
-  const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank;
+  const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
   const out: Tick[] = [];
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
@@ -407,12 +425,6 @@ export function axisRetickable(ax: AxisScale | undefined): boolean {
   if (ax.type === "continuous" && NICE_TRANSFORMS[ax.transform]) return true;
   return hasStaticBreaks(ax);
 }
-// The ticks to draw for an axis whose visible native range is [lo, hi] (lo < hi):
-//  - discrete / binned / other transforms: vellumplot's own breaks that are still
-//    in view, with their labels (categories don't re-tick, they re-position);
-//  - date / datetime: calendar steps (timeTicks);
-//  - log10: decades + subdivisions (logTicks), labelled like the static axis;
-//  - linear / reverse / sqrt: nice 1-2-5 steps in data space (niceTicks).
 // The static render's own breaks and labels inside the native range [lo, hi].
 export function staticTicks(ax: AxisScale, lo: number, hi: number): Tick[] {
   const b = asColumn(ax.breaks), l = asColumn(ax.labels);
@@ -438,16 +450,35 @@ export function minorBreaks(b: number[]): number[] {
   return out;
 }
 
+// The ticks to draw for an axis whose visible native range is [lo, hi] (lo < hi):
+//  - discrete / binned / other transforms: vellumplot's own breaks that are still
+//    in view, with their labels (categories don't re-tick, they re-position);
+//  - date / datetime: calendar steps (timeTicks), or the static breaks under
+//    a labeller no known format matches (VW-102);
+//  - log10: decades + subdivisions (logTicks), labelled like the static axis;
+//  - linear / reverse / sqrt: nice 1-2-5 steps in data space (niceTicks).
+// A numeric labeller the re-ticker can't reproduce keeps the static breaks,
+// or unlabelled re-ticks when none is in view (VW-100, VW-104).
 export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tick[] {
   if (!(hi > lo)) return [];
   const statics = function (): Tick[] { return staticTicks(ax, lo, hi); };
   if (ax.type === "discrete" || ax.type === "binned") return statics();
-  if (ax.time_unit === "day" || ax.time_unit === "second") return timeTicks(ax, lo, hi, n);
+  if (ax.time_unit === "day" || ax.time_unit === "second") {
+    // A date labeller no known format reproduces keeps the static ticks, as
+    // a numeric one does (VW-102); zoomed in between two of them, calendar
+    // re-ticks in a format for their step (a date stays a date).
+    if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
+      const s = statics();
+      if (s.length) return s;
+    }
+    return timeTicks(ax, lo, hi, n);
+  }
   if (ax.transform === "log10") {
-    // A labeller the re-ticker can't reproduce keeps the static ticks (VW-100).
-    const f = labelFormat(ax);
-    if (f === null) return statics();
     const lt = logTicks(lo, hi, n), t = lt.ticks;
+    // A labeller the re-ticker can't reproduce keeps the static ticks (VW-100),
+    // and between two of them unlabelled gridlines (VW-104).
+    const f = labelFormat(ax);
+    if (f === null) return staticsOrBare(statics(), t);
     // Decades/subdivisions read like R's format(); a deep-zoom linear fallback
     // uses the linear formatter for its step.
     const step = t.length > 1 ? t[1].d - t[0].d : 1;
@@ -456,14 +487,16 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     return t.map(function (x, i) { return { n: x.n, label: decorate(labs[i], f) }; });
   }
   if (NICE_TRANSFORMS[ax.transform]) {
-    const f = labelFormat(ax);
-    if (f === null) return statics();
     // native -> data at both ends (sqrt squares; identity/reverse pass through).
     // (A sqrt axis's expanded domain can dip below 0; clamp, sqrt data is >= 0.)
     const sq = ax.transform === "sqrt";
     const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
     let ticks = niceTicks(dlo, dhi, n);
+    const f = labelFormat(ax);
+    if (f === null) {
+      return staticsOrBare(statics(), ticks.map(function (d) { return { n: dataToNative(ax, d), d: d }; }));
+    }
     let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
     // Integer-coded breaks under a word ("Q1", "Week 3") stay on whole
     // numbers: "Q2.5" is no label the plot could have shown (VW-100).
@@ -472,9 +505,23 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
       for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
       step = 1;
     }
-    return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) }; });
+    // A currency labeller writes cents once a value has any (VW-103), as
+    // scales::label_currency() does: "CHF 3.20", not "CHF 3.2". Not under a
+    // scale ("$2.2M", "EUR 30.2k"): its decimals are millions, not cents.
+    const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+    return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) }; });
   }
   return statics();
+}
+
+// The static ticks of an axis whose labeller the re-ticker can't reproduce
+// (VW-100); when none is in view (a zoom between two of them), the re-ticked
+// positions as unlabelled ticks and gridlines (VW-104), so the panel keeps
+// its grid. No label: a number the plot's labeller never wrote (85 on an axis
+// labelled x + 1900) would misread the data.
+function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
+  if (statics.length) return statics;
+  return ticks.map(function (t) { return { n: t.n, label: "" }; });
 }
 
 // --- custom labellers (VW-100) ---
@@ -487,11 +534,44 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
 // "Week 3"), which count things, re-ticked on whole numbers only; a symbol
 // ("$3") or a suffix ("3 kg") is a quantity and re-ticks freely. The default
 // labels are the plain case.
+// `currency`: a currency symbol ("$", "\u20ac", "US$") or a three-letter
+// code ("CHF ", " EUR") in the prefix or suffix (VW-103): a quantity, not a
+// count, re-ticked with cents.
 export interface LabelFormat {
   prefix: string; suffix: string; comma: boolean; mult: number;
-  minDec: number; minus: string; signOutside: boolean; intOnly: boolean;
+  minDec: number; minus: string; signOutside: boolean; intOnly: boolean; currency: boolean;
 }
-const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false };
+const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
+const CURRENCY_SYMBOL = /\p{Sc}/u;
+// ISO 4217 codes in use: only these read as a currency, so a count under a
+// three-letter word ("LAP 3", "SKU 12") or a unit (" MPH", " PSI") does not.
+const ISO_4217: Record<string, boolean> = (function () {
+  const out: Record<string, boolean> = {};
+  `
+  AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+  BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP
+  DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF
+  IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
+  LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN
+  NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+  SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+  TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF
+  XPF YER ZAR ZMW ZWG ZWL
+  `.trim().split(/\s+/).forEach(function (c) { out[c] = true; });
+  return out;
+})();
+const CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
+const CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+// Codes that are also English words ("TOP 3", "ALL 2"): read as words.
+const WORD_CODES: Record<string, boolean> = { ALL: true, BOB: true, CUP: true, MOP: true, PEN: true, SOS: true, TOP: true, TRY: true };
+function currencyAffix(re: RegExp, s: string): boolean {
+  const m = re.exec(s);
+  return m !== null && (m[1] === undefined || (ISO_4217[m[1]] === true && !WORD_CODES[m[1]]));
+}
+function isCurrency(prefix: string, suffix: string): boolean {
+  return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) ||
+    currencyAffix(CURRENCY_PREFIX, prefix) || currencyAffix(CURRENCY_SUFFIX, suffix);
+}
 const formatCache: WeakMap<AxisScale, LabelFormat | null> = new WeakMap();
 
 // The format that reproduces every static label of `ax` from its break, or
@@ -523,7 +603,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   }
   if (!d.length) return PLAIN_FORMAT;
   let prefix: string | null = null, suffix = "", comma = false, minus = "", outside: boolean | null = null;
-  let minDec = Infinity;
+  let minDec = Infinity, wholeLabels = true;
   const vals: number[] = [];
   for (let i = 0; i < l.length; i++) {
     const m = LABEL_RE.exec(l[i]);
@@ -539,6 +619,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
       outside = out;
     }
     const num = m[4];
+    if (/[.eE]/.test(num)) wholeLabels = false;
     if (num.indexOf(",") >= 0) comma = true;
     const mant = num.replace(/[eE].*$/, "");
     const dot = mant.indexOf(".");
@@ -566,15 +647,26 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
     const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
     if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
   }
+  // Whole-number labels pin a multiplier only to their rounding: round(x *
+  // 2.20462) on breaks 10, 20, 30 writes 22, 44, 66, which reads as exactly
+  // 2.2, and every decimal re-tick would be 0.2% off. Such labels prove a
+  // whole-number multiplier (a percent, x 60) or a power of ten ("2k" for
+  // 2000), never a fractional one (VW-105).
+  if (mult !== 1 && wholeLabels) {
+    const p10 = Math.log10(Math.abs(mult));
+    if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
+  }
   const pre = prefix || "";
   // Plain numbers, as the default labels write them ("2", "2.5", "1e+05"):
   // the re-ticker's own formatting, as before.
   if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
   let integer = true;
   for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
+  const currency = isCurrency(pre, suffix);
   const f: LabelFormat = {
     prefix: pre, suffix: suffix, comma: comma, mult: mult, minDec: minDec,
-    minus: minus || "-", signOutside: outside === true, intOnly: integer && /[A-Za-z]/.test(pre)
+    minus: minus || "-", signOutside: outside === true, intOnly: integer && /[A-Za-z]/.test(pre) && !currency,
+    currency: currency
   };
   // A decorated format holds only if it writes every static label back
   // exactly: "1.000" read as one (mult 0.001) or "0,250" as 250 (mult 1000)

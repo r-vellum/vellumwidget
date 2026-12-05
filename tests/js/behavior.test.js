@@ -226,8 +226,70 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(!lost.hasAttribute("aria-label") && !lost.hasAttribute("tabindex"),
     "VW-96: a label box whose text can't be found gets no key for a name and is not focusable");
   const ths = [].map.call(e.querySelectorAll("table.vellumwidget-data-table th[scope=row]"), (t) => t.textContent);
-  ok(JSON.stringify(ths) === JSON.stringify(["p1-1:l1:1", "42", "b"]),
+  ok(JSON.stringify(ths) === JSON.stringify(["bar 1", "42", "b"]),
     "VW-95: the data table lists a tip-less label by its text and never by its made-up key (" + JSON.stringify(ths) + ")");
+}
+
+// VW-101: any other auto-keyed mark is named from its data, never its key:
+// its kind and row, its place on each axis (a discrete level, a glyph's value,
+// a bar's span) and its legend series.
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
+      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-rect-g1">' +
+      '<path data-key="p1-1:l1:1" d="M10 50h20v50h-20z"/><path data-key="p1-1:l1:2" d="M60 0h20v100h-20z"/></g>' +
+      '<g data-vellum-id="layer-2-point-g2"><circle data-key="p1-1:l2:1" cx="20" cy="50" r="2"/>' +
+      '<circle data-key="p1-1:l2:2" cx="70" cy="40" r="2"/></g></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "rect", x0: 10, y0: 50, x1: 30, y1: 100, legend: "fill:u" },
+      { key: "p1-1:l1:2", mark: "rect", x0: 60, y0: 0, x1: 80, y1: 100, legend: "fill:v" },
+      { key: "p1-1:l2:1", mark: "point", x0: 18, y0: 48, x1: 22, y1: 52 },
+      { key: "p1-1:l2:2", mark: "point", tooltip: "Beta", x0: 68, y0: 38, x1: 72, y1: 42 }
+    ],
+    panels: [{
+      name: "panel-1-1", px0: 0, py0: 0, px1: 100, py1: 100,
+      x: { type: "discrete", transform: "identity", aes: "x", data_lo: 0.5, data_hi: 2.5, native_lo: 0.5, native_hi: 2.5, levels: ["a", "b"] },
+      y: { type: "continuous", transform: "identity", aes: "y", data_lo: 0, data_hi: 10, native_lo: 0, native_hi: 10 }
+    }],
+    options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
+  });
+  const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
+  ok(name("p1-1:l1:1") === "bar 1, x a, y 0 to 5, fill u", "VW-101: a key-less bar is named from its data (" + name("p1-1:l1:1") + ")");
+  ok(name("p1-1:l1:2") === "bar 2, x b, y 0 to 10, fill v", "VW-101: the second bar (" + name("p1-1:l1:2") + ")");
+  ok(name("p1-1:l2:1") === "point 1, x a, y 5", "VW-101: a key-less point reads its value (" + name("p1-1:l2:1") + ")");
+  ok(name("p1-1:l2:2") === "Beta", "VW-101: a tooltip still names its mark");
+  const rows = [].map.call(e.querySelectorAll("table.vellumwidget-data-table tr"), (r) => [].map.call(r.children, (c) => c.textContent));
+  const flat = [].concat.apply([], rows);
+  ok(!flat.some((t) => /p1-1:l\d+:\d+/.test(t)), "VW-101: no data-table cell shows a made-up key (" + JSON.stringify(rows) + ")");
+  ok(JSON.stringify(rows[4]) === JSON.stringify(["point 2, x b, y 6", "Beta"]),
+    "VW-101: a mark with a tooltip is listed by its data, described by its tooltip (" + JSON.stringify(rows[4]) + ")");
+}
+
+// VW-101 review: on a log axis a small value keeps its digits (a step from
+// the data span would round 10 to 0 on a 1 to 1e6 axis).
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
+      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-point-g1">' +
+      '<circle data-key="p1-1:l1:1" cx="8.333" cy="50" r="1"/><circle data-key="p1-1:l1:2" cx="16.667" cy="50" r="1"/>' +
+      '<circle data-key="p1-1:l1:3" cx="83.333" cy="50" r="1"/></g></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "point", x0: 7.333, y0: 49, x1: 9.333, y1: 51 },
+      { key: "p1-1:l1:2", mark: "point", x0: 15.667, y0: 49, x1: 17.667, y1: 51 },
+      { key: "p1-1:l1:3", mark: "point", x0: 82.333, y0: 49, x1: 84.333, y1: 51 }
+    ],
+    panels: [{
+      name: "panel-1-1", px0: 0, py0: 0, px1: 100, py1: 100,
+      x: { type: "continuous", transform: "log10", aes: "x", data_lo: 1, data_hi: 1e6, native_lo: 0, native_hi: 6 },
+      y: { type: "continuous", transform: "identity", aes: "y", data_lo: 0, data_hi: 10, native_lo: 0, native_hi: 10 }
+    }],
+    options: { tooltip: true, hover: true, select: true, a11y: true }
+  });
+  const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
+  ok(name("p1-1:l1:1") === "point 1, x 3.162, y 5" && name("p1-1:l1:2") === "point 2, x 10, y 5" && name("p1-1:l1:3") === "point 3, x 100000, y 5",
+    "VW-101: log-axis values keep their digits (" + [1, 2, 3].map((i) => name("p1-1:l1:" + i)).join(" / ") + ")");
 }
 
 // VW-100: the re-ticker writes its labels as the plot's labeller did, or keeps
@@ -276,6 +338,104 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   const um = axb([-0.2, 0, 0.2], ["\u22120.2", "0.0", "0.2"]);
   ok(lab(um, -0.2, 0).some((l) => l.charAt(0) === "\u2212") && !lab(um, -0.2, 0).some((l) => l.charAt(0) === "-"),
     "VW-100: a unicode minus stays (" + lab(um, -0.2, 0) + ")");
+}
+
+// VW-102 to VW-105: re-tick follow-ups.
+{
+  const TK = window.__vellumwidgetTest;
+  const axb = (breaks, labels, extra) => Object.assign({ type: "continuous", transform: "identity", data_lo: Math.min.apply(null, breaks) - 10,
+    data_hi: Math.max.apply(null, breaks) + 10, native_lo: Math.min.apply(null, breaks) - 10, native_hi: Math.max.apply(null, breaks) + 10,
+    breaks: breaks, labels: labels }, extra || {});
+  const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const B = [50, 75, 100, 125, 150];
+  // VW-104: zoomed between two static breaks of a labeller the re-ticker
+  // can't reproduce: unlabelled gridlines, never an empty panel
+  for (const [nm, labels] of [["x + 1900", ["1950", "1975", "2000", "2025", "2050"]],
+    ["label_bytes", ["50 B", "75 B", "100 kB", "125 kB", "150 MB"]],
+    ["cut_short_scale", ["50", "75", "100", "125K", "150K"]],
+    ["style_positive", ["-50", "0", "+50", "+75", "+100"]]]) {
+    const a = axb(B, labels);
+    const deep = TK.axisTicks(a, 101, 102, 5);
+    ok(TK.labelFormat(a) === null && deep.length >= 2 && deep.every((t) => t.label === ""),
+      "VW-104: " + nm + " between two breaks keeps unlabelled gridlines (" + deep.length + " ticks)");
+    ok(same(lab(a, 60, 110), [labels[1], labels[2]]), "VW-104: " + nm + " still shows its static breaks in view");
+  }
+  const lg = axb([0, 1, 2], ["one", "ten", "hundred"], { transform: "log10" });
+  const lgDeep = TK.axisTicks(lg, 0.2, 0.25, 5);
+  ok(lgDeep.length >= 2 && lgDeep.every((t) => t.label === ""), "VW-104: a log axis between two breaks keeps unlabelled gridlines");
+  // VW-103: a word-prefixed currency is a quantity, with cents
+  for (const pre of ["CHF ", "USD ", "EUR ", "US$", "\u20ac"]) {
+    const a = axb(B, B.map((b) => pre + b));
+    const f = TK.labelFormat(a);
+    ok(f && !f.intOnly && f.currency, "VW-103: '" + pre + "' is a currency, not a count");
+    ok(same(lab(a, 101, 102).slice(0, 2), [pre + "101.00", pre + "101.20"]), "VW-103: '" + pre + "' re-ticks with cents (" + lab(a, 101, 102) + ")");
+    ok(same(lab(a, 60, 70).slice(0, 2), [pre + "60", pre + "62"]), "VW-103: '" + pre + "' keeps whole units on a whole step");
+  }
+  ok(same(lab(axb(B, B.map((b) => "$" + b)), 101, 101.5).slice(0, 2), ["$101.00", "$101.10"]), "VW-103: label_dollar writes cents");
+  ok(TK.labelFormat(axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"])).intOnly, "VW-103: 'Q1' still counts");
+  ok(TK.labelFormat(axb([1, 2, 3], ["Lap 1", "Lap 2", "Lap 3"])).intOnly, "VW-103: 'Lap 1' still counts");
+  // VW-105: whole-number labels can't pin a fractional multiplier
+  ok(TK.labelFormat(axb([0, 10, 20, 30], ["0", "22", "44", "66"])) === null, "VW-105: round(x * 2.20462) is not read as x 2.2");
+  const kg = axb([0, 10, 20, 30], ["0", "22", "44", "66"]);
+  ok(same(lab(kg, 5, 25), ["22", "44"]), "VW-105: it keeps its static ticks (" + lab(kg, 5, 25) + ")");
+  const pc = TK.labelFormat(axb([0.25, 0.5, 0.75], ["25%", "50%", "75%"]));
+  ok(pc && pc.mult === 100, "VW-105: a percent (whole multiplier) is still read");
+  const k = TK.labelFormat(axb([1000, 2000, 3000], ["1k", "2k", "3k"]));
+  ok(k && Math.abs(k.mult - 0.001) < 1e-12, "VW-105: a power-of-ten scale ('2k') is still read");
+  const half = TK.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
+  ok(half && Math.abs(half.mult - 2.2) < 1e-12, "VW-105: labels with decimals still pin x 2.2");
+  // VW-102: a date labeller no format matches keeps its static ticks
+  const dAx = { type: "date", transform: "identity", time_unit: "day", data_lo: 18250, data_hi: 18340, native_lo: 18250, native_hi: 18340,
+    breaks: [18262, 18293, 18322], labels: ["Jan '20", "Feb '20", "Mar '20"] };
+  ok(TK.detectTimeFormat(dAx).fmt === null, "VW-102: the labeller matches no known format");
+  ok(same(lab(dAx, 18255, 18335), ["Jan '20", "Feb '20", "Mar '20"]), "VW-102: its static ticks stay (" + lab(dAx, 18255, 18335) + ")");
+  ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "VW-102: re-positioned when zoomed");
+  const dDeep = lab(dAx, 18270, 18276);
+  ok(dDeep.length >= 2 && dDeep.every((l) => /^2020-01-\d\d$/.test(l)), "VW-102: between two breaks, calendar re-ticks (" + dDeep + ")");
+  // review: three capital letters are a currency only as an ISO 4217 code
+  for (const pre of ["LAP ", "ABC ", "DAY ", "SKU "]) {
+    const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
+    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency && same(lab(a, 2.2, 2.8), []),
+      "VW-103: '" + pre + "' still counts (" + lab(a, 2.2, 2.8) + ")");
+  }
+  for (const suf of [" MPH", " PSI", " RPM"]) {
+    const a = axb([20, 30, 40], [20, 30, 40].map((v) => v + suf));
+    ok(!TK.labelFormat(a).currency && same(lab(a, 30, 31).slice(0, 2), ["30" + suf, "30.2" + suf]),
+      "VW-103: '" + suf + "' is a unit, not a currency (" + lab(a, 30, 31) + ")");
+  }
+  ok(TK.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "VW-103: a code as a suffix is a currency");
+  // review: no cents under a scale
+  const mil = axb([2e6, 3e6, 4e6], ["$2M", "$3M", "$4M"]);
+  ok(same(lab(mil, 2e6, 3e6).slice(0, 2), ["$2M", "$2.2M"]), "VW-103: '$2M' (a scale) gets no cents (" + lab(mil, 2e6, 3e6) + ")");
+  const ek = axb([30000, 40000, 50000], ["EUR 30k", "EUR 40k", "EUR 50k"]);
+  ok(same(lab(ek, 30000, 31000).slice(0, 2), ["EUR 30k", "EUR 30.2k"]), "VW-103: 'EUR 30k' gets no cents (" + lab(ek, 30000, 31000) + ")");
+  // review: pretty()'s "%S" labels on a sub-minute datetime axis are the
+  // default format, not a custom labeller
+  const t0 = Date.UTC(2020, 0, 15, 3, 17, 0) / 1000;
+  const sAx = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0 - 2, data_hi: t0 + 32, native_lo: t0 - 2, native_hi: t0 + 32,
+    breaks: [0, 5, 10, 15, 20, 25, 30].map((k) => t0 + k), labels: ["00", "05", "10", "15", "20", "25", "30"] };
+  ok(TK.detectTimeFormat(sAx).fmt === "%S", "VW-102: a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
+  const sl = lab(sAx, t0 + 11, t0 + 19);
+  ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "VW-102: it re-ticks by the second (" + sl + ")");
+  // review: a zoom out past the static format's coarsest unit switches format
+  const sOut = lab(sAx, t0 - 300, t0 + 300), hOut = lab(sAx, t0 - 3600, t0 + 3600);
+  ok(TK.detectTimeFormat(sAx).off === 0 && !TK.detectTimeFormat(sAx).tz && sOut[0] === "03:12",
+    "VW-102: '%S' labels name no zone, so it stays UTC as before (" + sOut[0] + ")");
+  ok(sOut.length >= 3 && new Set(sOut).size === sOut.length && hOut.length >= 3 && new Set(hOut).size === hOut.length,
+    "VW-102: a '%S' axis zoomed out to minutes / hours reads distinct labels (" + sOut + " / " + hOut + ")");
+  const hm = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0, data_hi: t0 + 4 * 3600, native_lo: t0, native_hi: t0 + 4 * 3600,
+    breaks: [1, 2, 3, 4].map((k) => Math.floor(t0 / 3600) * 3600 + k * 3600), labels: ["04:00", "05:00", "06:00", "07:00"] };
+  const hm10 = lab(hm, t0 - 5 * 86400, t0 + 5 * 86400);
+  ok(TK.detectTimeFormat(hm).fmt === "%H:%M" && hm10.length >= 3 && new Set(hm10).size === hm10.length,
+    "VW-102: a '%H:%M' axis at a 10-day view reads distinct labels (" + hm10 + ")");
+  for (const pre of ["TOP ", "ALL ", "TRY "]) {
+    const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
+    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency, "VW-103: '" + pre + "' (a code that is a word) still counts");
+  }
+  const isoAx = Object.assign({}, dAx, { labels: ["2020-01-01", "2020-02-01", "2020-03-01"] });
+  ok(lab(isoAx, 18270, 18300).length >= 3 && lab(isoAx, 18270, 18300).every((l) => /^2020-0[12]-\d\d$/.test(l)),
+    "VW-102: a known format still re-ticks (" + lab(isoAx, 18270, 18300) + ")");
 }
 
 // ===================== Phase 4: geometry helpers (pure) =====================

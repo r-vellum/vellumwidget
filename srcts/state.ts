@@ -300,6 +300,7 @@ export interface WidgetFns {
   brushPanels: (bb: Bbox, base?: Bbox | null) => { hits: { p: PanelInfo; clip: Bbox }[]; primary: number };
   clientToBase: (clientX: number, clientY: number) => { x: number; y: number } | null;
   elemPanel: (e: ElemMeta) => string | null;
+  elemPanelInfo: (e: ElemMeta) => PanelInfo | null;
   plainBrushKeys: (rect: Bbox, base: Bbox | null) => string[];
   brushKeysIn: (rect: Bbox) => string[];
   brushSelectable: (keys: string[], region: Bbox | Pt[]) => string[];
