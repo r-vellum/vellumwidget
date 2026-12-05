@@ -6518,7 +6518,7 @@
     return { navToView, updateNav, buildNavigator };
   }
 
-  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatqueue/index.js
+  // node_modules/flatqueue/index.js
   var FlatQueue = class {
     /**
      * Creates an empty queue. If `capacity` is provided, the queue is backed by fixed-size typed
@@ -6624,7 +6624,7 @@
     }
   };
 
-  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/flatbush/index.js
+  // node_modules/flatbush/index.js
   var ARRAY_TYPES = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
   var VERSION = 3;
   var Flatbush = class _Flatbush {
@@ -7957,7 +7957,7 @@
     return { proxyCall };
   }
 
-  // ../../../../../../../../../Users/david/git/R_packages/vellumwidget/node_modules/earcut/src/earcut.js
+  // node_modules/earcut/src/earcut.js
   function earcut(data, holeIndices, dim = 2) {
     const hasHoles = holeIndices && holeIndices.length;
     const outerLen = hasHoles ? holeIndices[0] * dim : data.length;
