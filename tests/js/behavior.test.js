@@ -3147,10 +3147,10 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)"><g data-vellum-pan="panel-1-1">' +
       '<path data-key="a" d="M100 50h2v2z"/></g></g>' +
       '<g data-vellum-panel="panel-1-2" clip-path="url(#c1)"><g data-vellum-pan="panel-1-2">' +
-      '<path d="M300 50h2v2z"/></g></g>' +
+      '<path d="M220 10 L380 10 L380 90 L220 90 Z" fill="#ebebeb"/><path d="M300 50h2v2z"/></g></g>' +
       '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
       '<g data-vellum-panel="axis-y-1"><path class="thin-y" d="M16 30 L20 30 M16 60 L20 60" stroke="#333333"/></g>' +
-      '<g data-vellum-panel="axis-y-1-3"><path class="other-y" d="M216 30 L220 30" stroke="#333333"/></g>' +
+      '<g data-vellum-panel="axis-y-1-3"><path class="other-y" d="M216 30 L220 30 M216 60 L220 60" stroke="#333333"/></g>' +
       '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
     const thin = mountAZ({ axisZoom: true }, thinSvg, [linPanels]);
     ok(thin.inst._test.axisZoomActive() === true && thin.inst._test.panTransforms().length === 1,
@@ -3174,6 +3174,42 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
     "axis_zoom: a void panel (no static axes, e.g. a graph) falls back to viewBox zoom");
   ok(voidAZ.inst._test.retickLabels().length === 0,
     "axis_zoom: a void panel invents no re-ticked axes");
+
+  // VP-362: secondary ticks on the top and right edges, as long as the primary
+  // ones, leave the primary re-ticks on the bottom and left edges; with no
+  // secondary labels to map, they stay where drawn while unzoomed.
+  {
+    const secSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+      '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)">' +
+      '<g data-vellum-pan="panel-1-1">' +
+      '<path d="M20 10 L180 10 L180 90 L20 90 Z" fill="#ebebeb"/>' +
+      '<g role="presentation"><path d="M52 90 L52 85.0001 M100 90 L100 85.0001" stroke="#333333" stroke-width="1"/></g>' +
+      '<g role="presentation"><path d="M20 50 L25.0001 50" stroke="#333333" stroke-width="1"/></g>' +
+      '<g role="presentation"><path d="M52 10 L52 15.0002 M100 10 L100 15.0002" stroke="#333333" stroke-width="1"/></g>' +
+      '<g role="presentation"><path d="M180 50 L174.9998 50" stroke="#333333" stroke-width="1"/></g>' +
+      '<g data-vellum-id="layer-1-point-g1" role="presentation"><path data-key="a" d="M100 50h2v2z"/></g></g></g>' +
+      '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
+      '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">25</text></g></svg>';
+    const sz = mountAZ({ axisZoom: true }, secSvg);
+    const edges = function () {
+      const c = { l: 0, r: 0, t: 0, b: 0 };
+      sz.el.querySelectorAll("line.vellumwidget-retick-tick").forEach(function (l) {
+        const x1 = +l.getAttribute("x1"), x2 = +l.getAttribute("x2"), y1 = +l.getAttribute("y1");
+        if (x1 === x2) { if (y1 === 90) c.b++; else if (y1 === 10) c.t++; }
+        else if (x1 === 20) c.l++; else if (x1 === 180) c.r++;
+      });
+      return c;
+    };
+    sz.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 });
+    let e = edges();
+    ok(e.l > 0 && e.b > 0, "VP-362: primary re-ticks stay on the left and bottom edges (got " + JSON.stringify(e) + ")");
+    ok(e.r > 0 && e.t > 0, "VP-362: unzoomed, the secondary ticks are drawn on the right and top (got " + JSON.stringify(e) + ")");
+    sz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
+    e = edges();
+    ok(e.l > 0 && e.b > 0 && e.r === 0 && e.t === 0,
+      "VP-362: zoomed, the primary ticks stay put and unmapped secondary ticks go (got " + JSON.stringify(e) + ")");
+  }
 
   // VW-17: vellumplot's panel furniture -- an opaque background rect first in the
   // pan group, gridlines, then inward tick marks -- and theme_classic's axis line

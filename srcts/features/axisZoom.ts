@@ -86,7 +86,7 @@ export function axisZoomFeature(
         p: p, pan: pan as SVGGElement, mirror: mirror as SVGGElement | null, outer: outer as SVGGElement, grid: null,
         ax: ax, bx: p.px0 - ax * ref.px0, ay: ay, by: p.py0 - ay * ref.py0,
         xLab: null, yLab: null, x2Lab: null, y2Lab: null, x2Map: null, y2Map: null,
-        xTick: null, yTick: null,
+        xTick: null, yTick: null, x2Tick: null, y2Tick: null, x2At: [], y2At: [],
         gridStyle: { xMajor: null, xMinor: null, yMajor: null, yMinor: null }
       });
     }
@@ -537,8 +537,11 @@ export function axisZoomFeature(
 
   // The zoomed panel an axis group with no labels belongs to, by its path
   // segments' extent: an x group lies under (or over) a panel, along its
-  // x-extent; a y group beside one, along its y-extent. The nearest such
-  // panel, or null (no plain segments, or none beside it).
+  // x-extent; a y group beside one, along its y-extent. The nearest panel of
+  // all, a skipped one included (its rect read off its pan group's background
+  // when the scene model does not describe it), so a skipped panel's axis is
+  // never taken for a zoomed one's; null when that is not a zoomed panel (or
+  // no panel is beside the group).
   function geometryPanel(group: Element, isX: boolean): AzPanel | null {
     const paths = group.querySelectorAll("path");
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -551,11 +554,21 @@ export function axisZoomFeature(
         y0 = Math.min(y0, s[1], s[3]); y1 = Math.max(y1, s[1], s[3]);
       }
     }
-    if (!isFinite(x0) || !isFinite(y0)) return null;
+    if (!isFinite(x0) || !isFinite(y0) || !ws.svgEl) return null;
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const rects: { a: AzPanel | null; r: { px0: number; py0: number; px1: number; py1: number } }[] = [];
+    for (let i = 0; i < ws.azPanels.length; i++) rects.push({ a: ws.azPanels[i], r: ws.azPanels[i].p });
+    const zoomed: Record<string, boolean> = {};
+    for (let i = 0; i < ws.azPanels.length; i++) zoomed[ws.azPanels[i].p.name] = true;
+    const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
+    for (let i = 0; i < pans.length; i++) {
+      if (zoomed[pans[i].getAttribute("data-vellum-pan") || ""]) continue;
+      const r = backgroundRect(pans[i]);
+      if (r) rects.push({ a: null, r: r });
+    }
     let best: AzPanel | null = null, bestD = Infinity;
-    for (let i = 0; i < ws.azPanels.length; i++) {
-      const p = ws.azPanels[i].p;
+    for (let i = 0; i < rects.length; i++) {
+      const p = rects[i].r;
       let d: number;
       if (isX) {
         if (mx < p.px0 - 1 || mx > p.px1 + 1) continue;
@@ -564,9 +577,31 @@ export function axisZoomFeature(
         if (my < p.py0 - 1 || my > p.py1 + 1) continue;
         d = x1 <= p.px0 + 1 ? p.px0 - x1 : x0 >= p.px1 - 1 ? x0 - p.px1 : Infinity;
       }
-      if (d < bestD) { bestD = d; best = ws.azPanels[i]; }
+      if (d < bestD) { bestD = d; best = rects[i].a; }
     }
     return best;
+  }
+
+  // The rect a pan group's first child (vellumplot's panel background, an
+  // absolute "M x y L ..." path or a rect) covers, or null.
+  function backgroundRect(pan: Element): { px0: number; py0: number; px1: number; py1: number } | null {
+    const c = pan.firstElementChild;
+    if (!c) return null;
+    if (c.tagName.toLowerCase() === "rect") {
+      const x = +(c.getAttribute("x") || 0), y = +(c.getAttribute("y") || 0);
+      const w = +(c.getAttribute("width") || NaN), h = +(c.getAttribute("height") || NaN);
+      return isFinite(w) && isFinite(h) ? { px0: x, py0: y, px1: x + w, py1: y + h } : null;
+    }
+    const d = c.getAttribute("d") || "";
+    if (!/^\s*M[-\d.eE\sL,]*Z?\s*$/.test(d)) return null;
+    const v = (d.match(/[-\d.eE]+/g) || []).map(Number);
+    if (v.length < 4 || v.length % 2) return null;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < v.length; i += 2) {
+      x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]);
+      y0 = Math.min(y0, v[i + 1]); y1 = Math.max(y1, v[i + 1]);
+    }
+    return x1 > x0 && y1 > y0 ? { px0: x0, py0: y0, px1: x1, py1: y1 } : null;
   }
 
   // Pair each static y-axis title (axis-title-y / axis-title-y2) with the y
@@ -758,6 +793,9 @@ export function axisZoomFeature(
     const p = a.p;
     const kids = Array.prototype.slice.call(a.pan.children) as Element[];
     const near = function (v: number, w: number): boolean { return Math.abs(v - w) < 0.5; };
+    // the longest tick style per edge, and where the top / right ticks sit
+    const byEdge: Partial<Record<TickStyle["edge"], TickStyle>> = {};
+    const at: Record<string, number[]> = { top: [], right: [] };
     for (let i = 0; i < kids.length; i++) {
       const c = kids[i];
       if (c.hasAttribute("data-vellum-id") || c.hasAttribute("data-key")) break; // first mark
@@ -773,23 +811,24 @@ export function axisZoomFeature(
       // A tick group: every child a path of axis-aligned segments, each with one
       // end on a panel edge. Anything else (an annotation, say) ends the scan.
       const paths = c.children;
-      let tick: TickStyle | null = null, isX = false;
+      let tick: TickStyle | null = null;
+      const gAt: number[] = [];
       for (let j = 0; j < paths.length && paths.length; j++) {
         const segs = pathSegments(paths[j].getAttribute("d") || "");
         if (!segs) { tick = null; break; }
         for (let k = 0; k < segs.length; k++) {
           const s = segs[k];
-          let edge: TickStyle["edge"] | null = null, len = 0, vx = false;
+          let edge: TickStyle["edge"] | null = null, len = 0;
           if (s[0] === s[2]) {
-            vx = true; len = Math.abs(s[3] - s[1]);
+            len = Math.abs(s[3] - s[1]);
             edge = near(s[1], p.py1) || near(s[3], p.py1) ? "bottom" : near(s[1], p.py0) || near(s[3], p.py0) ? "top" : null;
           } else if (s[1] === s[3]) {
             len = Math.abs(s[2] - s[0]);
             edge = near(s[0], p.px0) || near(s[2], p.px0) ? "left" : near(s[0], p.px1) || near(s[2], p.px1) ? "right" : null;
           }
           if (!edge || !(len > 0) || (tick && (tick.edge !== edge))) { tick = null; break; }
+          gAt.push(edge === "top" || edge === "bottom" ? s[0] : s[1]);
           if (!tick) {
-            isX = vx;
             tick = {
               stroke: paths[j].getAttribute("stroke") || ws.axisStyle.textFill,
               width: parseFloat(paths[j].getAttribute("stroke-width") || "") || 1,
@@ -802,9 +841,19 @@ export function axisZoomFeature(
       if (!tick) break;
       (c as SVGElement).style.display = "none";
       // Minor / log ticks are shorter than the major ones: keep the longest.
-      if (isX) { if (!a.xTick || tick.len > a.xTick.len) a.xTick = tick; }
-      else if (!a.yTick || tick.len > a.yTick.len) a.yTick = tick;
+      if (tick.edge === "top" || tick.edge === "right") at[tick.edge] = at[tick.edge].concat(gAt);
+      const prev = byEdge[tick.edge];
+      if (!prev || tick.len > prev.len) byEdge[tick.edge] = tick;
     }
+    // The bottom and left ticks are the primary axes'; the top and right ones
+    // the secondary axes' (vellumplot draws those since VP-362), used for a
+    // primary axis only when it drew none of its own.
+    a.xTick = byEdge.bottom || byEdge.top || null;
+    a.yTick = byEdge.left || byEdge.right || null;
+    a.x2Tick = byEdge.bottom && byEdge.top ? byEdge.top : null;
+    a.y2Tick = byEdge.left && byEdge.right ? byEdge.right : null;
+    a.x2At = a.x2Tick ? at.top : [];
+    a.y2At = a.y2Tick ? at.right : [];
   }
 
   // A re-ticked tick mark at a break, growing inward from the panel edge.
@@ -924,8 +973,12 @@ export function axisZoomFeature(
         for (let i = 0; i < st.length; i++) {
           const sx = t.sx * (p.px0 + (st[i].n - ax.native_lo) / k) + t.tx;
           if (!isFinite(sx) || sx < p.px0 - 0.5 || sx > p.px1 + 0.5) continue;
+          if (a.x2Tick) ticks_.push(tickLine(a.x2Tick, sx, p));
           layer.appendChild(axisLabel(st[i].label, sx, a.x2Lab.pos, a.x2Lab.anchor, a.x2Lab.baseline, a.x2Lab.rot));
         }
+      } else if (a.x2Tick && identity) {
+        // (no secondary map, e.g. no labels: its static ticks, unzoomed only)
+        for (let i = 0; i < a.x2At.length; i++) ticks_.push(tickLine(a.x2Tick, a.x2At[i], p));
       }
     }
     if (p.y && p.py1 !== p.py0) {
@@ -962,10 +1015,13 @@ export function axisZoomFeature(
         for (let i = 0; i < st.length; i++) {
           const sy = t.sy * (p.py0 + (ay.native_hi - st[i].n) / k) + t.ty;
           if (!isFinite(sy) || sy < p.py0 - 0.5 || sy > p.py1 + 0.5) continue;
+          if (a.y2Tick) ticks_.push(tickLine(a.y2Tick, sy, p));
           const lab = axisLabel(st[i].label, a.y2Lab.pos, sy, a.y2Lab.anchor, a.y2Lab.baseline, a.y2Lab.rot);
           layer.appendChild(lab);
           noteLabelWidth(a.y2Lab, labelWidth(lab));
         }
+      } else if (a.y2Tick && identity) {
+        for (let i = 0; i < a.y2At.length; i++) ticks_.push(tickLine(a.y2Tick, a.y2At[i], p));
       }
     }
     for (let i = 0; i < minors.length; i++) grid.appendChild(minors[i]);

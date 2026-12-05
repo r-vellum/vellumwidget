@@ -2420,3 +2420,49 @@ test_that("VW-92: a panel missing from the scene model leaves the others zooming
   ))
   expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", main)), 1.1)
 })
+
+test_that("VP-362: secondary-axis ticks keep each re-tick on its own edge", {
+  skip_browser()
+  p <- vellumplot::vplot(mtcars, width = 5, height = 4) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::scale_y_continuous(
+      sec.axis = vellumplot::sec_axis(~ . * 1.8 + 3)
+    ) |>
+    vellumplot::scale_x_continuous(sec.axis = vellumplot::dup_axis())
+  # (a vellumplot that draws secondary ticks: four tick groups in the panel)
+  svg <- vellum::scene_svg(vellum::as_vellum_scene(p))
+  sec <- lengths(regmatches(
+    svg,
+    gregexpr('<g role="presentation"><path', svg, fixed = TRUE)
+  )) >=
+    4L
+  b <- open_widget(as_widget(p))
+  # re-ticked tick marks per panel edge: left, right, top, bottom
+  edges <- function() {
+    js <- "(function(){var bg=document.querySelector('[data-vw-panel-bg]').getBBox();
+      var c={l:0,r:0,t:0,b:0};
+      [].forEach.call(document.querySelectorAll('.vellumwidget-retick-tick'),function(l){
+        var x1=+l.getAttribute('x1'),x2=+l.getAttribute('x2'),y1=+l.getAttribute('y1');
+        if(Math.abs(x1-x2)<1e-6){if(Math.abs(y1-bg.y-bg.height)<1)c.b++;else if(Math.abs(y1-bg.y)<1)c.t++;}
+        else{if(Math.abs(x1-bg.x)<1)c.l++;else if(Math.abs(x1-bg.x-bg.width)<1)c.r++;}});
+      return [c.l,c.r,c.t,c.b].join(',')})()"
+    stats::setNames(
+      as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]]),
+      c("left", "right", "top", "bottom")
+    )
+  }
+  for (zoomed in c(FALSE, TRUE)) {
+    if (zoomed) {
+      wheel_in(b, panel_rect(b))
+    }
+    e <- edges()
+    # the primary ticks stay on the left and bottom edges
+    expect_gt(e[["left"]], 0)
+    expect_gt(e[["bottom"]], 0)
+    if (sec) {
+      # and the secondary ones are re-drawn on the right and top
+      expect_gt(e[["right"]], 0)
+      expect_gt(e[["top"]], 0)
+    }
+  }
+})

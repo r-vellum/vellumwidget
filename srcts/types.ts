@@ -441,8 +441,16 @@ export interface AzPanel {
   y2Map: SecAxisMap | null;
   // The static (in-panel) tick marks this panel drew, hidden under axis zoom and
   // re-drawn at the re-ticked breaks with the same stroke, length and edge.
+  // The primary axes' ticks are those on the bottom and left edges; the top and
+  // right edges' are the secondary axes' (x2Tick / y2Tick), re-drawn at the
+  // re-ticked secondary breaks, or, with no secondary map, where the static
+  // scene drew them (x2At / y2At, device px) while the view is unzoomed.
   xTick: TickStyle | null;
   yTick: TickStyle | null;
+  x2Tick: TickStyle | null;
+  y2Tick: TickStyle | null;
+  x2At: number[];
+  y2At: number[];
   // The static gridlines this panel drew, per axis and kind (null: none),
   // re-drawn at the re-ticked breaks with the same stroke (VW-66).
   gridStyle: PanelGridStyle;
