@@ -1455,6 +1455,15 @@
     if (/%[mbBh]/.test(fmt)) return 4;
     return 5;
   }
+  function fmtCoarsest(fmt) {
+    if (/%[Yy]/.test(fmt)) return 5;
+    if (/%[mbBh]/.test(fmt)) return 4;
+    if (/%[deja]|%A/.test(fmt)) return 3;
+    if (/%[HIp]/.test(fmt)) return 2;
+    if (/%M/.test(fmt)) return 1;
+    if (/%S/.test(fmt)) return 0;
+    return 5;
+  }
   var TIME_FORMATS = [
     "%Y-%m-%d %H:%M:%S",
     "%Y-%m-%d %H:%M",
@@ -1595,6 +1604,7 @@
       for (let i = 0; i < ms.length && all; i++) all = fits(i, TZ_OFFSETS[o]);
       if (all) fixed = TZ_OFFSETS[o];
     }
+    if (fmtCoarsest(fmt) < 2) return fixed === null ? null : { fmt, off: fixed };
     const midnights = (offs) => {
       let c = 0;
       for (let i = 0; i < ms.length; i++) if (((ms[i] + offs[i]) % DAY + DAY) % DAY === 0) c++;
@@ -1713,7 +1723,7 @@
       }
     }
     const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d" : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
-    const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank;
+    const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
     const out = [];
     for (let i = 0; i < walls.length; i++) {
       const w = walls[i];
@@ -1842,9 +1852,10 @@
   }();
   var CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
   var CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+  var WORD_CODES = { ALL: true, BOB: true, CUP: true, MOP: true, PEN: true, SOS: true, TOP: true, TRY: true };
   function currencyAffix(re, s) {
     const m = re.exec(s);
-    return m !== null && (m[1] === void 0 || ISO_4217[m[1]] === true);
+    return m !== null && (m[1] === void 0 || ISO_4217[m[1]] === true && !WORD_CODES[m[1]]);
   }
   function isCurrency(prefix, suffix) {
     return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || currencyAffix(CURRENCY_PREFIX, prefix) || currencyAffix(CURRENCY_SUFFIX, suffix);

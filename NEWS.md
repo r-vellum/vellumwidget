@@ -62,14 +62,18 @@
   used to switch to a format of the widget's choosing. Zoomed in between two
   of them, the axis re-ticks with ISO-style dates. The two-digit seconds
   (`"00"`, `"05"`) a sub-minute datetime axis shows by default are read as
-  its format, not as a custom labeller.
+  its format, not as a custom labeller. Zoomed out past what a recognised
+  format can tell apart (`"00"` seconds over minutes, `"%H:%M"` over days),
+  re-ticks switch to a coarser format instead of repeating `"00"` or
+  `"00:00"`.
 
 * A currency prefix written as a word (`label_currency(prefix = "CHF ")`,
   `"USD "`, `"EUR "`, `"US$"`) is read as a currency instead of a count like
   `"Q1"`, so a zoom re-ticks between whole units, and currency labels
   re-tick with cents (`"CHF 3.20"`, `"$3.20"`) once a step is under one unit,
   as `label_currency()` writes them (VW-103). Only ISO 4217 codes count as a
-  currency (`"LAP 3"` is still a count, `" MPH"` a unit), and a scaled
+  currency (`"LAP 3"` is still a count, `" MPH"` a unit, and codes that are
+  also words, such as `"TOP "` or `"ALL "`, count too), and a scaled
   currency (`"$2.2M"`, `"EUR 30.2k"`) gets no cents.
 
 * Whole-number labels from a fractional multiplier (`round(x * 2.20462)`)

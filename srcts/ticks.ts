@@ -150,6 +150,18 @@ export function fmtRank(fmt: string): number {
   if (/%[mbBh]/.test(fmt)) return 4;
   return 5;
 }
+// The coarsest calendar unit a format shows (same ranks as fmtRank). A format
+// is coarse enough for a tick step when it shows that step's unit or a coarser
+// one: "%S" ("00") can't tell two minutes apart, "%H:%M" two days.
+export function fmtCoarsest(fmt: string): number {
+  if (/%[Yy]/.test(fmt)) return 5;
+  if (/%[mbBh]/.test(fmt)) return 4;
+  if (/%[deja]|%A/.test(fmt)) return 3;
+  if (/%[HIp]/.test(fmt)) return 2;
+  if (/%M/.test(fmt)) return 1;
+  if (/%S/.test(fmt)) return 0;
+  return 5;
+}
 // Candidate formats tried against a date axis's static labels, finest first so an
 // ambiguous match keeps the most detail. ("%S" is what pretty() writes on a
 // sub-minute datetime axis: "00", "05", "10"; never tried on a Date axis.)
@@ -263,6 +275,10 @@ function detectZone(fmt: string, ms: number[], lab: string[]): TimeFormatInfo | 
     for (let i = 0; i < ms.length && all; i++) all = fits(i, TZ_OFFSETS[o]);
     if (all) fixed = TZ_OFFSETS[o];
   }
+  // A format that shows no hour ("%S", "%M:%S") fits every whole-hour offset
+  // alike: the labels can't name a zone, so keep the nearest-UTC fixed offset
+  // (as an unmatched format did) rather than guess the viewer's.
+  if (fmtCoarsest(fmt) < 2) return fixed === null ? null : { fmt: fmt, off: fixed };
   const midnights = (offs: number[]) => {
     let c = 0;
     for (let i = 0; i < ms.length; i++) if ((((ms[i] + offs[i]) % DAY) + DAY) % DAY === 0) c++;
@@ -371,7 +387,7 @@ export function timeTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   }
   const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d"
     : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
-  const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank;
+  const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
   const out: Tick[] = [];
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
@@ -546,9 +562,11 @@ const ISO_4217: Record<string, boolean> = (function () {
 })();
 const CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
 const CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+// Codes that are also English words ("TOP 3", "ALL 2"): read as words.
+const WORD_CODES: Record<string, boolean> = { ALL: true, BOB: true, CUP: true, MOP: true, PEN: true, SOS: true, TOP: true, TRY: true };
 function currencyAffix(re: RegExp, s: string): boolean {
   const m = re.exec(s);
-  return m !== null && (m[1] === undefined || ISO_4217[m[1]] === true);
+  return m !== null && (m[1] === undefined || (ISO_4217[m[1]] === true && !WORD_CODES[m[1]]));
 }
 function isCurrency(prefix: string, suffix: string): boolean {
   return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) ||

@@ -418,6 +418,21 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(TK.detectTimeFormat(sAx).fmt === "%S", "VW-102: a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
   const sl = lab(sAx, t0 + 11, t0 + 19);
   ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "VW-102: it re-ticks by the second (" + sl + ")");
+  // review: a zoom out past the static format's coarsest unit switches format
+  const sOut = lab(sAx, t0 - 300, t0 + 300), hOut = lab(sAx, t0 - 3600, t0 + 3600);
+  ok(TK.detectTimeFormat(sAx).off === 0 && !TK.detectTimeFormat(sAx).tz && sOut[0] === "03:12",
+    "VW-102: '%S' labels name no zone, so it stays UTC as before (" + sOut[0] + ")");
+  ok(sOut.length >= 3 && new Set(sOut).size === sOut.length && hOut.length >= 3 && new Set(hOut).size === hOut.length,
+    "VW-102: a '%S' axis zoomed out to minutes / hours reads distinct labels (" + sOut + " / " + hOut + ")");
+  const hm = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0, data_hi: t0 + 4 * 3600, native_lo: t0, native_hi: t0 + 4 * 3600,
+    breaks: [1, 2, 3, 4].map((k) => Math.floor(t0 / 3600) * 3600 + k * 3600), labels: ["04:00", "05:00", "06:00", "07:00"] };
+  const hm10 = lab(hm, t0 - 5 * 86400, t0 + 5 * 86400);
+  ok(TK.detectTimeFormat(hm).fmt === "%H:%M" && hm10.length >= 3 && new Set(hm10).size === hm10.length,
+    "VW-102: a '%H:%M' axis at a 10-day view reads distinct labels (" + hm10 + ")");
+  for (const pre of ["TOP ", "ALL ", "TRY "]) {
+    const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
+    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency, "VW-103: '" + pre + "' (a code that is a word) still counts");
+  }
   const isoAx = Object.assign({}, dAx, { labels: ["2020-01-01", "2020-02-01", "2020-03-01"] });
   ok(lab(isoAx, 18270, 18300).length >= 3 && lab(isoAx, 18270, 18300).every((l) => /^2020-0[12]-\d\d$/.test(l)),
     "VW-102: a known format still re-ticks (" + lab(isoAx, 18270, 18300) + ")");
