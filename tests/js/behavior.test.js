@@ -3138,6 +3138,30 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const ghost = mountAZ({ axisZoom: true }, linSvg, [linPanels, Object.assign({}, linPanels, { name: "panel-1-2" })]);
   ok(ghost.inst._test.axisZoomActive() === true && ghost.inst._test.panTransforms().length === 1,
     "axis_zoom: a described panel with no pannable group is skipped (VW-92)");
+  // VW-106: in a partial zoom, an axis group whose labels all thinned away
+  // (no text, only tick marks) is matched to its panel by geometry and hidden
+  // with the zoomed panel's axes; the skipped panel's keeps its marks.
+  {
+    const thinSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
+      '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)"><g data-vellum-pan="panel-1-1">' +
+      '<path data-key="a" d="M100 50h2v2z"/></g></g>' +
+      '<g data-vellum-panel="panel-1-2" clip-path="url(#c1)"><g data-vellum-pan="panel-1-2">' +
+      '<path d="M300 50h2v2z"/></g></g>' +
+      '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
+      '<g data-vellum-panel="axis-y-1"><path class="thin-y" d="M16 30 L20 30 M16 60 L20 60" stroke="#333333"/></g>' +
+      '<g data-vellum-panel="axis-y-1-3"><path class="other-y" d="M216 30 L220 30" stroke="#333333"/></g>' +
+      '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
+    const thin = mountAZ({ axisZoom: true }, thinSvg, [linPanels]);
+    ok(thin.inst._test.axisZoomActive() === true && thin.inst._test.panTransforms().length === 1,
+      "VW-106: the described panel zooms, the undescribed one is skipped");
+    const ty = thin.el.querySelector(".thin-y").parentNode;
+    const oy = thin.el.querySelector(".other-y").parentNode;
+    ok(ty.style.display === "none",
+      "VW-106: a label-less axis group beside the zoomed panel is hidden with its axes");
+    ok(oy.style.display !== "none",
+      "VW-106: the skipped panel's label-less axis group stays");
+  }
   // a scene with no pan group (older upstream) also declines.
   const noPanSvg = linSvg.replace('<g data-vellum-pan="panel-1-1">', "").replace("</g></g>", "</g>");
   ok(mountAZ({ axisZoom: true }, noPanSvg).inst._test.axisZoomActive() === false,

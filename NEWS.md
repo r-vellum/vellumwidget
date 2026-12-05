@@ -10,6 +10,11 @@
 
 ## Bug fixes
 
+* In a partial axis zoom (a panel skipped, VW-92), an axis whose tick labels
+  all thinned away is matched to its panel by where its marks sit, not by its
+  labels, so its static marks hide with the zoomed panel's other axes
+  instead of staying on top of the re-ticked axis (VW-106).
+
 * Axis-aware zoom skips a pannable panel the scene model does not describe,
   and a described panel the scene does not draw or that has no area, instead
   of turning axis zoom off for the whole widget (VW-92). The other panels
