@@ -250,6 +250,14 @@ Each axis type re-ticks in its own way:
 - **discrete and binned** axes keep their categories or bin edges,
   showing only the ones still in view.
 
+Re-ticked labels follow the plot’s labeller when the widget can tell how
+it writes numbers (a `"$"` or `"CHF "` prefix, a percent scale,
+thousands commas, cents). A labeller it can’t reproduce keeps its static
+breaks, moved with the zoom. Zoomed in between two of them, a numeric
+axis (`label_bytes()`, an offset such as `x + 1900`) shows unlabelled
+gridlines, and a date axis with a custom labeller re-ticks with
+ISO-style dates.
+
 Faceted plots zoom every panel together: a zoom in one panel zooms the
 others about the matching point, and each panel re-ticks its own axes
 (with free scales, each for its own range). Raster mode zooms by axis in
@@ -310,9 +318,11 @@ itself as an interactive chart, and every mark is focusable: **Tab**
 into the chart, use the **arrow keys** to move between marks (each
 announced through a polite live region), **Enter**/**Space** to select,
 and **Escape** to leave traversal mode. A visually-hidden data table
-lists every mark for screen-reader users. The chart’s accessible name
-and description come from the plot’s title and alt text (which
-`vellumplot` sets automatically) or an explicit `as_widget(alt =)`.
+lists every mark for screen-reader users; a mark with neither a
+`tooltip` nor a `data_id` is named from its data (its kind, its place on
+each axis and its legend series). The chart’s accessible name and
+description come from the plot’s title and alt text (which `vellumplot`
+sets automatically) or an explicit `as_widget(alt =)`.
 
 Selecting a mark with Enter keeps keyboard focus on it, even though the
 selected mark is moved above its layer: the focus ring stays, the arrow

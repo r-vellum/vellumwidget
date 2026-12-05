@@ -1204,6 +1204,911 @@
     return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
   }
 
+  // srcts/scales.ts
+  var INVERTIBLE = { identity: true, log10: true, sqrt: true, reverse: true };
+  var GLYPH_MARKS = { point: true, circle: true, hexagon: true, sector: true };
+  function canInvert(ax) {
+    return !!ax && INVERTIBLE[ax.transform] === true;
+  }
+  function nativeToData(ax, nv) {
+    switch (ax.transform) {
+      case "log10":
+        return Math.pow(10, nv);
+      case "sqrt":
+        return nv * nv;
+      case "reverse":
+        return nv;
+      // identity map; the reversal is the decreasing domain
+      default:
+        return nv;
+    }
+  }
+  function pxToDataX(p, px) {
+    const ax = p.x;
+    if (!canInvert(ax) || p.px1 === p.px0) return null;
+    const nv = ax.native_lo + (px - p.px0) / (p.px1 - p.px0) * (ax.native_hi - ax.native_lo);
+    return nativeToData(ax, nv);
+  }
+  function pxToDataY(p, py) {
+    const ax = p.y;
+    if (!canInvert(ax) || p.py1 === p.py0) return null;
+    const frac = (py - p.py0) / (p.py1 - p.py0);
+    const nv = ax.native_hi + frac * (ax.native_lo - ax.native_hi);
+    return nativeToData(ax, nv);
+  }
+  function selEncodings(sel) {
+    const enc = sel.encodings != null ? asColumn(sel.encodings) : [];
+    const out = enc.filter((e) => e === "x" || e === "y");
+    if (out.length) return out;
+    if (sel.on === "x" || sel.on === "y") return [sel.on];
+    return ["x", "y"];
+  }
+  function axisForEncoding(p, enc) {
+    if (p.x && p.x.aes === enc) return { ax: p.x, horizontal: true };
+    if (p.y && p.y.aes === enc) return { ax: p.y, horizontal: false };
+    if (p.x && p.x.aes || p.y && p.y.aes) return null;
+    if (enc === "x" && p.x) return { ax: p.x, horizontal: true };
+    if (enc === "y" && p.y) return { ax: p.y, horizontal: false };
+    return null;
+  }
+  function intervalRangeOf(p, rect, encs) {
+    const out = { panel: p.name };
+    for (let i = 0; i < encs.length; i++) {
+      const enc = encs[i];
+      const hit = axisForEncoding(p, enc);
+      if (!hit) return null;
+      const a = hit.horizontal ? pxToDataX(p, rect.x0) : pxToDataY(p, rect.y0);
+      const b = hit.horizontal ? pxToDataX(p, rect.x1) : pxToDataY(p, rect.y1);
+      if (a == null || b == null || !isFinite(a) || !isFinite(b)) return null;
+      const ch = { lo: Math.min(a, b), hi: Math.max(a, b) };
+      if (hit.ax.type === "discrete") {
+        const levels = hit.ax.levels != null ? asColumn(hit.ax.levels) : [];
+        if (!levels.length) return null;
+        ch.levels = [];
+        for (let k = 0; k < levels.length; k++) {
+          const pos = k + 1;
+          if (pos >= ch.lo && pos <= ch.hi) ch.levels.push(String(levels[k]));
+        }
+      }
+      out[enc] = ch;
+    }
+    return out;
+  }
+  function inInterval(e, r) {
+    const chans = [["x", r.x], ["y", r.y]];
+    let tested = false;
+    for (let i = 0; i < chans.length; i++) {
+      const enc = chans[i][0], ch = chans[i][1];
+      if (!ch) continue;
+      tested = true;
+      if (ch.levels) {
+        const v = enc === "x" ? e.ixd : e.iyd;
+        if (v == null || ch.levels.indexOf(v) < 0) return false;
+      } else {
+        const lo = enc === "x" ? e.ix : e.iy;
+        if (typeof lo !== "number" || !isFinite(lo)) return false;
+        const hi0 = enc === "x" ? e.ixh : e.iyh;
+        const hi = typeof hi0 === "number" && isFinite(hi0) ? hi0 : lo;
+        if (hi < ch.lo || lo > ch.hi) return false;
+      }
+    }
+    return tested;
+  }
+  function intervalKeys(elems, r) {
+    const out = [];
+    const seen = {};
+    for (let i = 0; i < elems.length; i++) {
+      const e = elems[i];
+      if (!seen[e.key] && inInterval(e, r)) {
+        seen[e.key] = true;
+        out.push(e.key);
+      }
+    }
+    return out;
+  }
+
+  // srcts/ticks.ts
+  function niceTicks(lo, hi, count) {
+    if (!isFinite(lo) || !isFinite(hi) || hi <= lo || count < 1) return [];
+    const step0 = (hi - lo) / count;
+    const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const norm = step0 / mag;
+    const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+      out.push(Math.round(v / step) * step);
+    }
+    return out;
+  }
+  function fmtTick(v, step) {
+    if (v === 0) return "0";
+    const decimals = Math.min(20, Math.max(0, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
+    let s = v.toFixed(decimals);
+    if (s.indexOf(".") >= 0) s = s.replace(/\.?0+$/, "");
+    return s;
+  }
+  function dataToNative(ax, d) {
+    switch (ax.transform) {
+      case "log10":
+        return Math.log10(d);
+      case "sqrt":
+        return Math.sqrt(d);
+      default:
+        return d;
+    }
+  }
+  function fmtRNum(vals) {
+    let dec = 0;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (!isFinite(v) || v === 0) continue;
+      const target = Number(v.toPrecision(7));
+      let d = 0;
+      while (d < 15 && Math.abs(Number(v.toFixed(d)) - target) > Math.abs(target) * 1e-9) d++;
+      if (d > dec) dec = d;
+    }
+    return vals.map(function(v) {
+      return isFinite(v) ? v.toFixed(dec) : String(v);
+    });
+  }
+  function logTicks(lo, hi, n) {
+    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return { ticks: [], linear: false };
+    const need = Math.max(2, n - 2);
+    const p0 = Math.ceil(lo - 1e-9), p1 = Math.floor(hi + 1e-9);
+    if (p1 - p0 + 1 >= need) {
+      const by = Math.floor((hi - lo) / n) + 1;
+      const out = [];
+      for (let k = Math.ceil(p0 / by) * by; k <= p1; k += by) {
+        out.push({ n: k, d: Number(Math.pow(10, k).toPrecision(12)) });
+      }
+      if (out.length >= need || by === 1) return { ticks: out, linear: false };
+    }
+    const sets = [[1, 3], [1, 2, 5], [1, 2, 3, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]];
+    for (let s = 0; s < sets.length; s++) {
+      const out = [];
+      for (let k = Math.floor(lo) - 1; k <= Math.ceil(hi); k++) {
+        for (let j = 0; j < sets[s].length; j++) {
+          const m = sets[s][j];
+          const nv = k + Math.log10(m);
+          if (nv < lo - 1e-9 || nv > hi + 1e-9) continue;
+          out.push({ n: nv, d: Number((m * Math.pow(10, k)).toPrecision(12)) });
+        }
+      }
+      if (out.length >= need) return { ticks: out, linear: false };
+    }
+    const dlo = Math.pow(10, lo), dhi = Math.pow(10, hi);
+    const lin = niceTicks(dlo, dhi, n).filter(function(d) {
+      return d > 0;
+    }).map(function(d) {
+      return { n: Math.log10(d), d };
+    });
+    return { ticks: lin, linear: true };
+  }
+  var MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ];
+  var WDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function pad2(v) {
+    return v < 10 ? "0" + v : String(v);
+  }
+  function strftimeUTC(fmt, ms) {
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return "";
+    return fmt.replace(/%([a-zA-Z%])/g, function(_m, c) {
+      switch (c) {
+        case "Y":
+          return String(d.getUTCFullYear());
+        case "y":
+          return pad2((d.getUTCFullYear() % 100 + 100) % 100);
+        case "m":
+          return pad2(d.getUTCMonth() + 1);
+        case "d":
+          return pad2(d.getUTCDate());
+        case "e":
+          return (d.getUTCDate() < 10 ? " " : "") + d.getUTCDate();
+        case "H":
+          return pad2(d.getUTCHours());
+        case "I":
+          return pad2((d.getUTCHours() + 11) % 12 + 1);
+        case "p":
+          return d.getUTCHours() < 12 ? "AM" : "PM";
+        case "M":
+          return pad2(d.getUTCMinutes());
+        case "S":
+          return pad2(d.getUTCSeconds());
+        case "b":
+        case "h":
+          return MONTHS[d.getUTCMonth()].slice(0, 3);
+        case "B":
+          return MONTHS[d.getUTCMonth()];
+        case "a":
+          return WDAYS[d.getUTCDay()].slice(0, 3);
+        case "A":
+          return WDAYS[d.getUTCDay()];
+        case "j": {
+          const doy = Math.floor((ms - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1;
+          return (doy < 10 ? "00" : doy < 100 ? "0" : "") + doy;
+        }
+        case "%":
+          return "%";
+        default:
+          return "%" + c;
+      }
+    });
+  }
+  function fmtRank(fmt) {
+    if (/%S/.test(fmt)) return 0;
+    if (/%M/.test(fmt)) return 1;
+    if (/%[HIp]/.test(fmt)) return 2;
+    if (/%[deja]|%A/.test(fmt)) return 3;
+    if (/%[mbBh]/.test(fmt)) return 4;
+    return 5;
+  }
+  function fmtCoarsest(fmt) {
+    if (/%[Yy]/.test(fmt)) return 5;
+    if (/%[mbBh]/.test(fmt)) return 4;
+    if (/%[deja]|%A/.test(fmt)) return 3;
+    if (/%[HIp]/.test(fmt)) return 2;
+    if (/%M/.test(fmt)) return 1;
+    if (/%S/.test(fmt)) return 0;
+    return 5;
+  }
+  var TIME_FORMATS = [
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%d %H:%M",
+    "%H:%M:%S",
+    "%H:%M",
+    "%S",
+    "%b %d %H:%M",
+    "%Y-%m-%d",
+    "%Y/%m/%d",
+    "%d/%m/%Y",
+    "%m/%d/%Y",
+    "%d.%m.%Y",
+    "%m/%d",
+    "%d/%m",
+    "%b %d",
+    "%d %b",
+    "%b %d %Y",
+    "%d %b %Y",
+    "%B %d",
+    "%d %B",
+    "%B %d, %Y",
+    "%e %b",
+    "%Y-%m",
+    "%b %Y",
+    "%B %Y",
+    "%b %y",
+    "%m/%Y",
+    "%b",
+    "%B",
+    "%Y",
+    "%y"
+  ];
+  var TZ_OFFSETS = function() {
+    const out = [0];
+    for (let q = 1; q <= 56; q++) out.push(q * 9e5, -q * 9e5);
+    return out;
+  }();
+  var timeFmtCache = /* @__PURE__ */ new WeakMap();
+  var tzFormatters = {};
+  function zoneOffset(tz, ms) {
+    let f = tzFormatters[tz];
+    if (f === void 0) {
+      try {
+        f = new Intl.DateTimeFormat("en-US", {
+          timeZone: tz,
+          hour12: false,
+          year: "numeric",
+          month: "numeric",
+          day: "numeric",
+          hour: "numeric",
+          minute: "numeric",
+          second: "numeric"
+        });
+      } catch (e) {
+        f = null;
+      }
+      tzFormatters[tz] = f;
+    }
+    if (!f || !isFinite(ms)) return null;
+    const parts = f.formatToParts(new Date(ms));
+    const get = (t) => {
+      for (let i = 0; i < parts.length; i++) if (parts[i].type === t) return Number(parts[i].value);
+      return NaN;
+    };
+    const wall = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+    return isFinite(wall) ? wall - Math.floor(ms / 1e3) * 1e3 : null;
+  }
+  function browserZone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function allZones() {
+    const I = Intl;
+    try {
+      return typeof I.supportedValuesOf === "function" ? I.supportedValuesOf("timeZone") : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function detectTimeFormat(ax) {
+    const hit = timeFmtCache.get(ax);
+    if (hit) return hit;
+    const breaks = asColumn(ax.breaks), labels = asColumn(ax.labels).map(String);
+    const unitMs = ax.time_unit === "second" ? 1e3 : 864e5;
+    let info = { fmt: null, off: 0 };
+    if (breaks.length && breaks.length === labels.length) {
+      const ms = breaks.map(function(b) {
+        return Number(b) * unitMs;
+      });
+      const lab = labels.map(function(l) {
+        return l.trim();
+      });
+      if (ax.time_unit !== "second") {
+        for (let f = 0; f < TIME_FORMATS.length; f++) {
+          if (TIME_FORMATS[f] === "%S") continue;
+          let all = true;
+          for (let i = 0; i < ms.length && all; i++) all = strftimeUTC(TIME_FORMATS[f], ms[i]) === lab[i];
+          if (all) {
+            info = { fmt: TIME_FORMATS[f], off: 0 };
+            break;
+          }
+        }
+      } else {
+        for (let f = 0; f < TIME_FORMATS.length; f++) {
+          const r = detectZone(TIME_FORMATS[f], ms, lab);
+          if (r) {
+            info = r;
+            break;
+          }
+        }
+      }
+    }
+    timeFmtCache.set(ax, info);
+    return info;
+  }
+  function detectZone(fmt, ms, lab) {
+    const DAY = 864e5;
+    const ok = [];
+    for (let i = 0; i < ms.length; i++) {
+      const set = {};
+      let any = false;
+      for (let o = 0; o < TZ_OFFSETS.length; o++) {
+        if (strftimeUTC(fmt, ms[i] + TZ_OFFSETS[o]) === lab[i]) {
+          set[TZ_OFFSETS[o]] = true;
+          any = true;
+        }
+      }
+      if (!any) return null;
+      ok.push(set);
+    }
+    const fits = (i, o) => ok[i][o] === true;
+    let fixed = null;
+    for (let o = 0; o < TZ_OFFSETS.length && fixed === null; o++) {
+      let all = true;
+      for (let i = 0; i < ms.length && all; i++) all = fits(i, TZ_OFFSETS[o]);
+      if (all) fixed = TZ_OFFSETS[o];
+    }
+    if (fmtCoarsest(fmt) < 2) return fixed === null ? null : { fmt, off: fixed };
+    const midnights = (offs) => {
+      let c = 0;
+      for (let i = 0; i < ms.length; i++) if (((ms[i] + offs[i]) % DAY + DAY) % DAY === 0) c++;
+      return c;
+    };
+    const zoneOffs = (tz) => {
+      const out = [];
+      for (let i = 0; i < ms.length; i++) {
+        const o = zoneOffset(tz, ms[i]);
+        if (o === null || !fits(i, o)) return null;
+        out.push(o);
+      }
+      return out;
+    };
+    let best = null, bestScore = -1;
+    const own = browserZone();
+    if (own) {
+      const zo = zoneOffs(own);
+      if (zo) {
+        best = { fmt, off: zo[0], tz: own };
+        bestScore = midnights(zo);
+      }
+    }
+    if (fixed !== null) {
+      const sc = midnights(ms.map(function() {
+        return fixed;
+      }));
+      if (sc > bestScore) {
+        best = { fmt, off: fixed };
+        bestScore = sc;
+      }
+    }
+    const dayLevel = fmtRank(fmt) >= 3;
+    if (fixed === null || dayLevel && bestScore < ms.length) {
+      const zones = allZones();
+      for (let z = 0; z < zones.length; z++) {
+        if (zones[z] === own) continue;
+        const zo = zoneOffs(zones[z]);
+        if (!zo) continue;
+        const sc = midnights(zo);
+        if (sc > bestScore) {
+          best = { fmt, off: zo[0], tz: zones[z] };
+          bestScore = sc;
+        }
+        if (bestScore === ms.length) break;
+      }
+    }
+    return best;
+  }
+  var TIME_STEPS = function() {
+    const s = 1e3, mi = 60 * s, h = 60 * mi, d = 24 * h;
+    const out = [];
+    [1, 2, 5, 10, 15, 30].forEach(function(k) {
+      out.push({ rank: 0, ms: k * s });
+    });
+    [1, 2, 5, 10, 15, 30].forEach(function(k) {
+      out.push({ rank: 1, ms: k * mi });
+    });
+    [1, 3, 6, 12].forEach(function(k) {
+      out.push({ rank: 2, ms: k * h });
+    });
+    [1, 2, 7].forEach(function(k) {
+      out.push({ rank: 3, ms: k * d });
+    });
+    [1, 2, 3, 6].forEach(function(k) {
+      out.push({ rank: 4, ms: k * 30.4375 * d, mo: k });
+    });
+    [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3].forEach(function(k) {
+      out.push({ rank: 5, ms: k * 365.25 * d, yr: k });
+    });
+    return out;
+  }();
+  function timeTicks(ax, lo, hi, n) {
+    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return [];
+    const isDate = ax.time_unit !== "second";
+    const unitMs = isDate ? 864e5 : 1e3;
+    const info = detectTimeFormat(ax);
+    const off = info.off;
+    const tz = !isDate && info.tz ? info.tz : null;
+    const offAt = (t) => {
+      if (!tz) return off;
+      const o = zoneOffset(tz, t);
+      return o === null ? off : o;
+    };
+    const slo = lo * unitMs + offAt(lo * unitMs), shi = hi * unitMs + offAt(hi * unitMs);
+    const span = shi - slo;
+    let step = null;
+    for (let i = 0; i < TIME_STEPS.length; i++) {
+      const st = TIME_STEPS[i];
+      if (isDate && st.rank < 3) continue;
+      if (span / st.ms <= n) {
+        step = st;
+        break;
+      }
+    }
+    if (!step) {
+      const yrs = span / (365.25 * 864e5);
+      const raw = yrs / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const k = (raw / mag < 2 ? 2 : raw / mag < 5 ? 5 : 10) * mag;
+      step = { rank: 5, ms: k * 365.25 * 864e5, yr: k };
+    }
+    const walls = [];
+    if (step.yr) {
+      const y0 = new Date(slo).getUTCFullYear(), y1 = new Date(shi).getUTCFullYear();
+      for (let y = Math.ceil(y0 / step.yr) * step.yr; y <= y1; y += step.yr) walls.push(Date.UTC(y, 0, 1));
+    } else if (step.mo) {
+      const a = new Date(slo), b = new Date(shi);
+      let mIdx = a.getUTCFullYear() * 12 + a.getUTCMonth();
+      mIdx = Math.ceil(mIdx / step.mo) * step.mo;
+      const mEnd = b.getUTCFullYear() * 12 + b.getUTCMonth();
+      for (; mIdx <= mEnd; mIdx += step.mo) walls.push(Date.UTC(Math.floor(mIdx / 12), mIdx % 12, 1));
+    } else {
+      const origin = step.ms === 7 * 864e5 ? 4 * 864e5 : 0;
+      for (let t = Math.ceil((slo - origin) / step.ms - 1e-9) * step.ms + origin; t <= shi + 1e-6; t += step.ms) {
+        walls.push(t);
+      }
+    }
+    const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d" : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
+    const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
+    const out = [];
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (w < slo - 1e-6 || w > shi + 1e-6) continue;
+      let fmt = useStatic ? info.fmt : defFmt;
+      if (!useStatic && step.rank <= 2 && w % 864e5 === 0) fmt = "%Y-%m-%d";
+      let inst = w - off;
+      if (tz) {
+        inst = w - offAt(w - offAt(w));
+        if (inst + offAt(inst) !== w) continue;
+      }
+      out.push({ n: inst / unitMs, label: strftimeUTC(fmt, w) });
+    }
+    return out;
+  }
+  var NICE_TRANSFORMS = { identity: true, reverse: true, sqrt: true };
+  function hasStaticBreaks(ax) {
+    const b = asColumn(ax.breaks), l = asColumn(ax.labels);
+    return b.length > 0 && b.length === l.length;
+  }
+  function axisRetickable(ax) {
+    if (!ax) return true;
+    if (ax.type === "discrete" || ax.type === "binned") return hasStaticBreaks(ax);
+    if (ax.time_unit === "day" || ax.time_unit === "second") return true;
+    if (ax.transform === "log10") return true;
+    if (ax.type === "continuous" && NICE_TRANSFORMS[ax.transform]) return true;
+    return hasStaticBreaks(ax);
+  }
+  function staticTicks(ax, lo, hi) {
+    const b = asColumn(ax.breaks), l = asColumn(ax.labels);
+    const tol = Math.abs(hi - lo) * 1e-6;
+    const out = [];
+    for (let i = 0; i < b.length && i < l.length; i++) {
+      const v = Number(b[i]);
+      if (isFinite(v) && v >= lo - tol && v <= hi + tol) out.push({ n: v, label: String(l[i]) });
+    }
+    return out;
+  }
+  function minorBreaks(b) {
+    const s = b.filter(isFinite).slice().sort(function(p, q) {
+      return p - q;
+    });
+    const n = s.length;
+    if (n < 2) return [];
+    const out = [s[0] - (s[1] - s[0]) / 2];
+    for (let i = 0; i + 1 < n; i++) out.push((s[i] + s[i + 1]) / 2);
+    out.push(s[n - 1] + (s[n - 1] - s[n - 2]) / 2);
+    return out;
+  }
+  function axisTicks(ax, lo, hi, n) {
+    if (!(hi > lo)) return [];
+    const statics = function() {
+      return staticTicks(ax, lo, hi);
+    };
+    if (ax.type === "discrete" || ax.type === "binned") return statics();
+    if (ax.time_unit === "day" || ax.time_unit === "second") {
+      if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
+        const s = statics();
+        if (s.length) return s;
+      }
+      return timeTicks(ax, lo, hi, n);
+    }
+    if (ax.transform === "log10") {
+      const lt = logTicks(lo, hi, n), t = lt.ticks;
+      const f = labelFormat(ax);
+      if (f === null) return staticsOrBare(statics(), t);
+      const step = t.length > 1 ? t[1].d - t[0].d : 1;
+      const ds = t.map(function(x) {
+        return x.d * f.mult;
+      });
+      const labs = lt.linear ? ds.map(function(d) {
+        return fmtTick(d, step * f.mult);
+      }) : fmtRNum(ds);
+      return t.map(function(x, i) {
+        return { n: x.n, label: decorate(labs[i], f) };
+      });
+    }
+    if (NICE_TRANSFORMS[ax.transform]) {
+      const sq = ax.transform === "sqrt";
+      const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
+      const dlo = Math.min(a, b), dhi = Math.max(a, b);
+      let ticks = niceTicks(dlo, dhi, n);
+      const f = labelFormat(ax);
+      if (f === null) {
+        return staticsOrBare(statics(), ticks.map(function(d) {
+          return { n: dataToNative(ax, d), d };
+        }));
+      }
+      let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+      if (f.intOnly && !(step >= 1)) {
+        ticks = [];
+        for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
+        step = 1;
+      }
+      const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+      return ticks.map(function(d) {
+        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) };
+      });
+    }
+    return statics();
+  }
+  function staticsOrBare(statics, ticks) {
+    if (statics.length) return statics;
+    return ticks.map(function(t) {
+      return { n: t.n, label: "" };
+    });
+  }
+  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
+  var CURRENCY_SYMBOL = /\p{Sc}/u;
+  var ISO_4217 = function() {
+    const out = {};
+    `
+  AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+  BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP
+  DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF
+  IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
+  LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN
+  NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+  SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+  TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF
+  XPF YER ZAR ZMW ZWG ZWL
+  `.trim().split(/\s+/).forEach(function(c) {
+      out[c] = true;
+    });
+    return out;
+  }();
+  var CURRENCY_PREFIX = /^(?:([A-Z]{3})|Fr\.|Rs\.?)[\s\u00a0]?$/;
+  var CURRENCY_SUFFIX = /^[\s\u00a0]?(?:([A-Z]{3})|kr\.?|Fr\.)$/;
+  var WORD_CODES = { ALL: true, BOB: true, CUP: true, MOP: true, PEN: true, SOS: true, TOP: true, TRY: true };
+  function currencyAffix(re, s) {
+    const m = re.exec(s);
+    return m !== null && (m[1] === void 0 || ISO_4217[m[1]] === true && !WORD_CODES[m[1]]);
+  }
+  function isCurrency(prefix, suffix) {
+    return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || currencyAffix(CURRENCY_PREFIX, prefix) || currencyAffix(CURRENCY_SUFFIX, suffix);
+  }
+  var formatCache = /* @__PURE__ */ new WeakMap();
+  function labelFormat(ax) {
+    const hit = formatCache.get(ax);
+    if (hit !== void 0) return hit;
+    const f = findLabelFormat(ax);
+    formatCache.set(ax, f);
+    return f;
+  }
+  var LABEL_RE = /^([-\u2212]?)([^\d\-\u2212]*?)([-\u2212]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?)([^\d]*)$/;
+  function findLabelFormat(ax) {
+    if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
+    const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
+    const d = [], l = [];
+    for (let i = 0; i < b.length; i++) {
+      if (!isFinite(b[i])) continue;
+      const v = nativeToData(ax, b[i]);
+      if (isFinite(v)) {
+        d.push(v);
+        l.push(labs[i].trim());
+      }
+    }
+    if (!d.length) return PLAIN_FORMAT;
+    let prefix = null, suffix = "", comma = false, minus = "", outside = null;
+    let minDec = Infinity, wholeLabels = true;
+    const vals = [];
+    for (let i = 0; i < l.length; i++) {
+      const m = LABEL_RE.exec(l[i]);
+      if (!m || m[1] && m[3]) return null;
+      if (prefix === null) {
+        prefix = m[2];
+        suffix = m[5];
+      } else if (m[2] !== prefix || m[5] !== suffix) return null;
+      const sg = m[1] || m[3];
+      if (sg) {
+        if (minus && sg !== minus) return null;
+        minus = sg;
+        const out = !!m[1];
+        if (outside !== null && outside !== out) return null;
+        outside = out;
+      }
+      const num = m[4];
+      if (/[.eE]/.test(num)) wholeLabels = false;
+      if (num.indexOf(",") >= 0) comma = true;
+      const mant = num.replace(/[eE].*$/, "");
+      const dot = mant.indexOf(".");
+      if (!/[eE]/.test(num)) minDec = Math.min(minDec, dot < 0 ? 0 : mant.length - dot - 1);
+      const v = Number(num.replace(/,/g, "")) * (sg ? -1 : 1);
+      if (!isFinite(v)) return null;
+      vals.push(v);
+    }
+    if (!isFinite(minDec)) minDec = 0;
+    let at = 0;
+    for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
+    let mult = 1;
+    if (Math.abs(d[at]) > 0) {
+      mult = vals[at] / d[at];
+      if (!isFinite(mult) || mult === 0) return null;
+      mult = Number(mult.toPrecision(6));
+    }
+    for (let i = 0; i < d.length; i++) {
+      const m = /\.(\d+)/.exec(l[i].replace(/[eE][-+]?\d+/, ""));
+      const half = 0.5 * Math.pow(10, -(m ? m[1].length : 0));
+      const e = /[eE]([-+]?\d+)/.exec(l[i]);
+      const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
+      if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
+    }
+    if (mult !== 1 && wholeLabels) {
+      const p10 = Math.log10(Math.abs(mult));
+      if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
+    }
+    const pre = prefix || "";
+    if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
+    let integer = true;
+    for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
+    const currency = isCurrency(pre, suffix);
+    const f = {
+      prefix: pre,
+      suffix,
+      comma,
+      mult,
+      minDec,
+      minus: minus || "-",
+      signOutside: outside === true,
+      intOnly: integer && /[A-Za-z]/.test(pre) && !currency,
+      currency
+    };
+    let k = 0;
+    while (k < 15 && d.some(function(x) {
+      const v = x * mult * Math.pow(10, k);
+      return Math.abs(v - Math.round(v)) > 1e-6 * Math.max(1, Math.abs(v));
+    })) k++;
+    const step = Math.pow(10, -k);
+    const logAx = ax.transform === "log10";
+    const nums = logAx ? fmtRNum(d.map(function(x) {
+      return x * mult;
+    })) : null;
+    for (let i = 0; i < d.length; i++) {
+      const s = nums ? nums[i] : fmtTick(d[i] * mult, step);
+      if (decorate(s, f) !== l[i]) return null;
+    }
+    return f;
+  }
+  function groupThousands(s) {
+    const neg = s.charAt(0) === "-";
+    const body = neg ? s.slice(1) : s;
+    const dot = body.indexOf(".");
+    const int = dot < 0 ? body : body.slice(0, dot);
+    return (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
+  }
+  function decorate(s, f) {
+    if (f === PLAIN_FORMAT) return s;
+    const neg = s.charAt(0) === "-";
+    let body = neg ? s.slice(1) : s;
+    if (f.minDec > 0 && !/[eE]/.test(body)) {
+      const dot = body.indexOf(".");
+      const have = dot < 0 ? 0 : body.length - dot - 1;
+      if (have < f.minDec) body = (dot < 0 ? body + "." : body) + new Array(f.minDec - have + 1).join("0");
+    }
+    if (f.comma) body = groupThousands(body);
+    const sign2 = neg ? f.minus : "";
+    return f.signOutside ? sign2 + f.prefix + body + f.suffix : f.prefix + sign2 + body + f.suffix;
+  }
+  function axisTicksAtDecimals(ax, lo, hi, n, dec) {
+    if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
+    if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
+    const f = labelFormat(ax);
+    if (f !== PLAIN_FORMAT) return null;
+    const sq = ax.transform === "sqrt";
+    const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
+    const dlo = Math.min(a, b), dhi = Math.max(a, b);
+    const mults = [1, 2, 5];
+    for (let m = 0; m < mults.length; m++) {
+      const step = mults[m] * Math.pow(10, -dec);
+      const vals = [];
+      for (let v = Math.ceil(dlo / step - 1e-9) * step; v <= dhi + step * 1e-9 && vals.length <= 2 * n + 1; v += step) {
+        vals.push(Math.round(v / step) * step);
+      }
+      if (vals.length < 2) return null;
+      if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
+        return vals.map(function(d) {
+          return { n: dataToNative(ax, d), label: fmtTick(d, step) };
+        });
+      }
+    }
+    return null;
+  }
+  function labelDecimals(labels) {
+    let dec = 0;
+    for (let i = 0; i < labels.length; i++) {
+      const m = /\.(\d+)\D*$/.exec(labels[i]);
+      if (m && m[1].length > dec) dec = m[1].length;
+    }
+    return dec;
+  }
+  function parseSecLabels(labels) {
+    if (labels.length < 2) return null;
+    const NUM = /[-+\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?:[eE][-+]?\d+)?/;
+    let prefix = null, suffix = null, comma = false;
+    const vals = [];
+    for (let i = 0; i < labels.length; i++) {
+      const t = labels[i].trim();
+      const re = new RegExp(NUM.source, "g");
+      let m = null, hit = null;
+      while ((m = re.exec(t)) !== null) {
+        if (/\d/.test(m[0])) {
+          hit = m;
+          break;
+        }
+        re.lastIndex = m.index + 1;
+      }
+      if (!hit) return null;
+      const pre = t.slice(0, hit.index), suf = t.slice(hit.index + hit[0].length);
+      if (/\d/.test(pre) || /\d/.test(suf)) return null;
+      if (prefix === null) {
+        prefix = pre;
+        suffix = suf;
+      } else if (pre !== prefix || suf !== suffix) return null;
+      if (hit[0].indexOf(",") >= 0) comma = true;
+      const v = Number(hit[0].replace(/,/g, "").replace("\u2212", "-"));
+      if (!isFinite(v)) return null;
+      vals.push(v);
+    }
+    return { vals, prefix: prefix || "", suffix: suffix || "", comma };
+  }
+  function secAxisMap(native, labels) {
+    const parsed = parseSecLabels(labels);
+    if (!parsed || native.length !== parsed.vals.length) return null;
+    const idx = native.map(function(_, i) {
+      return i;
+    }).filter(function(i) {
+      return isFinite(native[i]);
+    });
+    idx.sort(function(a, b) {
+      return native[a] - native[b];
+    });
+    const n = idx.map(function(i) {
+      return native[i];
+    });
+    const v = idx.map(function(i) {
+      return parsed.vals[i];
+    });
+    if (n.length < 2) return null;
+    const up = v[1] > v[0];
+    for (let i = 1; i < n.length; i++) {
+      if (!(n[i] > n[i - 1])) return null;
+      if (up ? !(v[i] > v[i - 1]) : !(v[i] < v[i - 1])) return null;
+    }
+    const k = (v[n.length - 1] - v[0]) / (n[n.length - 1] - n[0]);
+    const span = Math.abs(v[n.length - 1] - v[0]) || 1;
+    let linear = true;
+    for (let i = 1; i < n.length - 1 && linear; i++) linear = Math.abs(v[0] + k * (n[i] - n[0]) - v[i]) <= 1e-6 * span;
+    return { n, v, linear, prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma };
+  }
+  function interp(xs, ys, x) {
+    const m = xs.length;
+    const asc = xs[m - 1] > xs[0];
+    let j = 1;
+    while (j < m - 1 && (asc ? x > xs[j] : x < xs[j])) j++;
+    const x0 = xs[j - 1], x1 = xs[j];
+    return ys[j - 1] + (ys[j] - ys[j - 1]) * (x - x0) / (x1 - x0);
+  }
+  function secForward(m, native) {
+    if (m.linear) {
+      const L = m.n.length - 1;
+      return m.v[0] + (m.v[L] - m.v[0]) * (native - m.n[0]) / (m.n[L] - m.n[0]);
+    }
+    return interp(m.n, m.v, native);
+  }
+  function secInverse(m, value) {
+    if (m.linear) {
+      const L = m.n.length - 1;
+      return m.n[0] + (m.n[L] - m.n[0]) * (value - m.v[0]) / (m.v[L] - m.v[0]);
+    }
+    return interp(m.v, m.n, value);
+  }
+  function secTicks(m, lo, hi, count) {
+    const a = secForward(m, lo), b = secForward(m, hi);
+    const vals = niceTicks(Math.min(a, b), Math.max(a, b), count);
+    if (!vals.length) return [];
+    const step = vals.length > 1 ? Math.abs(vals[1] - vals[0]) : Math.abs(vals[0]) || 1;
+    const out = [];
+    for (let i = 0; i < vals.length; i++) {
+      let s = fmtTick(vals[i], step);
+      if (m.comma) s = groupThousands(s);
+      out.push({ n: secInverse(m, vals[i]), label: m.prefix + s + m.suffix });
+    }
+    return out;
+  }
+
   // srcts/tooltip.ts
   var TIP_TAGS = ["b", "i", "em", "strong", "br", "span"];
   function sanitizeTip(s) {
@@ -1223,7 +2128,81 @@
       const m = ws.meta[k];
       if (m && m.tooltip) return stripTags(m.tooltip);
       if (isTiplessLabel(m, k)) return labelText(k);
+      if (isAutoKey(shownKey(k))) return autoName(k);
       return shownKey(k);
+    }
+    function itemName(k) {
+      return isAutoKey(shownKey(k)) ? autoName(k) : shownKey(k);
+    }
+    const MARK_WORDS = {
+      rect: "bar",
+      point: "point",
+      circle: "point",
+      line: "line",
+      path: "line",
+      polygon: "area",
+      segment: "segment",
+      text: "text",
+      roundrect: "label",
+      sector: "sector",
+      hexagon: "hexagon",
+      raster: "image"
+    };
+    let nameCache = {};
+    function autoName(k) {
+      if (k in nameCache) return nameCache[k];
+      const m = ws.meta[k];
+      const row = /:l\d+:(\d+)$/.exec(shownKey(k));
+      const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
+      const parts = [kind + (row ? " " + row[1] : "")];
+      if (m && hasBbox(m)) {
+        const p = ws.fx.elemPanelInfo(m);
+        if (p) {
+          const glyph = m.mark != null && (GLYPH_MARKS[m.mark] === true || m.mark === "text");
+          const xs = axisPart(p.x, p.px0, p.px1, m.x0, m.x1, glyph, false);
+          const ys = axisPart(p.y, p.py0, p.py1, m.y0, m.y1, glyph, true);
+          if (xs) parts.push((p.x.aes || "x") + " " + xs);
+          if (ys) parts.push((p.y.aes || "y") + " " + ys);
+        }
+      }
+      const lg = m && m.legend != null ? asColumn(m.legend) : [];
+      for (let i = 0; i < lg.length; i++) {
+        const s = String(lg[i]), c = s.indexOf(":");
+        if (c > 0) parts.push(s.slice(0, c) + " " + s.slice(c + 1));
+      }
+      const out = parts.join(", ");
+      nameCache[k] = out;
+      return out;
+    }
+    function axisPart(ax, p0, p1, a, b, glyph, flip) {
+      if (!ax || p1 === p0) return "";
+      const toNative = function(px) {
+        const f = (px - p0) / (p1 - p0);
+        return flip ? ax.native_hi + f * (ax.native_lo - ax.native_hi) : ax.native_lo + f * (ax.native_hi - ax.native_lo);
+      };
+      if (ax.type === "discrete") {
+        const levels = ax.levels != null ? asColumn(ax.levels) : [];
+        const i = Math.round(toNative((a + b) / 2));
+        return i >= 1 && i <= levels.length ? String(levels[i - 1]) : "";
+      }
+      if (ax.type === "binned" || !canInvert(ax)) return "";
+      const fmt = function(n) {
+        return fmtValue(ax, nativeToData(ax, n));
+      };
+      if (glyph) return fmt(toNative((a + b) / 2));
+      const na = toNative(Math.min(a, b)), nb = toNative(Math.max(a, b));
+      const lo = fmt(Math.min(na, nb)), hi = fmt(Math.max(na, nb));
+      return lo === hi ? lo : lo + " to " + hi;
+    }
+    function fmtValue(ax, v) {
+      if (!isFinite(v)) return "";
+      if (ax.time_unit === "day") return strftimeUTC("%Y-%m-%d", Math.round(v) * 864e5);
+      if (ax.time_unit === "second") return strftimeUTC("%Y-%m-%d %H:%M:%S", Math.round(v) * 1e3 + detectTimeFormat(ax).off);
+      if (ax.transform === "log10") return String(Number(v.toPrecision(4)));
+      const span = Math.abs(nativeToData(ax, ax.native_hi) - nativeToData(ax, ax.native_lo)) || Math.abs(v) || 1;
+      const step = Math.pow(10, Math.floor(Math.log10(span / 1e3)));
+      const s = fmtTick(Math.round(v / step) * step, step);
+      return Number(s) === 0 ? "0" : s;
     }
     let textCache = {};
     let boxTexts = null;
@@ -1374,7 +2353,7 @@
         const tr = document.createElement("tr");
         const th = document.createElement("th");
         th.setAttribute("scope", "row");
-        th.textContent = tipless ? desc : k;
+        th.textContent = tipless ? desc : itemName(k);
         const td = document.createElement("td");
         td.textContent = desc;
         tr.appendChild(th);
@@ -1389,6 +2368,7 @@
       ws.focusIdx = -1;
       textCache = {};
       boxTexts = null;
+      nameCache = {};
       if (!ws.opts.a11y || !ws.svgEl) {
         buildDataTable();
         return;
@@ -1747,847 +2727,6 @@
   var AXIS_X_RE = /(^|-)axis-x/;
   var AXIS_SEC_RE = /(^|-)axis-[xy]2-/;
   var AXIS_TITLE_Y2_RE = /(^|-)axis-title-y2/;
-
-  // srcts/scales.ts
-  var INVERTIBLE = { identity: true, log10: true, sqrt: true, reverse: true };
-  var GLYPH_MARKS = { point: true, circle: true, hexagon: true, sector: true };
-  function canInvert(ax) {
-    return !!ax && INVERTIBLE[ax.transform] === true;
-  }
-  function nativeToData(ax, nv) {
-    switch (ax.transform) {
-      case "log10":
-        return Math.pow(10, nv);
-      case "sqrt":
-        return nv * nv;
-      case "reverse":
-        return nv;
-      // identity map; the reversal is the decreasing domain
-      default:
-        return nv;
-    }
-  }
-  function pxToDataX(p, px) {
-    const ax = p.x;
-    if (!canInvert(ax) || p.px1 === p.px0) return null;
-    const nv = ax.native_lo + (px - p.px0) / (p.px1 - p.px0) * (ax.native_hi - ax.native_lo);
-    return nativeToData(ax, nv);
-  }
-  function pxToDataY(p, py) {
-    const ax = p.y;
-    if (!canInvert(ax) || p.py1 === p.py0) return null;
-    const frac = (py - p.py0) / (p.py1 - p.py0);
-    const nv = ax.native_hi + frac * (ax.native_lo - ax.native_hi);
-    return nativeToData(ax, nv);
-  }
-  function selEncodings(sel) {
-    const enc = sel.encodings != null ? asColumn(sel.encodings) : [];
-    const out = enc.filter((e) => e === "x" || e === "y");
-    if (out.length) return out;
-    if (sel.on === "x" || sel.on === "y") return [sel.on];
-    return ["x", "y"];
-  }
-  function axisForEncoding(p, enc) {
-    if (p.x && p.x.aes === enc) return { ax: p.x, horizontal: true };
-    if (p.y && p.y.aes === enc) return { ax: p.y, horizontal: false };
-    if (p.x && p.x.aes || p.y && p.y.aes) return null;
-    if (enc === "x" && p.x) return { ax: p.x, horizontal: true };
-    if (enc === "y" && p.y) return { ax: p.y, horizontal: false };
-    return null;
-  }
-  function intervalRangeOf(p, rect, encs) {
-    const out = { panel: p.name };
-    for (let i = 0; i < encs.length; i++) {
-      const enc = encs[i];
-      const hit = axisForEncoding(p, enc);
-      if (!hit) return null;
-      const a = hit.horizontal ? pxToDataX(p, rect.x0) : pxToDataY(p, rect.y0);
-      const b = hit.horizontal ? pxToDataX(p, rect.x1) : pxToDataY(p, rect.y1);
-      if (a == null || b == null || !isFinite(a) || !isFinite(b)) return null;
-      const ch = { lo: Math.min(a, b), hi: Math.max(a, b) };
-      if (hit.ax.type === "discrete") {
-        const levels = hit.ax.levels != null ? asColumn(hit.ax.levels) : [];
-        if (!levels.length) return null;
-        ch.levels = [];
-        for (let k = 0; k < levels.length; k++) {
-          const pos = k + 1;
-          if (pos >= ch.lo && pos <= ch.hi) ch.levels.push(String(levels[k]));
-        }
-      }
-      out[enc] = ch;
-    }
-    return out;
-  }
-  function inInterval(e, r) {
-    const chans = [["x", r.x], ["y", r.y]];
-    let tested = false;
-    for (let i = 0; i < chans.length; i++) {
-      const enc = chans[i][0], ch = chans[i][1];
-      if (!ch) continue;
-      tested = true;
-      if (ch.levels) {
-        const v = enc === "x" ? e.ixd : e.iyd;
-        if (v == null || ch.levels.indexOf(v) < 0) return false;
-      } else {
-        const lo = enc === "x" ? e.ix : e.iy;
-        if (typeof lo !== "number" || !isFinite(lo)) return false;
-        const hi0 = enc === "x" ? e.ixh : e.iyh;
-        const hi = typeof hi0 === "number" && isFinite(hi0) ? hi0 : lo;
-        if (hi < ch.lo || lo > ch.hi) return false;
-      }
-    }
-    return tested;
-  }
-  function intervalKeys(elems, r) {
-    const out = [];
-    const seen = {};
-    for (let i = 0; i < elems.length; i++) {
-      const e = elems[i];
-      if (!seen[e.key] && inInterval(e, r)) {
-        seen[e.key] = true;
-        out.push(e.key);
-      }
-    }
-    return out;
-  }
-
-  // srcts/ticks.ts
-  function niceTicks(lo, hi, count) {
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo || count < 1) return [];
-    const step0 = (hi - lo) / count;
-    const mag = Math.pow(10, Math.floor(Math.log10(step0)));
-    const norm = step0 / mag;
-    const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
-    const out = [];
-    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
-      out.push(Math.round(v / step) * step);
-    }
-    return out;
-  }
-  function fmtTick(v, step) {
-    if (v === 0) return "0";
-    const decimals = Math.min(20, Math.max(0, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
-    let s = v.toFixed(decimals);
-    if (s.indexOf(".") >= 0) s = s.replace(/\.?0+$/, "");
-    return s;
-  }
-  function dataToNative(ax, d) {
-    switch (ax.transform) {
-      case "log10":
-        return Math.log10(d);
-      case "sqrt":
-        return Math.sqrt(d);
-      default:
-        return d;
-    }
-  }
-  function fmtRNum(vals) {
-    let dec = 0;
-    for (let i = 0; i < vals.length; i++) {
-      const v = vals[i];
-      if (!isFinite(v) || v === 0) continue;
-      const target = Number(v.toPrecision(7));
-      let d = 0;
-      while (d < 15 && Math.abs(Number(v.toFixed(d)) - target) > Math.abs(target) * 1e-9) d++;
-      if (d > dec) dec = d;
-    }
-    return vals.map(function(v) {
-      return isFinite(v) ? v.toFixed(dec) : String(v);
-    });
-  }
-  function logTicks(lo, hi, n) {
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return { ticks: [], linear: false };
-    const need = Math.max(2, n - 2);
-    const p0 = Math.ceil(lo - 1e-9), p1 = Math.floor(hi + 1e-9);
-    if (p1 - p0 + 1 >= need) {
-      const by = Math.floor((hi - lo) / n) + 1;
-      const out = [];
-      for (let k = Math.ceil(p0 / by) * by; k <= p1; k += by) {
-        out.push({ n: k, d: Number(Math.pow(10, k).toPrecision(12)) });
-      }
-      if (out.length >= need || by === 1) return { ticks: out, linear: false };
-    }
-    const sets = [[1, 3], [1, 2, 5], [1, 2, 3, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]];
-    for (let s = 0; s < sets.length; s++) {
-      const out = [];
-      for (let k = Math.floor(lo) - 1; k <= Math.ceil(hi); k++) {
-        for (let j = 0; j < sets[s].length; j++) {
-          const m = sets[s][j];
-          const nv = k + Math.log10(m);
-          if (nv < lo - 1e-9 || nv > hi + 1e-9) continue;
-          out.push({ n: nv, d: Number((m * Math.pow(10, k)).toPrecision(12)) });
-        }
-      }
-      if (out.length >= need) return { ticks: out, linear: false };
-    }
-    const dlo = Math.pow(10, lo), dhi = Math.pow(10, hi);
-    const lin = niceTicks(dlo, dhi, n).filter(function(d) {
-      return d > 0;
-    }).map(function(d) {
-      return { n: Math.log10(d), d };
-    });
-    return { ticks: lin, linear: true };
-  }
-  var MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December"
-  ];
-  var WDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  function pad2(v) {
-    return v < 10 ? "0" + v : String(v);
-  }
-  function strftimeUTC(fmt, ms) {
-    const d = new Date(ms);
-    if (isNaN(d.getTime())) return "";
-    return fmt.replace(/%([a-zA-Z%])/g, function(_m, c) {
-      switch (c) {
-        case "Y":
-          return String(d.getUTCFullYear());
-        case "y":
-          return pad2((d.getUTCFullYear() % 100 + 100) % 100);
-        case "m":
-          return pad2(d.getUTCMonth() + 1);
-        case "d":
-          return pad2(d.getUTCDate());
-        case "e":
-          return (d.getUTCDate() < 10 ? " " : "") + d.getUTCDate();
-        case "H":
-          return pad2(d.getUTCHours());
-        case "I":
-          return pad2((d.getUTCHours() + 11) % 12 + 1);
-        case "p":
-          return d.getUTCHours() < 12 ? "AM" : "PM";
-        case "M":
-          return pad2(d.getUTCMinutes());
-        case "S":
-          return pad2(d.getUTCSeconds());
-        case "b":
-        case "h":
-          return MONTHS[d.getUTCMonth()].slice(0, 3);
-        case "B":
-          return MONTHS[d.getUTCMonth()];
-        case "a":
-          return WDAYS[d.getUTCDay()].slice(0, 3);
-        case "A":
-          return WDAYS[d.getUTCDay()];
-        case "j": {
-          const doy = Math.floor((ms - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1;
-          return (doy < 10 ? "00" : doy < 100 ? "0" : "") + doy;
-        }
-        case "%":
-          return "%";
-        default:
-          return "%" + c;
-      }
-    });
-  }
-  function fmtRank(fmt) {
-    if (/%S/.test(fmt)) return 0;
-    if (/%M/.test(fmt)) return 1;
-    if (/%[HIp]/.test(fmt)) return 2;
-    if (/%[deja]|%A/.test(fmt)) return 3;
-    if (/%[mbBh]/.test(fmt)) return 4;
-    return 5;
-  }
-  var TIME_FORMATS = [
-    "%Y-%m-%d %H:%M:%S",
-    "%Y-%m-%d %H:%M",
-    "%H:%M:%S",
-    "%H:%M",
-    "%b %d %H:%M",
-    "%Y-%m-%d",
-    "%Y/%m/%d",
-    "%d/%m/%Y",
-    "%m/%d/%Y",
-    "%d.%m.%Y",
-    "%m/%d",
-    "%d/%m",
-    "%b %d",
-    "%d %b",
-    "%b %d %Y",
-    "%d %b %Y",
-    "%B %d",
-    "%d %B",
-    "%B %d, %Y",
-    "%e %b",
-    "%Y-%m",
-    "%b %Y",
-    "%B %Y",
-    "%b %y",
-    "%m/%Y",
-    "%b",
-    "%B",
-    "%Y",
-    "%y"
-  ];
-  var TZ_OFFSETS = function() {
-    const out = [0];
-    for (let q = 1; q <= 56; q++) out.push(q * 9e5, -q * 9e5);
-    return out;
-  }();
-  var timeFmtCache = /* @__PURE__ */ new WeakMap();
-  var tzFormatters = {};
-  function zoneOffset(tz, ms) {
-    let f = tzFormatters[tz];
-    if (f === void 0) {
-      try {
-        f = new Intl.DateTimeFormat("en-US", {
-          timeZone: tz,
-          hour12: false,
-          year: "numeric",
-          month: "numeric",
-          day: "numeric",
-          hour: "numeric",
-          minute: "numeric",
-          second: "numeric"
-        });
-      } catch (e) {
-        f = null;
-      }
-      tzFormatters[tz] = f;
-    }
-    if (!f || !isFinite(ms)) return null;
-    const parts = f.formatToParts(new Date(ms));
-    const get = (t) => {
-      for (let i = 0; i < parts.length; i++) if (parts[i].type === t) return Number(parts[i].value);
-      return NaN;
-    };
-    const wall = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
-    return isFinite(wall) ? wall - Math.floor(ms / 1e3) * 1e3 : null;
-  }
-  function browserZone() {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function allZones() {
-    const I = Intl;
-    try {
-      return typeof I.supportedValuesOf === "function" ? I.supportedValuesOf("timeZone") : [];
-    } catch (e) {
-      return [];
-    }
-  }
-  function detectTimeFormat(ax) {
-    const hit = timeFmtCache.get(ax);
-    if (hit) return hit;
-    const breaks = asColumn(ax.breaks), labels = asColumn(ax.labels).map(String);
-    const unitMs = ax.time_unit === "second" ? 1e3 : 864e5;
-    let info = { fmt: null, off: 0 };
-    if (breaks.length && breaks.length === labels.length) {
-      const ms = breaks.map(function(b) {
-        return Number(b) * unitMs;
-      });
-      const lab = labels.map(function(l) {
-        return l.trim();
-      });
-      if (ax.time_unit !== "second") {
-        for (let f = 0; f < TIME_FORMATS.length; f++) {
-          let all = true;
-          for (let i = 0; i < ms.length && all; i++) all = strftimeUTC(TIME_FORMATS[f], ms[i]) === lab[i];
-          if (all) {
-            info = { fmt: TIME_FORMATS[f], off: 0 };
-            break;
-          }
-        }
-      } else {
-        for (let f = 0; f < TIME_FORMATS.length; f++) {
-          const r = detectZone(TIME_FORMATS[f], ms, lab);
-          if (r) {
-            info = r;
-            break;
-          }
-        }
-      }
-    }
-    timeFmtCache.set(ax, info);
-    return info;
-  }
-  function detectZone(fmt, ms, lab) {
-    const DAY = 864e5;
-    const ok = [];
-    for (let i = 0; i < ms.length; i++) {
-      const set = {};
-      let any = false;
-      for (let o = 0; o < TZ_OFFSETS.length; o++) {
-        if (strftimeUTC(fmt, ms[i] + TZ_OFFSETS[o]) === lab[i]) {
-          set[TZ_OFFSETS[o]] = true;
-          any = true;
-        }
-      }
-      if (!any) return null;
-      ok.push(set);
-    }
-    const fits = (i, o) => ok[i][o] === true;
-    let fixed = null;
-    for (let o = 0; o < TZ_OFFSETS.length && fixed === null; o++) {
-      let all = true;
-      for (let i = 0; i < ms.length && all; i++) all = fits(i, TZ_OFFSETS[o]);
-      if (all) fixed = TZ_OFFSETS[o];
-    }
-    const midnights = (offs) => {
-      let c = 0;
-      for (let i = 0; i < ms.length; i++) if (((ms[i] + offs[i]) % DAY + DAY) % DAY === 0) c++;
-      return c;
-    };
-    const zoneOffs = (tz) => {
-      const out = [];
-      for (let i = 0; i < ms.length; i++) {
-        const o = zoneOffset(tz, ms[i]);
-        if (o === null || !fits(i, o)) return null;
-        out.push(o);
-      }
-      return out;
-    };
-    let best = null, bestScore = -1;
-    const own = browserZone();
-    if (own) {
-      const zo = zoneOffs(own);
-      if (zo) {
-        best = { fmt, off: zo[0], tz: own };
-        bestScore = midnights(zo);
-      }
-    }
-    if (fixed !== null) {
-      const sc = midnights(ms.map(function() {
-        return fixed;
-      }));
-      if (sc > bestScore) {
-        best = { fmt, off: fixed };
-        bestScore = sc;
-      }
-    }
-    const dayLevel = fmtRank(fmt) >= 3;
-    if (fixed === null || dayLevel && bestScore < ms.length) {
-      const zones = allZones();
-      for (let z = 0; z < zones.length; z++) {
-        if (zones[z] === own) continue;
-        const zo = zoneOffs(zones[z]);
-        if (!zo) continue;
-        const sc = midnights(zo);
-        if (sc > bestScore) {
-          best = { fmt, off: zo[0], tz: zones[z] };
-          bestScore = sc;
-        }
-        if (bestScore === ms.length) break;
-      }
-    }
-    return best;
-  }
-  var TIME_STEPS = function() {
-    const s = 1e3, mi = 60 * s, h = 60 * mi, d = 24 * h;
-    const out = [];
-    [1, 2, 5, 10, 15, 30].forEach(function(k) {
-      out.push({ rank: 0, ms: k * s });
-    });
-    [1, 2, 5, 10, 15, 30].forEach(function(k) {
-      out.push({ rank: 1, ms: k * mi });
-    });
-    [1, 3, 6, 12].forEach(function(k) {
-      out.push({ rank: 2, ms: k * h });
-    });
-    [1, 2, 7].forEach(function(k) {
-      out.push({ rank: 3, ms: k * d });
-    });
-    [1, 2, 3, 6].forEach(function(k) {
-      out.push({ rank: 4, ms: k * 30.4375 * d, mo: k });
-    });
-    [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3].forEach(function(k) {
-      out.push({ rank: 5, ms: k * 365.25 * d, yr: k });
-    });
-    return out;
-  }();
-  function timeTicks(ax, lo, hi, n) {
-    if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return [];
-    const isDate = ax.time_unit !== "second";
-    const unitMs = isDate ? 864e5 : 1e3;
-    const info = detectTimeFormat(ax);
-    const off = info.off;
-    const tz = !isDate && info.tz ? info.tz : null;
-    const offAt = (t) => {
-      if (!tz) return off;
-      const o = zoneOffset(tz, t);
-      return o === null ? off : o;
-    };
-    const slo = lo * unitMs + offAt(lo * unitMs), shi = hi * unitMs + offAt(hi * unitMs);
-    const span = shi - slo;
-    let step = null;
-    for (let i = 0; i < TIME_STEPS.length; i++) {
-      const st = TIME_STEPS[i];
-      if (isDate && st.rank < 3) continue;
-      if (span / st.ms <= n) {
-        step = st;
-        break;
-      }
-    }
-    if (!step) {
-      const yrs = span / (365.25 * 864e5);
-      const raw = yrs / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-      const k = (raw / mag < 2 ? 2 : raw / mag < 5 ? 5 : 10) * mag;
-      step = { rank: 5, ms: k * 365.25 * 864e5, yr: k };
-    }
-    const walls = [];
-    if (step.yr) {
-      const y0 = new Date(slo).getUTCFullYear(), y1 = new Date(shi).getUTCFullYear();
-      for (let y = Math.ceil(y0 / step.yr) * step.yr; y <= y1; y += step.yr) walls.push(Date.UTC(y, 0, 1));
-    } else if (step.mo) {
-      const a = new Date(slo), b = new Date(shi);
-      let mIdx = a.getUTCFullYear() * 12 + a.getUTCMonth();
-      mIdx = Math.ceil(mIdx / step.mo) * step.mo;
-      const mEnd = b.getUTCFullYear() * 12 + b.getUTCMonth();
-      for (; mIdx <= mEnd; mIdx += step.mo) walls.push(Date.UTC(Math.floor(mIdx / 12), mIdx % 12, 1));
-    } else {
-      const origin = step.ms === 7 * 864e5 ? 4 * 864e5 : 0;
-      for (let t = Math.ceil((slo - origin) / step.ms - 1e-9) * step.ms + origin; t <= shi + 1e-6; t += step.ms) {
-        walls.push(t);
-      }
-    }
-    const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d" : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
-    const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank;
-    const out = [];
-    for (let i = 0; i < walls.length; i++) {
-      const w = walls[i];
-      if (w < slo - 1e-6 || w > shi + 1e-6) continue;
-      let fmt = useStatic ? info.fmt : defFmt;
-      if (!useStatic && step.rank <= 2 && w % 864e5 === 0) fmt = "%Y-%m-%d";
-      let inst = w - off;
-      if (tz) {
-        inst = w - offAt(w - offAt(w));
-        if (inst + offAt(inst) !== w) continue;
-      }
-      out.push({ n: inst / unitMs, label: strftimeUTC(fmt, w) });
-    }
-    return out;
-  }
-  var NICE_TRANSFORMS = { identity: true, reverse: true, sqrt: true };
-  function hasStaticBreaks(ax) {
-    const b = asColumn(ax.breaks), l = asColumn(ax.labels);
-    return b.length > 0 && b.length === l.length;
-  }
-  function axisRetickable(ax) {
-    if (!ax) return true;
-    if (ax.type === "discrete" || ax.type === "binned") return hasStaticBreaks(ax);
-    if (ax.time_unit === "day" || ax.time_unit === "second") return true;
-    if (ax.transform === "log10") return true;
-    if (ax.type === "continuous" && NICE_TRANSFORMS[ax.transform]) return true;
-    return hasStaticBreaks(ax);
-  }
-  function staticTicks(ax, lo, hi) {
-    const b = asColumn(ax.breaks), l = asColumn(ax.labels);
-    const tol = Math.abs(hi - lo) * 1e-6;
-    const out = [];
-    for (let i = 0; i < b.length && i < l.length; i++) {
-      const v = Number(b[i]);
-      if (isFinite(v) && v >= lo - tol && v <= hi + tol) out.push({ n: v, label: String(l[i]) });
-    }
-    return out;
-  }
-  function minorBreaks(b) {
-    const s = b.filter(isFinite).slice().sort(function(p, q) {
-      return p - q;
-    });
-    const n = s.length;
-    if (n < 2) return [];
-    const out = [s[0] - (s[1] - s[0]) / 2];
-    for (let i = 0; i + 1 < n; i++) out.push((s[i] + s[i + 1]) / 2);
-    out.push(s[n - 1] + (s[n - 1] - s[n - 2]) / 2);
-    return out;
-  }
-  function axisTicks(ax, lo, hi, n) {
-    if (!(hi > lo)) return [];
-    const statics = function() {
-      return staticTicks(ax, lo, hi);
-    };
-    if (ax.type === "discrete" || ax.type === "binned") return statics();
-    if (ax.time_unit === "day" || ax.time_unit === "second") return timeTicks(ax, lo, hi, n);
-    if (ax.transform === "log10") {
-      const f = labelFormat(ax);
-      if (f === null) return statics();
-      const lt = logTicks(lo, hi, n), t = lt.ticks;
-      const step = t.length > 1 ? t[1].d - t[0].d : 1;
-      const ds = t.map(function(x) {
-        return x.d * f.mult;
-      });
-      const labs = lt.linear ? ds.map(function(d) {
-        return fmtTick(d, step * f.mult);
-      }) : fmtRNum(ds);
-      return t.map(function(x, i) {
-        return { n: x.n, label: decorate(labs[i], f) };
-      });
-    }
-    if (NICE_TRANSFORMS[ax.transform]) {
-      const f = labelFormat(ax);
-      if (f === null) return statics();
-      const sq = ax.transform === "sqrt";
-      const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
-      const dlo = Math.min(a, b), dhi = Math.max(a, b);
-      let ticks = niceTicks(dlo, dhi, n);
-      let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
-      if (f.intOnly && !(step >= 1)) {
-        ticks = [];
-        for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
-        step = 1;
-      }
-      return ticks.map(function(d) {
-        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) };
-      });
-    }
-    return statics();
-  }
-  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false };
-  var formatCache = /* @__PURE__ */ new WeakMap();
-  function labelFormat(ax) {
-    const hit = formatCache.get(ax);
-    if (hit !== void 0) return hit;
-    const f = findLabelFormat(ax);
-    formatCache.set(ax, f);
-    return f;
-  }
-  var LABEL_RE = /^([-\u2212]?)([^\d\-\u2212]*?)([-\u2212]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?)([^\d]*)$/;
-  function findLabelFormat(ax) {
-    if (!hasStaticBreaks(ax)) return PLAIN_FORMAT;
-    const b = asColumn(ax.breaks).map(Number), labs = asColumn(ax.labels).map(String);
-    const d = [], l = [];
-    for (let i = 0; i < b.length; i++) {
-      if (!isFinite(b[i])) continue;
-      const v = nativeToData(ax, b[i]);
-      if (isFinite(v)) {
-        d.push(v);
-        l.push(labs[i].trim());
-      }
-    }
-    if (!d.length) return PLAIN_FORMAT;
-    let prefix = null, suffix = "", comma = false, minus = "", outside = null;
-    let minDec = Infinity;
-    const vals = [];
-    for (let i = 0; i < l.length; i++) {
-      const m = LABEL_RE.exec(l[i]);
-      if (!m || m[1] && m[3]) return null;
-      if (prefix === null) {
-        prefix = m[2];
-        suffix = m[5];
-      } else if (m[2] !== prefix || m[5] !== suffix) return null;
-      const sg = m[1] || m[3];
-      if (sg) {
-        if (minus && sg !== minus) return null;
-        minus = sg;
-        const out = !!m[1];
-        if (outside !== null && outside !== out) return null;
-        outside = out;
-      }
-      const num = m[4];
-      if (num.indexOf(",") >= 0) comma = true;
-      const mant = num.replace(/[eE].*$/, "");
-      const dot = mant.indexOf(".");
-      if (!/[eE]/.test(num)) minDec = Math.min(minDec, dot < 0 ? 0 : mant.length - dot - 1);
-      const v = Number(num.replace(/,/g, "")) * (sg ? -1 : 1);
-      if (!isFinite(v)) return null;
-      vals.push(v);
-    }
-    if (!isFinite(minDec)) minDec = 0;
-    let at = 0;
-    for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
-    let mult = 1;
-    if (Math.abs(d[at]) > 0) {
-      mult = vals[at] / d[at];
-      if (!isFinite(mult) || mult === 0) return null;
-      mult = Number(mult.toPrecision(6));
-    }
-    for (let i = 0; i < d.length; i++) {
-      const m = /\.(\d+)/.exec(l[i].replace(/[eE][-+]?\d+/, ""));
-      const half = 0.5 * Math.pow(10, -(m ? m[1].length : 0));
-      const e = /[eE]([-+]?\d+)/.exec(l[i]);
-      const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
-      if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
-    }
-    const pre = prefix || "";
-    if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
-    let integer = true;
-    for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
-    const f = {
-      prefix: pre,
-      suffix,
-      comma,
-      mult,
-      minDec,
-      minus: minus || "-",
-      signOutside: outside === true,
-      intOnly: integer && /[A-Za-z]/.test(pre)
-    };
-    let k = 0;
-    while (k < 15 && d.some(function(x) {
-      const v = x * mult * Math.pow(10, k);
-      return Math.abs(v - Math.round(v)) > 1e-6 * Math.max(1, Math.abs(v));
-    })) k++;
-    const step = Math.pow(10, -k);
-    const logAx = ax.transform === "log10";
-    const nums = logAx ? fmtRNum(d.map(function(x) {
-      return x * mult;
-    })) : null;
-    for (let i = 0; i < d.length; i++) {
-      const s = nums ? nums[i] : fmtTick(d[i] * mult, step);
-      if (decorate(s, f) !== l[i]) return null;
-    }
-    return f;
-  }
-  function groupThousands(s) {
-    const neg = s.charAt(0) === "-";
-    const body = neg ? s.slice(1) : s;
-    const dot = body.indexOf(".");
-    const int = dot < 0 ? body : body.slice(0, dot);
-    return (neg ? "-" : "") + int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot < 0 ? "" : body.slice(dot));
-  }
-  function decorate(s, f) {
-    if (f === PLAIN_FORMAT) return s;
-    const neg = s.charAt(0) === "-";
-    let body = neg ? s.slice(1) : s;
-    if (f.minDec > 0 && !/[eE]/.test(body)) {
-      const dot = body.indexOf(".");
-      const have = dot < 0 ? 0 : body.length - dot - 1;
-      if (have < f.minDec) body = (dot < 0 ? body + "." : body) + new Array(f.minDec - have + 1).join("0");
-    }
-    if (f.comma) body = groupThousands(body);
-    const sign2 = neg ? f.minus : "";
-    return f.signOutside ? sign2 + f.prefix + body + f.suffix : f.prefix + sign2 + body + f.suffix;
-  }
-  function axisTicksAtDecimals(ax, lo, hi, n, dec) {
-    if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
-    if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
-    const f = labelFormat(ax);
-    if (f !== PLAIN_FORMAT) return null;
-    const sq = ax.transform === "sqrt";
-    const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
-    const dlo = Math.min(a, b), dhi = Math.max(a, b);
-    const mults = [1, 2, 5];
-    for (let m = 0; m < mults.length; m++) {
-      const step = mults[m] * Math.pow(10, -dec);
-      const vals = [];
-      for (let v = Math.ceil(dlo / step - 1e-9) * step; v <= dhi + step * 1e-9 && vals.length <= 2 * n + 1; v += step) {
-        vals.push(Math.round(v / step) * step);
-      }
-      if (vals.length < 2) return null;
-      if (vals.length <= Math.max(2, 2 * n) || m === mults.length - 1) {
-        return vals.map(function(d) {
-          return { n: dataToNative(ax, d), label: fmtTick(d, step) };
-        });
-      }
-    }
-    return null;
-  }
-  function labelDecimals(labels) {
-    let dec = 0;
-    for (let i = 0; i < labels.length; i++) {
-      const m = /\.(\d+)\D*$/.exec(labels[i]);
-      if (m && m[1].length > dec) dec = m[1].length;
-    }
-    return dec;
-  }
-  function parseSecLabels(labels) {
-    if (labels.length < 2) return null;
-    const NUM = /[-+\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?:[eE][-+]?\d+)?/;
-    let prefix = null, suffix = null, comma = false;
-    const vals = [];
-    for (let i = 0; i < labels.length; i++) {
-      const t = labels[i].trim();
-      const re = new RegExp(NUM.source, "g");
-      let m = null, hit = null;
-      while ((m = re.exec(t)) !== null) {
-        if (/\d/.test(m[0])) {
-          hit = m;
-          break;
-        }
-        re.lastIndex = m.index + 1;
-      }
-      if (!hit) return null;
-      const pre = t.slice(0, hit.index), suf = t.slice(hit.index + hit[0].length);
-      if (/\d/.test(pre) || /\d/.test(suf)) return null;
-      if (prefix === null) {
-        prefix = pre;
-        suffix = suf;
-      } else if (pre !== prefix || suf !== suffix) return null;
-      if (hit[0].indexOf(",") >= 0) comma = true;
-      const v = Number(hit[0].replace(/,/g, "").replace("\u2212", "-"));
-      if (!isFinite(v)) return null;
-      vals.push(v);
-    }
-    return { vals, prefix: prefix || "", suffix: suffix || "", comma };
-  }
-  function secAxisMap(native, labels) {
-    const parsed = parseSecLabels(labels);
-    if (!parsed || native.length !== parsed.vals.length) return null;
-    const idx = native.map(function(_, i) {
-      return i;
-    }).filter(function(i) {
-      return isFinite(native[i]);
-    });
-    idx.sort(function(a, b) {
-      return native[a] - native[b];
-    });
-    const n = idx.map(function(i) {
-      return native[i];
-    });
-    const v = idx.map(function(i) {
-      return parsed.vals[i];
-    });
-    if (n.length < 2) return null;
-    const up = v[1] > v[0];
-    for (let i = 1; i < n.length; i++) {
-      if (!(n[i] > n[i - 1])) return null;
-      if (up ? !(v[i] > v[i - 1]) : !(v[i] < v[i - 1])) return null;
-    }
-    const k = (v[n.length - 1] - v[0]) / (n[n.length - 1] - n[0]);
-    const span = Math.abs(v[n.length - 1] - v[0]) || 1;
-    let linear = true;
-    for (let i = 1; i < n.length - 1 && linear; i++) linear = Math.abs(v[0] + k * (n[i] - n[0]) - v[i]) <= 1e-6 * span;
-    return { n, v, linear, prefix: parsed.prefix, suffix: parsed.suffix, comma: parsed.comma };
-  }
-  function interp(xs, ys, x) {
-    const m = xs.length;
-    const asc = xs[m - 1] > xs[0];
-    let j = 1;
-    while (j < m - 1 && (asc ? x > xs[j] : x < xs[j])) j++;
-    const x0 = xs[j - 1], x1 = xs[j];
-    return ys[j - 1] + (ys[j] - ys[j - 1]) * (x - x0) / (x1 - x0);
-  }
-  function secForward(m, native) {
-    if (m.linear) {
-      const L = m.n.length - 1;
-      return m.v[0] + (m.v[L] - m.v[0]) * (native - m.n[0]) / (m.n[L] - m.n[0]);
-    }
-    return interp(m.n, m.v, native);
-  }
-  function secInverse(m, value) {
-    if (m.linear) {
-      const L = m.n.length - 1;
-      return m.n[0] + (m.n[L] - m.n[0]) * (value - m.v[0]) / (m.v[L] - m.v[0]);
-    }
-    return interp(m.v, m.n, value);
-  }
-  function secTicks(m, lo, hi, count) {
-    const a = secForward(m, lo), b = secForward(m, hi);
-    const vals = niceTicks(Math.min(a, b), Math.max(a, b), count);
-    if (!vals.length) return [];
-    const step = vals.length > 1 ? Math.abs(vals[1] - vals[0]) : Math.abs(vals[0]) || 1;
-    const out = [];
-    for (let i = 0; i < vals.length; i++) {
-      let s = fmtTick(vals[i], step);
-      if (m.comma) s = groupThousands(s);
-      out.push({ n: secInverse(m, vals[i]), label: m.prefix + s + m.suffix });
-    }
-    return out;
-  }
 
   // srcts/viewbox.ts
   function zoomViewBox(vb, factor, cx, cy) {
@@ -5510,6 +5649,10 @@
       return { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
     }
     function elemPanel(e) {
+      const p = elemPanelInfo(e);
+      return p ? p.name : null;
+    }
+    function elemPanelInfo(e) {
       if (!hasBbox(e)) return null;
       const x = (e.x0 + e.x1) / 2, y = (e.y0 + e.y1) / 2;
       let top = null, best = null, bestLen = -1;
@@ -5523,8 +5666,7 @@
           bestLen = c.length;
         }
       }
-      const out = best || top;
-      return out ? out.name : null;
+      return best || top;
     }
     function brushDataFields(bb, base) {
       const bp = brushPanels(bb, base);
@@ -5551,7 +5693,7 @@
       out.panels = list;
       return out;
     }
-    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel };
+    return { currentViewBox, toUser, toView, toAnchor, azNearest, azT, azMulti, fmtPan, calibrateXform, sceneToClient, clientToScene, panelAt, dataRangeOf, brushPanels, brushDataFields, clientToBase, elemPanel, elemPanelInfo };
   }
 
   // srcts/types.ts
