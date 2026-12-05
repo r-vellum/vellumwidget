@@ -18,6 +18,13 @@ export function axisZoomFeature(
   WidgetFns,
   "setupAxisZoom" | "applyPanTransforms" | "retick"
 > {
+  // The static tick-label groups scrapeAxisAnchors() assigned to a zoomed
+  // panel, and whether some panel was skipped (VW-92): then only those groups,
+  // and the gridlines inside the zoomed panels, are hidden, so a skipped panel
+  // keeps its static axes and grid.
+  let matchedAxes: Element[] = [];
+  let partial = false;
+
   // --- axis-aware zoom (Phase 2, opt-in) ---
   // Decide whether this render can do axis-aware zoom, wire its DOM once, and hide
   // vellum's static axes/gridlines (which would go stale under a zoom that only
@@ -34,6 +41,7 @@ export function axisZoomFeature(
     }
     for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
     margs = [];
+    matchedAxes = []; partial = false;
     ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
     if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
     // Raster mode zooms by axis only with the split render's mark layer inside
@@ -58,6 +66,13 @@ export function axisZoomFeature(
         !!ws.svgEl!.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
     });
     if (!usable.length) return; // upstream not pannable (older vellum/vellumplot)
+    const usableNames: Record<string, boolean> = {};
+    for (let i = 0; i < usable.length; i++) usableNames[usable[i].name] = true;
+    const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
+    partial = usable.length < ws.panels.length;
+    for (let i = 0; i < pans.length && !partial; i++) {
+      if (!usableNames[pans[i].getAttribute("data-vellum-pan") || ""]) partial = true;
+    }
     const ref = usable[0];
     const rw = ref.px1 - ref.px0, rh = ref.py1 - ref.py0;
     const found: AzPanel[] = [];
@@ -472,6 +487,7 @@ export function axisZoomFeature(
         if (d < bestD) { bestD = d; best = ws.azPanels[i]; }
       }
       if (!best) continue;
+      matchedAxes.push(groups[g]);
       const t0 = texts[0];
       // Rotated tick labels (`axis.text.x = element_text(angle =)`) are re-drawn
       // rotated about their anchor with vellum's own anchoring (VW-41).
@@ -647,9 +663,15 @@ export function axisZoomFeature(
   // along the panel edge, which no zoom moves).
   function hideStaticAxes(): void {
     if (!ws.svgEl) return;
-    const grids = ws.svgEl.querySelectorAll('[role="grid"]');
+    // (with a skipped panel, only what the zoomed panels own: VW-92)
+    const grids: Element[] = [];
+    const roots: ParentNode[] = partial ? ws.azPanels.map(function (a) { return a.outer; }) : [ws.svgEl];
+    for (let r = 0; r < roots.length; r++) {
+      const gs = roots[r].querySelectorAll('[role="grid"]');
+      for (let i = 0; i < gs.length; i++) grids.push(gs[i]);
+    }
     for (let i = 0; i < grids.length; i++) (grids[i] as SVGElement).style.display = "none";
-    const axes = ws.svgEl.querySelectorAll(AXIS_GROUPS);
+    const axes: ArrayLike<Element> = partial ? matchedAxes : ws.svgEl.querySelectorAll(AXIS_GROUPS);
     for (let i = 0; i < axes.length; i++) {
       const kids = axes[i].children;
       let line = false;

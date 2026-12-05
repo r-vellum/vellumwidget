@@ -2662,6 +2662,8 @@
 
   // srcts/features/axisZoom.ts
   function axisZoomFeature(ws) {
+    let matchedAxes = [];
+    let partial = false;
     function setupAxisZoom() {
       for (let i = 0; i < ws.azPanels.length; i++) {
         const g = ws.azPanels[i].grid;
@@ -2669,6 +2671,8 @@
       }
       for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
       margs = [];
+      matchedAxes = [];
+      partial = false;
       ws.azPanels = [];
       ws.panGroup = null;
       ws.axisZoomActive = false;
@@ -2686,6 +2690,13 @@
         return p.px1 - p.px0 > 0 && p.py1 - p.py0 > 0 && !!ws.svgEl.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') && !!ws.svgEl.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
       });
       if (!usable.length) return;
+      const usableNames = {};
+      for (let i = 0; i < usable.length; i++) usableNames[usable[i].name] = true;
+      const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
+      partial = usable.length < ws.panels.length;
+      for (let i = 0; i < pans.length && !partial; i++) {
+        if (!usableNames[pans[i].getAttribute("data-vellum-pan") || ""]) partial = true;
+      }
       const ref = usable[0];
       const rw = ref.px1 - ref.px0, rh = ref.py1 - ref.py0;
       const found = [];
@@ -3009,6 +3020,7 @@
           }
         }
         if (!best) continue;
+        matchedAxes.push(groups[g]);
         const t0 = texts[0];
         const rot = rotationOf(t0);
         const anchor = {
@@ -3161,9 +3173,16 @@
     }
     function hideStaticAxes() {
       if (!ws.svgEl) return;
-      const grids = ws.svgEl.querySelectorAll('[role="grid"]');
+      const grids = [];
+      const roots = partial ? ws.azPanels.map(function(a) {
+        return a.outer;
+      }) : [ws.svgEl];
+      for (let r = 0; r < roots.length; r++) {
+        const gs = roots[r].querySelectorAll('[role="grid"]');
+        for (let i = 0; i < gs.length; i++) grids.push(gs[i]);
+      }
       for (let i = 0; i < grids.length; i++) grids[i].style.display = "none";
-      const axes = ws.svgEl.querySelectorAll(AXIS_GROUPS);
+      const axes = partial ? matchedAxes : ws.svgEl.querySelectorAll(AXIS_GROUPS);
       for (let i = 0; i < axes.length; i++) {
         const kids = axes[i].children;
         let line = false;

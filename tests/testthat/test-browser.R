@@ -2334,6 +2334,38 @@ test_that("VW-92: a panel missing from the scene model leaves the others zooming
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   # before, either turned axis zoom off for the whole widget
   expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"))
+  # the skipped inset keeps its static tick labels and gridlines; the zoomed
+  # panel's are hidden (re-ticked instead)
+  shown <- function(sel) {
+    ev(sprintf(
+      paste0(
+        "Array.from(document.querySelectorAll('#w1 svg %s')).map(function (e) {",
+        " for (var n = e; n && n.nodeType === 1; n = n.parentNode)",
+        " if (getComputedStyle(n).display === 'none') return false;",
+        " return true; }).join(',')"
+      ),
+      sel
+    ))
+  }
+  inset_text <- shown(
+    '[data-vellum-panel*=\"inset\"][data-vellum-panel*=\"axis-\"] text'
+  )
+  expect_true(nzchar(inset_text))
+  expect_false(grepl("false", inset_text))
+  inset_grid <- shown(sprintf(
+    '[data-vellum-panel=\"%s\"] [role=\"grid\"]',
+    nm[inset]
+  ))
+  expect_true(nzchar(inset_grid))
+  expect_false(grepl("false", inset_grid))
+  for (ax in c("x", "y")) {
+    main_text <- shown(sprintf(
+      '[data-vellum-panel^=\"cell-1-axis-%s\"] text',
+      ax
+    ))
+    expect_true(nzchar(main_text))
+    expect_false(grepl("true", main_text))
+  }
   wheel_in(b, round(panel_rect(b)))
   main <- ev(sprintf(
     "document.querySelector('#w1 [data-vellum-pan=\"%s\"]').getAttribute('transform')||''",
