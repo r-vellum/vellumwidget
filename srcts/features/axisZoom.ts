@@ -453,7 +453,13 @@ export function axisZoomFeature(
       // through the transform its own static labels imply (VW-10b).
       const isSec = AXIS_SEC_RE.test(gname);
       const texts = groups[g].querySelectorAll("text");
-      if (!texts.length) continue;
+      if (!texts.length) {
+        // An axis whose labels all thinned away keeps its group (an axis
+        // line, tick marks): match it to its panel by where its segments sit,
+        // so a partial zoom hides it with the panel's other axes (VW-106).
+        if (geometryPanel(groups[g], isX)) matchedAxes.push(groups[g]);
+        continue;
+      }
       let sx = 0, sy = 0, n = 0, gap = 0;
       let first: { x: number; y: number } | null = null;
       const along: number[] = [], labs: string[] = [];
@@ -527,6 +533,40 @@ export function axisZoomFeature(
       if (isX && !best.xLab) best.xLab = anchor;
       if (!isX && !best.yLab) best.yLab = anchor;
     }
+  }
+
+  // The zoomed panel an axis group with no labels belongs to, by its path
+  // segments' extent: an x group lies under (or over) a panel, along its
+  // x-extent; a y group beside one, along its y-extent. The nearest such
+  // panel, or null (no plain segments, or none beside it).
+  function geometryPanel(group: Element, isX: boolean): AzPanel | null {
+    const paths = group.querySelectorAll("path");
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < paths.length; i++) {
+      const segs = pathSegments(paths[i].getAttribute("d") || "");
+      if (!segs) continue;
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k];
+        x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]);
+        y0 = Math.min(y0, s[1], s[3]); y1 = Math.max(y1, s[1], s[3]);
+      }
+    }
+    if (!isFinite(x0) || !isFinite(y0)) return null;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    let best: AzPanel | null = null, bestD = Infinity;
+    for (let i = 0; i < ws.azPanels.length; i++) {
+      const p = ws.azPanels[i].p;
+      let d: number;
+      if (isX) {
+        if (mx < p.px0 - 1 || mx > p.px1 + 1) continue;
+        d = y0 >= p.py1 - 1 ? y0 - p.py1 : y1 <= p.py0 + 1 ? p.py0 - y1 : Infinity;
+      } else {
+        if (my < p.py0 - 1 || my > p.py1 + 1) continue;
+        d = x1 <= p.px0 + 1 ? p.px0 - x1 : x0 >= p.px1 - 1 ? x0 - p.px1 : Infinity;
+      }
+      if (d < bestD) { bestD = d; best = ws.azPanels[i]; }
+    }
+    return best;
   }
 
   // Pair each static y-axis title (axis-title-y / axis-title-y2) with the y
