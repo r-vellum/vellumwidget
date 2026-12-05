@@ -2025,6 +2025,53 @@ test_that("VW-100: re-ticked labels keep the plot's labeller, or its static tick
   }
 })
 
+test_that("VW-104: a deep zoom keeps gridlines under a labeller it can't reproduce", {
+  skip_browser()
+  p <- vellumplot::vplot(mtcars) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::scale_x_continuous(labels = function(x) x + 1900) |>
+    vellumplot::theme(
+      axis.text.x = vellumplot::element_text(angle = 90, hjust = 1)
+    )
+  for (mode in c("svg", "raster")) {
+    b <- open_widget(as_widget(
+      p,
+      elementId = "w1",
+      render = render_options(mode = mode)
+    ))
+    # zoomed in until no static break (2, 3, 4, 5) is in view
+    wheel_in(b, round(panel_rect(b)), n = 24)
+    got <- jsonlite::fromJSON(
+      b$Runtime$evaluate(
+        "JSON.stringify((function(){var w=document.querySelector('#w1');return {v:[].filter.call(w.querySelectorAll('.vellumwidget-retick-grid line'),function(l){return l.getAttribute('x1')===l.getAttribute('x2')}).length,x:[].filter.call(w.querySelectorAll('.vellumwidget-retick-layer text'),function(t){return /rotate/.test(t.getAttribute('transform')||'')}).map(function(t){return t.textContent})}})())"
+      )$result$value
+    )
+    expect_gt(got$v, 1L, label = mode)
+    # no label reads a number the labeller never wrote (85 for 1985)
+    expect_true(
+      all(got$x == ""),
+      label = paste(mode, paste(got$x, collapse = ","))
+    )
+  }
+})
+
+test_that("VW-101: screen readers and the data table never read a made-up key", {
+  skip_browser()
+  d <- data.frame(x = c("a", "b", "c"), y = c(3, 5, 4), g = c("u", "v", "u"))
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_bar(x = x, y = y, fill = g) |>
+    vellumplot::mark_point(x = x, y = y) |>
+    vellumplot::select_point("s")
+  b <- open_widget(as_widget(p, elementId = "w1"))
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  texts <- jsonlite::fromJSON(ev(
+    "JSON.stringify([].map.call(document.querySelectorAll('#w1 svg [aria-label]'),function(n){return n.getAttribute('aria-label')}).concat([].map.call(document.querySelectorAll('#w1 table.vellumwidget-data-table th, #w1 table.vellumwidget-data-table td'),function(n){return n.textContent})))"
+  ))
+  expect_false(any(grepl("p1-1:l[0-9]+:", texts)))
+  expect_true("bar 2, x b, y 0 to 5, color v" %in% texts)
+  expect_true("point 1, x a, y 3" %in% texts)
+})
+
 test_that("VW-86: a brush in the facet gap under axis zoom clears the selection", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))

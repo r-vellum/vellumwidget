@@ -1204,550 +1204,6 @@
     return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
   }
 
-  // srcts/tooltip.ts
-  var TIP_TAGS = ["b", "i", "em", "strong", "br", "span"];
-  function sanitizeTip(s) {
-    let out = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    for (const t of TIP_TAGS) {
-      out = out.replace(new RegExp("&lt;" + t + "&gt;", "gi"), "<" + t + ">").replace(new RegExp("&lt;/" + t + "&gt;", "gi"), "</" + t + ">").replace(new RegExp("&lt;" + t + "\\s*/&gt;", "gi"), "<" + t + ">");
-    }
-    return out;
-  }
-  function stripTags(s) {
-    return String(s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  }
-
-  // srcts/features/a11y.ts
-  function a11yFeature(ws) {
-    function a11yLabel(k) {
-      const m = ws.meta[k];
-      if (m && m.tooltip) return stripTags(m.tooltip);
-      if (isTiplessLabel(m, k)) return labelText(k);
-      return shownKey(k);
-    }
-    let textCache = {};
-    let boxTexts = null;
-    function labelText(k) {
-      if (k in textCache) return textCache[k];
-      let out = "";
-      const nodes = ws.nodesByKey[k];
-      const n = nodes && nodes.length ? nodes[0] : null;
-      if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
-        out = (n.textContent || "").trim();
-      } else if (n) {
-        if (!boxTexts) boxTexts = pairBoxTexts();
-        out = boxTexts[k] || "";
-      }
-      textCache[k] = out;
-      return out;
-    }
-    function layerOf(n) {
-      const g = n.closest("[data-vellum-id]");
-      const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
-      return m ? m[1] : "";
-    }
-    function pairBoxTexts() {
-      const out = {};
-      if (!ws.svgEl) return out;
-      const CELL = 24;
-      const grid = {};
-      const ts = ws.svgEl.querySelectorAll('[data-vellum-id*="-label-g"] text');
-      for (let i = 0; i < ts.length; i++) {
-        const t = ts[i];
-        if (t.closest("[data-key]")) continue;
-        let x = parseFloat(t.getAttribute("x") || ""), y = parseFloat(t.getAttribute("y") || "");
-        if (!isFinite(x) || !isFinite(y)) continue;
-        const tr = (t.getAttribute("transform") || "").trim();
-        if (tr) {
-          const m = parseTransformList(tr);
-          if (!m) continue;
-          const p = applyAffine6(m, x, y);
-          x = p.x;
-          y = p.y;
-        }
-        const c = Math.floor(x / CELL) + "," + Math.floor(y / CELL);
-        (grid[c] || (grid[c] = [])).push({ x, y, layer: layerOf(t), text: (t.textContent || "").trim() });
-      }
-      for (let i = 0; i < ws.elements.length; i++) {
-        const e = ws.elements[i];
-        if (e.mark !== "roundrect" || !hasBbox(e) || !isTiplessLabel(ws.meta[e.key], e.key) || e.key in out) continue;
-        const nodes = ws.nodesByKey[e.key];
-        const layer = nodes && nodes.length ? layerOf(nodes[0]) : "";
-        const x0 = Math.min(e.x0, e.x1), x1 = Math.max(e.x0, e.x1), y0 = Math.min(e.y0, e.y1), y1 = Math.max(e.y0, e.y1);
-        let found = null;
-        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL) && found == null; cx++) {
-          for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL) && found == null; cy++) {
-            const b = grid[cx + "," + cy];
-            if (!b) continue;
-            for (let j = 0; j < b.length; j++) {
-              const q = b[j];
-              if (q.layer === layer && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
-                found = q.text;
-                break;
-              }
-            }
-          }
-        }
-        if (found != null) out[e.key] = found;
-      }
-      return out;
-    }
-    function focusLabel(k) {
-      return a11yLabel(k) + (ws.selected[k] ? ", selected" : "");
-    }
-    function announce(msg) {
-      if (ws.liveRegion && ws.liveRegion.textContent !== msg) ws.liveRegion.textContent = msg;
-    }
-    function showMarkFocus(i) {
-      ws.focusIdx = i;
-      const k = ws.focusables[i].key;
-      ws.fx.clearClass("vellumwidget-focus");
-      ws.fx.addClassForKeys([k], "vellumwidget-focus");
-      ws.fx.setHover(k);
-      announce(focusLabel(k));
-    }
-    function onMarkFocus(ev) {
-      if (ws.focusHold) return;
-      const k = keyOf(ev.target);
-      if (k == null) return;
-      const i = ws.focusables.findIndex((f) => f.key === k);
-      if (i >= 0) showMarkFocus(i);
-    }
-    function onMarkBlur(ev) {
-      if (ws.focusHold) return;
-      const to = keyOf(ev.relatedTarget);
-      if (to == null) {
-        ws.focusIdx = -1;
-        ws.fx.clearClass("vellumwidget-focus");
-      }
-    }
-    function focusRoving(i) {
-      if (!ws.focusables.length) return;
-      const dir = i < ws.focusIdx ? -1 : 1;
-      if (i < 0) i = 0;
-      if (i >= ws.focusables.length) i = ws.focusables.length - 1;
-      while (ws.focusables[i] && ws.fx.inert(ws.focusables[i].key)) {
-        i += dir;
-        if (i < 0 || i >= ws.focusables.length) return;
-      }
-      if (ws.focusIdx >= 0 && ws.focusables[ws.focusIdx]) {
-        ws.focusables[ws.focusIdx].node.setAttribute("tabindex", "-1");
-      }
-      const f = ws.focusables[i];
-      f.node.setAttribute("tabindex", "0");
-      showMarkFocus(i);
-      const n = f.node;
-      if (typeof n.focus === "function") n.focus();
-    }
-    function markFocused() {
-      return ws.opts.a11y && ws.focusIdx >= 0 && !!ws.focusables[ws.focusIdx];
-    }
-    function buildDataTable() {
-      if (ws.tableEl) {
-        ws.tableEl.remove();
-        ws.tableEl = null;
-      }
-      if (!ws.opts.a11y || !ws.elements.length) return;
-      const tbl = document.createElement("table");
-      tbl.className = "vellumwidget-sr-only vellumwidget-data-table";
-      const cap = document.createElement("caption");
-      cap.textContent = "Data table";
-      tbl.appendChild(cap);
-      const head = document.createElement("tr");
-      const h1 = document.createElement("th");
-      h1.setAttribute("scope", "col");
-      h1.textContent = "Item";
-      const h2 = document.createElement("th");
-      h2.setAttribute("scope", "col");
-      h2.textContent = "Description";
-      head.appendChild(h1);
-      head.appendChild(h2);
-      tbl.appendChild(head);
-      const seen = {};
-      for (let i = 0; i < ws.elements.length; i++) {
-        const k = ws.elements[i].key;
-        if (seen[k]) continue;
-        seen[k] = true;
-        const desc = a11yLabel(k);
-        const tipless = isTiplessLabel(ws.meta[k], k);
-        if (tipless && !desc) continue;
-        const tr = document.createElement("tr");
-        const th = document.createElement("th");
-        th.setAttribute("scope", "row");
-        th.textContent = tipless ? desc : k;
-        const td = document.createElement("td");
-        td.textContent = desc;
-        tr.appendChild(th);
-        tr.appendChild(td);
-        tbl.appendChild(tr);
-      }
-      ws.el.appendChild(tbl);
-      ws.tableEl = tbl;
-    }
-    function setupA11y() {
-      ws.focusables = [];
-      ws.focusIdx = -1;
-      textCache = {};
-      boxTexts = null;
-      if (!ws.opts.a11y || !ws.svgEl) {
-        buildDataTable();
-        return;
-      }
-      if (ws.fx.ringMode()) {
-        ws.svgEl.removeAttribute("aria-roledescription");
-        ws.svgEl.setAttribute("role", "img");
-        if (ws.opts.alt) {
-          ws.svgEl.removeAttribute("aria-labelledby");
-          ws.svgEl.setAttribute("aria-label", ws.opts.alt);
-        } else if (!ws.svgEl.getAttribute("aria-labelledby") && !ws.svgEl.getAttribute("aria-label")) {
-          ws.svgEl.setAttribute("aria-label", "Chart");
-        }
-        return;
-      }
-      ws.svgEl.setAttribute("role", "graphics-document");
-      ws.svgEl.setAttribute("aria-roledescription", "interactive chart");
-      if (ws.opts.alt) {
-        ws.svgEl.removeAttribute("aria-labelledby");
-        ws.svgEl.setAttribute("aria-label", ws.opts.alt);
-      } else if (!ws.svgEl.getAttribute("aria-labelledby") && !ws.svgEl.getAttribute("aria-label")) {
-        ws.svgEl.setAttribute("aria-label", "Interactive chart");
-      }
-      if (!ws.liveRegion) {
-        ws.liveRegion = document.createElement("div");
-        ws.liveRegion.className = "vellumwidget-sr-only";
-        ws.liveRegion.setAttribute("role", "status");
-        ws.liveRegion.setAttribute("aria-live", "polite");
-        ws.el.appendChild(ws.liveRegion);
-      } else {
-        ws.liveRegion.textContent = "";
-      }
-      const seen = {};
-      const keys = ws.rasterMode ? ws.detailKeys : ws.elements.map((e) => e.key);
-      for (let i = 0; i < keys.length; i++) {
-        const k = keys[i];
-        if (seen[k]) continue;
-        const nodes = ws.nodesByKey[k];
-        if (!nodes || !nodes.length) continue;
-        seen[k] = true;
-        const label = a11yLabel(k);
-        if (!label) continue;
-        const node = nodes[0];
-        node.setAttribute("role", "graphics-symbol");
-        node.setAttribute("tabindex", "-1");
-        node.setAttribute("aria-label", label);
-        node.addEventListener("focus", onMarkFocus);
-        node.addEventListener("blur", onMarkBlur);
-        ws.focusables.push({ key: k, node });
-      }
-      if (ws.focusables.length) ws.focusables[0].node.setAttribute("tabindex", "0");
-      if (ws.rasterMode) {
-        if (ws.tableEl) {
-          ws.tableEl.remove();
-          ws.tableEl = null;
-        }
-      } else buildDataTable();
-    }
-    return { a11yLabel, announce, focusRoving, markFocused, setupA11y };
-  }
-
-  // srcts/features/anim.ts
-  var FRAME_RE = /^(.+)-vf$/;
-  var SEEK_JITTER_MS = 0.3137;
-  var ICON_OPEN = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">';
-  var PAUSE_ICON = ICON_OPEN + '<rect x="2" y="1.5" width="2.8" height="9" rx="0.6" fill="currentColor"/><rect x="7.2" y="1.5" width="2.8" height="9" rx="0.6" fill="currentColor"/></svg>';
-  var PLAY_ICON = ICON_OPEN + '<path d="M3 1.5 L10.5 6 L3 10.5 Z" fill="currentColor"/></svg>';
-  function frameToken(el) {
-    const cls = el.getAttribute("class");
-    if (!cls) return null;
-    const toks = cls.split(/\s+/);
-    for (let i = 0; i < toks.length; i++) {
-      const m = FRAME_RE.exec(toks[i]);
-      if (m) return m[1];
-    }
-    return null;
-  }
-  function seconds(v) {
-    const m = /^(-?[\d.]+)(m?s)$/.exec(v.trim());
-    if (!m) return NaN;
-    const n = parseFloat(m[1]);
-    return m[2] === "ms" ? n / 1e3 : n;
-  }
-  function parseAnimation(svg) {
-    let prefix = null;
-    const gs = svg.querySelectorAll("g[class]");
-    for (let i = 0; i < gs.length && prefix == null; i++) prefix = frameToken(gs[i]);
-    if (prefix == null) return null;
-    const frames = Array.prototype.slice.call(svg.querySelectorAll("." + cssEscape(prefix + "-vf")));
-    const n = frames.length;
-    if (n < 2) return null;
-    const delays = frames.map(function(f) {
-      const m = /animation-delay\s*:\s*([-\d.]+m?s)/.exec(f.getAttribute("style") || "");
-      const d = m ? seconds(m[1]) : NaN;
-      return isFinite(d) ? Math.abs(d) : 0;
-    });
-    let css = "";
-    const styles = svg.querySelectorAll("style");
-    for (let i = 0; i < styles.length; i++) css += styles[i].textContent || "";
-    const esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rule = new RegExp("\\." + esc + "-vf\\s*\\{([^}]*)\\}").exec(css);
-    let name = null;
-    let dur = NaN;
-    let timing = "steps(1,end)";
-    const anim = rule ? /animation\s*:\s*([^;]+)/.exec(rule[1]) : null;
-    if (anim) {
-      const toks = anim[1].trim().split(/\s+/);
-      for (let i = 0; i < toks.length; i++) {
-        const t = toks[i];
-        if (/^[\d.]+m?s$/.test(t) && !isFinite(dur)) dur = seconds(t);
-        else if (/^(steps|cubic-bezier)\(/.test(t) || /^(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end)$/.test(t)) timing = t;
-        else if (t !== "infinite" && !/^\d+$/.test(t) && name == null) name = t;
-      }
-    }
-    if (!(dur > 0)) {
-      let step = Infinity;
-      for (let i = 0; i < n; i++) if (delays[i] > 0 && delays[i] < step) step = delays[i];
-      dur = isFinite(step) ? step * n : n / 25;
-    }
-    let still = 0;
-    for (let i = 0; i < n; i++) if (frames[i].classList.contains(prefix + "-vs")) {
-      still = i;
-      break;
-    }
-    return { prefix, frames, delays, dur, dt: dur / n, still, name, timing };
-  }
-  function frameAt(info, t) {
-    let best = 0;
-    let bestPhase = Infinity;
-    for (let i = 0; i < info.frames.length; i++) {
-      let ph = (t + info.delays[i]) % info.dur;
-      if (ph < 0) ph += info.dur;
-      if (ph < bestPhase - 1e-9) {
-        bestPhase = ph;
-        best = i;
-      }
-    }
-    return best;
-  }
-  function timeOfFrame(info, k) {
-    let t = (info.dur - info.delays[k]) % info.dur;
-    if (t < 0) t += info.dur;
-    return t + info.dt / 2;
-  }
-  function reducedMotion() {
-    const mm = window.matchMedia;
-    try {
-      return typeof mm === "function" && !!mm.call(window, "(prefers-reduced-motion: reduce)").matches;
-    } catch (e) {
-      return false;
-    }
-  }
-  function animFeature(ws) {
-    let info = null;
-    let bar = null;
-    let btn = null;
-    let range = null;
-    let styleEl = null;
-    let playing = false;
-    let frame = 0;
-    let playT0 = 0;
-    let playFrom = 0;
-    let raf = 0;
-    let endTimer = 0;
-    function now() {
-      return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
-    }
-    function cssAnims() {
-      const svg = ws.svgEl;
-      if (!svg || typeof svg.getAnimations !== "function" || !info) return null;
-      const all = svg.getAnimations({ subtree: true });
-      const nm = info.name;
-      return nm ? all.filter(function(a) {
-        return a.animationName == null || a.animationName === nm;
-      }) : all;
-    }
-    function currentFrame() {
-      if (!info) return 0;
-      if (!playing) return frame;
-      const as = cssAnims();
-      if (as && as.length && as[0].currentTime != null) return frameAt(info, Number(as[0].currentTime) / 1e3);
-      const n = info.frames.length;
-      return (playFrom + Math.floor((now() - playT0) / 1e3 / info.dt)) % n;
-    }
-    function showFrame(k) {
-      if (!info) return;
-      const cur = "vellumwidget-anim-cur";
-      for (let i = 0; i < info.frames.length; i++) info.frames[i].classList.toggle(cur, i === k);
-    }
-    function syncRange(k) {
-      if (!range || !info) return;
-      range.value = String(k);
-      range.setAttribute("aria-valuetext", "Frame " + (k + 1) + " of " + info.frames.length);
-    }
-    function syncButton() {
-      if (!btn) return;
-      const label = playing ? "Pause animation" : "Play animation";
-      btn.setAttribute("aria-label", label);
-      btn.title = label;
-      btn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
-      btn.classList.toggle("vellumwidget-anim-playing-btn", playing);
-    }
-    function tick() {
-      raf = 0;
-      if (!playing || !bar || !bar.isConnected) return;
-      syncRange(currentFrame());
-      raf = window.requestAnimationFrame(tick);
-    }
-    function clearEnd() {
-      if (endTimer) clearTimeout(endTimer);
-      endTimer = 0;
-    }
-    function armEnd() {
-      clearEnd();
-      if (!info || ws.opts.loop !== false) return;
-      const n = info.frames.length;
-      const ms = Math.max(0, (n - 1 - playFrom) * info.dt * 1e3);
-      endTimer = window.setTimeout(function() {
-        endTimer = 0;
-        if (!info || !playing) return;
-        frame = n - 1;
-        playing = false;
-        ws.el.classList.add("vellumwidget-anim-paused");
-        ws.el.classList.remove("vellumwidget-anim-playing");
-        if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
-        raf = 0;
-        showFrame(frame);
-        syncRange(frame);
-        syncButton();
-      }, ms);
-    }
-    function setPlaying(on) {
-      if (!info) return;
-      if (on === playing) return;
-      if (!on) frame = currentFrame();
-      if (on && ws.opts.loop === false && frame >= info.frames.length - 1) frame = 0;
-      playing = on;
-      ws.el.classList.toggle("vellumwidget-anim-paused", !on);
-      ws.el.classList.toggle("vellumwidget-anim-playing", on);
-      if (on) {
-        playFrom = frame;
-        playT0 = now() - info.dt / 2 * 1e3;
-        const as = cssAnims();
-        if (as) {
-          const t = timeOfFrame(info, frame) * 1e3 + SEEK_JITTER_MS;
-          for (let i = 0; i < as.length; i++) as[i].currentTime = t;
-        }
-        if (typeof window.requestAnimationFrame === "function" && !raf) raf = window.requestAnimationFrame(tick);
-        armEnd();
-      } else {
-        clearEnd();
-        if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
-        raf = 0;
-        showFrame(frame);
-        syncRange(frame);
-      }
-      syncButton();
-    }
-    function seek(k) {
-      if (!info) return;
-      const n = info.frames.length;
-      k = Math.max(0, Math.min(n - 1, Math.round(k)));
-      if (playing) setPlaying(false);
-      frame = k;
-      showFrame(k);
-      syncRange(k);
-    }
-    function teardown() {
-      clearEnd();
-      if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
-      raf = 0;
-      if (bar) bar.remove();
-      if (styleEl) styleEl.remove();
-      bar = btn = range = null;
-      styleEl = null;
-      info = null;
-      playing = false;
-      ws.el.classList.remove("vellumwidget-anim-paused", "vellumwidget-anim-playing");
-    }
-    function buildAnimControls() {
-      teardown();
-      if (!ws.opts.animated || !ws.svgEl || !ws.stage) return;
-      info = parseAnimation(ws.svgEl);
-      if (!info) return;
-      const p = "." + cssEscape(info.prefix);
-      let css = ".vellumwidget-anim-paused " + p + "-vf{animation:none!important;visibility:hidden!important}.vellumwidget-anim-paused " + p + "-vf.vellumwidget-anim-cur{visibility:visible!important}";
-      if (info.name) {
-        css += ".vellumwidget-anim-playing " + p + "-vf{animation-name:" + info.name + "!important;animation-duration:" + info.dur + "s!important;animation-timing-function:" + info.timing + "!important;animation-iteration-count:infinite!important}.vellumwidget-anim-playing " + p + "-vs{visibility:hidden}";
-      }
-      styleEl = document.createElement("style");
-      styleEl.textContent = css;
-      ws.el.appendChild(styleEl);
-      bar = document.createElement("div");
-      bar.className = "vellumwidget-anim";
-      btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "vellumwidget-anim-btn";
-      btn.addEventListener("click", function() {
-        setPlaying(!playing);
-      });
-      range = document.createElement("input");
-      range.type = "range";
-      range.className = "vellumwidget-anim-range";
-      range.min = "0";
-      range.max = String(info.frames.length - 1);
-      range.step = "1";
-      range.setAttribute("aria-label", "Animation frame");
-      range.addEventListener("input", function() {
-        if (range) seek(parseInt(range.value, 10) || 0);
-      });
-      bar.appendChild(btn);
-      bar.appendChild(range);
-      ws.el.appendChild(bar);
-      frame = info.still;
-      playing = false;
-      if (reducedMotion()) {
-        ws.el.classList.add("vellumwidget-anim-paused");
-        showFrame(frame);
-        syncRange(frame);
-        syncButton();
-      } else if (ws.opts.autoplay === false) {
-        frame = 0;
-        ws.el.classList.add("vellumwidget-anim-paused");
-        showFrame(frame);
-        syncRange(frame);
-        syncButton();
-      } else {
-        frame = 0;
-        syncRange(0);
-        setPlaying(true);
-      }
-    }
-    function animState() {
-      if (!info) return null;
-      return { playing, frame: currentFrame(), frames: info.frames.length };
-    }
-    return { buildAnimControls, animState, animPlay: setPlaying, animSeek: seek };
-  }
-
-  // srcts/features/constants.ts
-  var DIM_OVERLAY_MIN = 2e3;
-  var OVERLAY_MARK_CAP = 2e3;
-  var PICK_CANDIDATES = 256;
-  var LIVE_DRAW_MAX = 5e4;
-  var SETTLE_MS = 120;
-  var LEGEND_DBLCLICK_MS = 300;
-  var DEFAULT_MAX_ZOOM = 100;
-  var SVGNS = "http://www.w3.org/2000/svg";
-  var TIP_MULTI_CAP = 30;
-  var MODE_ICON = { brush: "\u25AD", lasso: "\u25CC", pan: "\u270B" };
-  var MODE_LABEL = { brush: "brush-select", lasso: "lasso-select", pan: "pan" };
-  var RUN_BOX_PAD = 2;
-  var AXIS_GROUPS = '[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"], [data-vellum-panel*="-axis-x"], [data-vellum-panel*="-axis-y"]';
-  var AXIS_TEXT = '[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text, [data-vellum-panel*="-axis-x"] text, [data-vellum-panel*="-axis-y"] text';
-  var AXIS_TITLE_Y = '[data-vellum-panel^="axis-title-y"], [data-vellum-panel*="-axis-title-y"]';
-  var AXIS_X_RE = /(^|-)axis-x/;
-  var AXIS_SEC_RE = /(^|-)axis-[xy]2-/;
-  var AXIS_TITLE_Y2_RE = /(^|-)axis-title-y2/;
-
   // srcts/scales.ts
   var INVERTIBLE = { identity: true, log10: true, sqrt: true, reverse: true };
   var GLYPH_MARKS = { point: true, circle: true, hexagon: true, sector: true };
@@ -2311,11 +1767,17 @@
       return staticTicks(ax, lo, hi);
     };
     if (ax.type === "discrete" || ax.type === "binned") return statics();
-    if (ax.time_unit === "day" || ax.time_unit === "second") return timeTicks(ax, lo, hi, n);
+    if (ax.time_unit === "day" || ax.time_unit === "second") {
+      if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
+        const s = statics();
+        if (s.length) return s;
+      }
+      return timeTicks(ax, lo, hi, n);
+    }
     if (ax.transform === "log10") {
-      const f = labelFormat(ax);
-      if (f === null) return statics();
       const lt = logTicks(lo, hi, n), t = lt.ticks;
+      const f = labelFormat(ax);
+      if (f === null) return staticsOrBare(statics(), t);
       const step = t.length > 1 ? t[1].d - t[0].d : 1;
       const ds = t.map(function(x) {
         return x.d * f.mult;
@@ -2328,25 +1790,42 @@
       });
     }
     if (NICE_TRANSFORMS[ax.transform]) {
-      const f = labelFormat(ax);
-      if (f === null) return statics();
       const sq = ax.transform === "sqrt";
       const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
       const dlo = Math.min(a, b), dhi = Math.max(a, b);
       let ticks = niceTicks(dlo, dhi, n);
+      const f = labelFormat(ax);
+      if (f === null) {
+        return staticsOrBare(statics(), ticks.map(function(d) {
+          return { n: dataToNative(ax, d), d };
+        }));
+      }
       let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
       if (f.intOnly && !(step >= 1)) {
         ticks = [];
         for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
         step = 1;
       }
+      const ff = f.currency && f.minDec === 0 && step * f.mult < 1 && step * f.mult >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
       return ticks.map(function(d) {
-        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), f) };
+        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) };
       });
     }
     return statics();
   }
-  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false };
+  function staticsOrBare(statics, ticks) {
+    if (statics.length) return statics;
+    return ticks.map(function(t) {
+      return { n: t.n, label: "" };
+    });
+  }
+  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
+  var CURRENCY_SYMBOL = /\p{Sc}/u;
+  var CURRENCY_PREFIX = /^(?:[A-Z]{3}|Fr\.|Rs\.?)[\s\u00a0]?$/;
+  var CURRENCY_SUFFIX = /^[\s\u00a0]?(?:[A-Z]{3}|kr\.?|Fr\.)$/;
+  function isCurrency(prefix, suffix) {
+    return CURRENCY_SYMBOL.test(prefix) || CURRENCY_SYMBOL.test(suffix) || CURRENCY_PREFIX.test(prefix) || CURRENCY_SUFFIX.test(suffix);
+  }
   var formatCache = /* @__PURE__ */ new WeakMap();
   function labelFormat(ax) {
     const hit = formatCache.get(ax);
@@ -2370,7 +1849,7 @@
     }
     if (!d.length) return PLAIN_FORMAT;
     let prefix = null, suffix = "", comma = false, minus = "", outside = null;
-    let minDec = Infinity;
+    let minDec = Infinity, wholeLabels = true;
     const vals = [];
     for (let i = 0; i < l.length; i++) {
       const m = LABEL_RE.exec(l[i]);
@@ -2388,6 +1867,7 @@
         outside = out;
       }
       const num = m[4];
+      if (/[.eE]/.test(num)) wholeLabels = false;
       if (num.indexOf(",") >= 0) comma = true;
       const mant = num.replace(/[eE].*$/, "");
       const dot = mant.indexOf(".");
@@ -2412,10 +1892,15 @@
       const tol = (e ? half * Math.pow(10, Number(e[1])) : half) + 1e-9 * Math.max(1, Math.abs(vals[i]));
       if (Math.abs(vals[i] - d[i] * mult) > tol) return null;
     }
+    if (mult !== 1 && wholeLabels) {
+      const p10 = Math.log10(Math.abs(mult));
+      if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
+    }
     const pre = prefix || "";
     if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
     let integer = true;
     for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
+    const currency = isCurrency(pre, suffix);
     const f = {
       prefix: pre,
       suffix,
@@ -2424,7 +1909,8 @@
       minDec,
       minus: minus || "-",
       signOutside: outside === true,
-      intOnly: integer && /[A-Za-z]/.test(pre)
+      intOnly: integer && /[A-Za-z]/.test(pre) && !currency,
+      currency
     };
     let k = 0;
     while (k < 15 && d.some(function(x) {
@@ -2588,6 +2074,626 @@
     }
     return out;
   }
+
+  // srcts/tooltip.ts
+  var TIP_TAGS = ["b", "i", "em", "strong", "br", "span"];
+  function sanitizeTip(s) {
+    let out = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    for (const t of TIP_TAGS) {
+      out = out.replace(new RegExp("&lt;" + t + "&gt;", "gi"), "<" + t + ">").replace(new RegExp("&lt;/" + t + "&gt;", "gi"), "</" + t + ">").replace(new RegExp("&lt;" + t + "\\s*/&gt;", "gi"), "<" + t + ">");
+    }
+    return out;
+  }
+  function stripTags(s) {
+    return String(s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  // srcts/features/a11y.ts
+  function a11yFeature(ws) {
+    function a11yLabel(k) {
+      const m = ws.meta[k];
+      if (m && m.tooltip) return stripTags(m.tooltip);
+      if (isTiplessLabel(m, k)) return labelText(k);
+      if (isAutoKey(shownKey(k))) return autoName(k);
+      return shownKey(k);
+    }
+    function itemName(k) {
+      return isAutoKey(shownKey(k)) ? autoName(k) : shownKey(k);
+    }
+    const MARK_WORDS = {
+      rect: "bar",
+      point: "point",
+      circle: "point",
+      line: "line",
+      path: "line",
+      polygon: "area",
+      segment: "segment",
+      text: "text",
+      roundrect: "label",
+      sector: "sector",
+      hexagon: "hexagon",
+      raster: "image"
+    };
+    let nameCache = {};
+    function autoName(k) {
+      if (k in nameCache) return nameCache[k];
+      const m = ws.meta[k];
+      const row = /:l\d+:(\d+)$/.exec(shownKey(k));
+      const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
+      const parts = [kind + (row ? " " + row[1] : "")];
+      if (m && hasBbox(m)) {
+        const pn = ws.fx.elemPanel(m);
+        let p = null;
+        for (let i = 0; i < ws.panels.length && pn != null; i++) if (ws.panels[i].name === pn) p = ws.panels[i];
+        if (p) {
+          const glyph = m.mark != null && (GLYPH_MARKS[m.mark] === true || m.mark === "text");
+          const xs = axisPart(p.x, p.px0, p.px1, m.x0, m.x1, glyph, false);
+          const ys = axisPart(p.y, p.py0, p.py1, m.y0, m.y1, glyph, true);
+          if (xs) parts.push((p.x.aes || "x") + " " + xs);
+          if (ys) parts.push((p.y.aes || "y") + " " + ys);
+        }
+      }
+      const lg = m && m.legend != null ? asColumn(m.legend) : [];
+      for (let i = 0; i < lg.length; i++) {
+        const s = String(lg[i]), c = s.indexOf(":");
+        if (c > 0) parts.push(s.slice(0, c) + " " + s.slice(c + 1));
+      }
+      const out = parts.join(", ");
+      nameCache[k] = out;
+      return out;
+    }
+    function axisPart(ax, p0, p1, a, b, glyph, flip) {
+      if (!ax || p1 === p0) return "";
+      const toNative = function(px) {
+        const f = (px - p0) / (p1 - p0);
+        return flip ? ax.native_hi + f * (ax.native_lo - ax.native_hi) : ax.native_lo + f * (ax.native_hi - ax.native_lo);
+      };
+      if (ax.type === "discrete") {
+        const levels = ax.levels != null ? asColumn(ax.levels) : [];
+        const i = Math.round(toNative((a + b) / 2));
+        return i >= 1 && i <= levels.length ? String(levels[i - 1]) : "";
+      }
+      if (ax.type === "binned" || !canInvert(ax)) return "";
+      const fmt = function(n) {
+        return fmtValue(ax, nativeToData(ax, n));
+      };
+      if (glyph) return fmt(toNative((a + b) / 2));
+      const na = toNative(Math.min(a, b)), nb = toNative(Math.max(a, b));
+      const lo = fmt(Math.min(na, nb)), hi = fmt(Math.max(na, nb));
+      return lo === hi ? lo : lo + " to " + hi;
+    }
+    function fmtValue(ax, v) {
+      if (!isFinite(v)) return "";
+      if (ax.time_unit === "day") return strftimeUTC("%Y-%m-%d", Math.round(v) * 864e5);
+      if (ax.time_unit === "second") return strftimeUTC("%Y-%m-%d %H:%M:%S", Math.round(v) * 1e3 + detectTimeFormat(ax).off);
+      const span = Math.abs(nativeToData(ax, ax.native_hi) - nativeToData(ax, ax.native_lo)) || Math.abs(v) || 1;
+      const step = Math.pow(10, Math.floor(Math.log10(span / 1e3)));
+      const s = fmtTick(Math.round(v / step) * step, step);
+      return Number(s) === 0 ? "0" : s;
+    }
+    let textCache = {};
+    let boxTexts = null;
+    function labelText(k) {
+      if (k in textCache) return textCache[k];
+      let out = "";
+      const nodes = ws.nodesByKey[k];
+      const n = nodes && nodes.length ? nodes[0] : null;
+      if (n && (n.tagName.toLowerCase() === "text" || n.querySelector("text"))) {
+        out = (n.textContent || "").trim();
+      } else if (n) {
+        if (!boxTexts) boxTexts = pairBoxTexts();
+        out = boxTexts[k] || "";
+      }
+      textCache[k] = out;
+      return out;
+    }
+    function layerOf(n) {
+      const g = n.closest("[data-vellum-id]");
+      const m = /^(layer-\d+-)/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+      return m ? m[1] : "";
+    }
+    function pairBoxTexts() {
+      const out = {};
+      if (!ws.svgEl) return out;
+      const CELL = 24;
+      const grid = {};
+      const ts = ws.svgEl.querySelectorAll('[data-vellum-id*="-label-g"] text');
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        if (t.closest("[data-key]")) continue;
+        let x = parseFloat(t.getAttribute("x") || ""), y = parseFloat(t.getAttribute("y") || "");
+        if (!isFinite(x) || !isFinite(y)) continue;
+        const tr = (t.getAttribute("transform") || "").trim();
+        if (tr) {
+          const m = parseTransformList(tr);
+          if (!m) continue;
+          const p = applyAffine6(m, x, y);
+          x = p.x;
+          y = p.y;
+        }
+        const c = Math.floor(x / CELL) + "," + Math.floor(y / CELL);
+        (grid[c] || (grid[c] = [])).push({ x, y, layer: layerOf(t), text: (t.textContent || "").trim() });
+      }
+      for (let i = 0; i < ws.elements.length; i++) {
+        const e = ws.elements[i];
+        if (e.mark !== "roundrect" || !hasBbox(e) || !isTiplessLabel(ws.meta[e.key], e.key) || e.key in out) continue;
+        const nodes = ws.nodesByKey[e.key];
+        const layer = nodes && nodes.length ? layerOf(nodes[0]) : "";
+        const x0 = Math.min(e.x0, e.x1), x1 = Math.max(e.x0, e.x1), y0 = Math.min(e.y0, e.y1), y1 = Math.max(e.y0, e.y1);
+        let found = null;
+        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL) && found == null; cx++) {
+          for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL) && found == null; cy++) {
+            const b = grid[cx + "," + cy];
+            if (!b) continue;
+            for (let j = 0; j < b.length; j++) {
+              const q = b[j];
+              if (q.layer === layer && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
+                found = q.text;
+                break;
+              }
+            }
+          }
+        }
+        if (found != null) out[e.key] = found;
+      }
+      return out;
+    }
+    function focusLabel(k) {
+      return a11yLabel(k) + (ws.selected[k] ? ", selected" : "");
+    }
+    function announce(msg) {
+      if (ws.liveRegion && ws.liveRegion.textContent !== msg) ws.liveRegion.textContent = msg;
+    }
+    function showMarkFocus(i) {
+      ws.focusIdx = i;
+      const k = ws.focusables[i].key;
+      ws.fx.clearClass("vellumwidget-focus");
+      ws.fx.addClassForKeys([k], "vellumwidget-focus");
+      ws.fx.setHover(k);
+      announce(focusLabel(k));
+    }
+    function onMarkFocus(ev) {
+      if (ws.focusHold) return;
+      const k = keyOf(ev.target);
+      if (k == null) return;
+      const i = ws.focusables.findIndex((f) => f.key === k);
+      if (i >= 0) showMarkFocus(i);
+    }
+    function onMarkBlur(ev) {
+      if (ws.focusHold) return;
+      const to = keyOf(ev.relatedTarget);
+      if (to == null) {
+        ws.focusIdx = -1;
+        ws.fx.clearClass("vellumwidget-focus");
+      }
+    }
+    function focusRoving(i) {
+      if (!ws.focusables.length) return;
+      const dir = i < ws.focusIdx ? -1 : 1;
+      if (i < 0) i = 0;
+      if (i >= ws.focusables.length) i = ws.focusables.length - 1;
+      while (ws.focusables[i] && ws.fx.inert(ws.focusables[i].key)) {
+        i += dir;
+        if (i < 0 || i >= ws.focusables.length) return;
+      }
+      if (ws.focusIdx >= 0 && ws.focusables[ws.focusIdx]) {
+        ws.focusables[ws.focusIdx].node.setAttribute("tabindex", "-1");
+      }
+      const f = ws.focusables[i];
+      f.node.setAttribute("tabindex", "0");
+      showMarkFocus(i);
+      const n = f.node;
+      if (typeof n.focus === "function") n.focus();
+    }
+    function markFocused() {
+      return ws.opts.a11y && ws.focusIdx >= 0 && !!ws.focusables[ws.focusIdx];
+    }
+    function buildDataTable() {
+      if (ws.tableEl) {
+        ws.tableEl.remove();
+        ws.tableEl = null;
+      }
+      if (!ws.opts.a11y || !ws.elements.length) return;
+      const tbl = document.createElement("table");
+      tbl.className = "vellumwidget-sr-only vellumwidget-data-table";
+      const cap = document.createElement("caption");
+      cap.textContent = "Data table";
+      tbl.appendChild(cap);
+      const head = document.createElement("tr");
+      const h1 = document.createElement("th");
+      h1.setAttribute("scope", "col");
+      h1.textContent = "Item";
+      const h2 = document.createElement("th");
+      h2.setAttribute("scope", "col");
+      h2.textContent = "Description";
+      head.appendChild(h1);
+      head.appendChild(h2);
+      tbl.appendChild(head);
+      const seen = {};
+      for (let i = 0; i < ws.elements.length; i++) {
+        const k = ws.elements[i].key;
+        if (seen[k]) continue;
+        seen[k] = true;
+        const desc = a11yLabel(k);
+        const tipless = isTiplessLabel(ws.meta[k], k);
+        if (tipless && !desc) continue;
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.setAttribute("scope", "row");
+        th.textContent = tipless ? desc : itemName(k);
+        const td = document.createElement("td");
+        td.textContent = desc;
+        tr.appendChild(th);
+        tr.appendChild(td);
+        tbl.appendChild(tr);
+      }
+      ws.el.appendChild(tbl);
+      ws.tableEl = tbl;
+    }
+    function setupA11y() {
+      ws.focusables = [];
+      ws.focusIdx = -1;
+      textCache = {};
+      boxTexts = null;
+      nameCache = {};
+      if (!ws.opts.a11y || !ws.svgEl) {
+        buildDataTable();
+        return;
+      }
+      if (ws.fx.ringMode()) {
+        ws.svgEl.removeAttribute("aria-roledescription");
+        ws.svgEl.setAttribute("role", "img");
+        if (ws.opts.alt) {
+          ws.svgEl.removeAttribute("aria-labelledby");
+          ws.svgEl.setAttribute("aria-label", ws.opts.alt);
+        } else if (!ws.svgEl.getAttribute("aria-labelledby") && !ws.svgEl.getAttribute("aria-label")) {
+          ws.svgEl.setAttribute("aria-label", "Chart");
+        }
+        return;
+      }
+      ws.svgEl.setAttribute("role", "graphics-document");
+      ws.svgEl.setAttribute("aria-roledescription", "interactive chart");
+      if (ws.opts.alt) {
+        ws.svgEl.removeAttribute("aria-labelledby");
+        ws.svgEl.setAttribute("aria-label", ws.opts.alt);
+      } else if (!ws.svgEl.getAttribute("aria-labelledby") && !ws.svgEl.getAttribute("aria-label")) {
+        ws.svgEl.setAttribute("aria-label", "Interactive chart");
+      }
+      if (!ws.liveRegion) {
+        ws.liveRegion = document.createElement("div");
+        ws.liveRegion.className = "vellumwidget-sr-only";
+        ws.liveRegion.setAttribute("role", "status");
+        ws.liveRegion.setAttribute("aria-live", "polite");
+        ws.el.appendChild(ws.liveRegion);
+      } else {
+        ws.liveRegion.textContent = "";
+      }
+      const seen = {};
+      const keys = ws.rasterMode ? ws.detailKeys : ws.elements.map((e) => e.key);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (seen[k]) continue;
+        const nodes = ws.nodesByKey[k];
+        if (!nodes || !nodes.length) continue;
+        seen[k] = true;
+        const label = a11yLabel(k);
+        if (!label) continue;
+        const node = nodes[0];
+        node.setAttribute("role", "graphics-symbol");
+        node.setAttribute("tabindex", "-1");
+        node.setAttribute("aria-label", label);
+        node.addEventListener("focus", onMarkFocus);
+        node.addEventListener("blur", onMarkBlur);
+        ws.focusables.push({ key: k, node });
+      }
+      if (ws.focusables.length) ws.focusables[0].node.setAttribute("tabindex", "0");
+      if (ws.rasterMode) {
+        if (ws.tableEl) {
+          ws.tableEl.remove();
+          ws.tableEl = null;
+        }
+      } else buildDataTable();
+    }
+    return { a11yLabel, announce, focusRoving, markFocused, setupA11y };
+  }
+
+  // srcts/features/anim.ts
+  var FRAME_RE = /^(.+)-vf$/;
+  var SEEK_JITTER_MS = 0.3137;
+  var ICON_OPEN = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">';
+  var PAUSE_ICON = ICON_OPEN + '<rect x="2" y="1.5" width="2.8" height="9" rx="0.6" fill="currentColor"/><rect x="7.2" y="1.5" width="2.8" height="9" rx="0.6" fill="currentColor"/></svg>';
+  var PLAY_ICON = ICON_OPEN + '<path d="M3 1.5 L10.5 6 L3 10.5 Z" fill="currentColor"/></svg>';
+  function frameToken(el) {
+    const cls = el.getAttribute("class");
+    if (!cls) return null;
+    const toks = cls.split(/\s+/);
+    for (let i = 0; i < toks.length; i++) {
+      const m = FRAME_RE.exec(toks[i]);
+      if (m) return m[1];
+    }
+    return null;
+  }
+  function seconds(v) {
+    const m = /^(-?[\d.]+)(m?s)$/.exec(v.trim());
+    if (!m) return NaN;
+    const n = parseFloat(m[1]);
+    return m[2] === "ms" ? n / 1e3 : n;
+  }
+  function parseAnimation(svg) {
+    let prefix = null;
+    const gs = svg.querySelectorAll("g[class]");
+    for (let i = 0; i < gs.length && prefix == null; i++) prefix = frameToken(gs[i]);
+    if (prefix == null) return null;
+    const frames = Array.prototype.slice.call(svg.querySelectorAll("." + cssEscape(prefix + "-vf")));
+    const n = frames.length;
+    if (n < 2) return null;
+    const delays = frames.map(function(f) {
+      const m = /animation-delay\s*:\s*([-\d.]+m?s)/.exec(f.getAttribute("style") || "");
+      const d = m ? seconds(m[1]) : NaN;
+      return isFinite(d) ? Math.abs(d) : 0;
+    });
+    let css = "";
+    const styles = svg.querySelectorAll("style");
+    for (let i = 0; i < styles.length; i++) css += styles[i].textContent || "";
+    const esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rule = new RegExp("\\." + esc + "-vf\\s*\\{([^}]*)\\}").exec(css);
+    let name = null;
+    let dur = NaN;
+    let timing = "steps(1,end)";
+    const anim = rule ? /animation\s*:\s*([^;]+)/.exec(rule[1]) : null;
+    if (anim) {
+      const toks = anim[1].trim().split(/\s+/);
+      for (let i = 0; i < toks.length; i++) {
+        const t = toks[i];
+        if (/^[\d.]+m?s$/.test(t) && !isFinite(dur)) dur = seconds(t);
+        else if (/^(steps|cubic-bezier)\(/.test(t) || /^(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end)$/.test(t)) timing = t;
+        else if (t !== "infinite" && !/^\d+$/.test(t) && name == null) name = t;
+      }
+    }
+    if (!(dur > 0)) {
+      let step = Infinity;
+      for (let i = 0; i < n; i++) if (delays[i] > 0 && delays[i] < step) step = delays[i];
+      dur = isFinite(step) ? step * n : n / 25;
+    }
+    let still = 0;
+    for (let i = 0; i < n; i++) if (frames[i].classList.contains(prefix + "-vs")) {
+      still = i;
+      break;
+    }
+    return { prefix, frames, delays, dur, dt: dur / n, still, name, timing };
+  }
+  function frameAt(info, t) {
+    let best = 0;
+    let bestPhase = Infinity;
+    for (let i = 0; i < info.frames.length; i++) {
+      let ph = (t + info.delays[i]) % info.dur;
+      if (ph < 0) ph += info.dur;
+      if (ph < bestPhase - 1e-9) {
+        bestPhase = ph;
+        best = i;
+      }
+    }
+    return best;
+  }
+  function timeOfFrame(info, k) {
+    let t = (info.dur - info.delays[k]) % info.dur;
+    if (t < 0) t += info.dur;
+    return t + info.dt / 2;
+  }
+  function reducedMotion() {
+    const mm = window.matchMedia;
+    try {
+      return typeof mm === "function" && !!mm.call(window, "(prefers-reduced-motion: reduce)").matches;
+    } catch (e) {
+      return false;
+    }
+  }
+  function animFeature(ws) {
+    let info = null;
+    let bar = null;
+    let btn = null;
+    let range = null;
+    let styleEl = null;
+    let playing = false;
+    let frame = 0;
+    let playT0 = 0;
+    let playFrom = 0;
+    let raf = 0;
+    let endTimer = 0;
+    function now() {
+      return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    }
+    function cssAnims() {
+      const svg = ws.svgEl;
+      if (!svg || typeof svg.getAnimations !== "function" || !info) return null;
+      const all = svg.getAnimations({ subtree: true });
+      const nm = info.name;
+      return nm ? all.filter(function(a) {
+        return a.animationName == null || a.animationName === nm;
+      }) : all;
+    }
+    function currentFrame() {
+      if (!info) return 0;
+      if (!playing) return frame;
+      const as = cssAnims();
+      if (as && as.length && as[0].currentTime != null) return frameAt(info, Number(as[0].currentTime) / 1e3);
+      const n = info.frames.length;
+      return (playFrom + Math.floor((now() - playT0) / 1e3 / info.dt)) % n;
+    }
+    function showFrame(k) {
+      if (!info) return;
+      const cur = "vellumwidget-anim-cur";
+      for (let i = 0; i < info.frames.length; i++) info.frames[i].classList.toggle(cur, i === k);
+    }
+    function syncRange(k) {
+      if (!range || !info) return;
+      range.value = String(k);
+      range.setAttribute("aria-valuetext", "Frame " + (k + 1) + " of " + info.frames.length);
+    }
+    function syncButton() {
+      if (!btn) return;
+      const label = playing ? "Pause animation" : "Play animation";
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+      btn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+      btn.classList.toggle("vellumwidget-anim-playing-btn", playing);
+    }
+    function tick() {
+      raf = 0;
+      if (!playing || !bar || !bar.isConnected) return;
+      syncRange(currentFrame());
+      raf = window.requestAnimationFrame(tick);
+    }
+    function clearEnd() {
+      if (endTimer) clearTimeout(endTimer);
+      endTimer = 0;
+    }
+    function armEnd() {
+      clearEnd();
+      if (!info || ws.opts.loop !== false) return;
+      const n = info.frames.length;
+      const ms = Math.max(0, (n - 1 - playFrom) * info.dt * 1e3);
+      endTimer = window.setTimeout(function() {
+        endTimer = 0;
+        if (!info || !playing) return;
+        frame = n - 1;
+        playing = false;
+        ws.el.classList.add("vellumwidget-anim-paused");
+        ws.el.classList.remove("vellumwidget-anim-playing");
+        if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
+        raf = 0;
+        showFrame(frame);
+        syncRange(frame);
+        syncButton();
+      }, ms);
+    }
+    function setPlaying(on) {
+      if (!info) return;
+      if (on === playing) return;
+      if (!on) frame = currentFrame();
+      if (on && ws.opts.loop === false && frame >= info.frames.length - 1) frame = 0;
+      playing = on;
+      ws.el.classList.toggle("vellumwidget-anim-paused", !on);
+      ws.el.classList.toggle("vellumwidget-anim-playing", on);
+      if (on) {
+        playFrom = frame;
+        playT0 = now() - info.dt / 2 * 1e3;
+        const as = cssAnims();
+        if (as) {
+          const t = timeOfFrame(info, frame) * 1e3 + SEEK_JITTER_MS;
+          for (let i = 0; i < as.length; i++) as[i].currentTime = t;
+        }
+        if (typeof window.requestAnimationFrame === "function" && !raf) raf = window.requestAnimationFrame(tick);
+        armEnd();
+      } else {
+        clearEnd();
+        if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
+        raf = 0;
+        showFrame(frame);
+        syncRange(frame);
+      }
+      syncButton();
+    }
+    function seek(k) {
+      if (!info) return;
+      const n = info.frames.length;
+      k = Math.max(0, Math.min(n - 1, Math.round(k)));
+      if (playing) setPlaying(false);
+      frame = k;
+      showFrame(k);
+      syncRange(k);
+    }
+    function teardown() {
+      clearEnd();
+      if (raf && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(raf);
+      raf = 0;
+      if (bar) bar.remove();
+      if (styleEl) styleEl.remove();
+      bar = btn = range = null;
+      styleEl = null;
+      info = null;
+      playing = false;
+      ws.el.classList.remove("vellumwidget-anim-paused", "vellumwidget-anim-playing");
+    }
+    function buildAnimControls() {
+      teardown();
+      if (!ws.opts.animated || !ws.svgEl || !ws.stage) return;
+      info = parseAnimation(ws.svgEl);
+      if (!info) return;
+      const p = "." + cssEscape(info.prefix);
+      let css = ".vellumwidget-anim-paused " + p + "-vf{animation:none!important;visibility:hidden!important}.vellumwidget-anim-paused " + p + "-vf.vellumwidget-anim-cur{visibility:visible!important}";
+      if (info.name) {
+        css += ".vellumwidget-anim-playing " + p + "-vf{animation-name:" + info.name + "!important;animation-duration:" + info.dur + "s!important;animation-timing-function:" + info.timing + "!important;animation-iteration-count:infinite!important}.vellumwidget-anim-playing " + p + "-vs{visibility:hidden}";
+      }
+      styleEl = document.createElement("style");
+      styleEl.textContent = css;
+      ws.el.appendChild(styleEl);
+      bar = document.createElement("div");
+      bar.className = "vellumwidget-anim";
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vellumwidget-anim-btn";
+      btn.addEventListener("click", function() {
+        setPlaying(!playing);
+      });
+      range = document.createElement("input");
+      range.type = "range";
+      range.className = "vellumwidget-anim-range";
+      range.min = "0";
+      range.max = String(info.frames.length - 1);
+      range.step = "1";
+      range.setAttribute("aria-label", "Animation frame");
+      range.addEventListener("input", function() {
+        if (range) seek(parseInt(range.value, 10) || 0);
+      });
+      bar.appendChild(btn);
+      bar.appendChild(range);
+      ws.el.appendChild(bar);
+      frame = info.still;
+      playing = false;
+      if (reducedMotion()) {
+        ws.el.classList.add("vellumwidget-anim-paused");
+        showFrame(frame);
+        syncRange(frame);
+        syncButton();
+      } else if (ws.opts.autoplay === false) {
+        frame = 0;
+        ws.el.classList.add("vellumwidget-anim-paused");
+        showFrame(frame);
+        syncRange(frame);
+        syncButton();
+      } else {
+        frame = 0;
+        syncRange(0);
+        setPlaying(true);
+      }
+    }
+    function animState() {
+      if (!info) return null;
+      return { playing, frame: currentFrame(), frames: info.frames.length };
+    }
+    return { buildAnimControls, animState, animPlay: setPlaying, animSeek: seek };
+  }
+
+  // srcts/features/constants.ts
+  var DIM_OVERLAY_MIN = 2e3;
+  var OVERLAY_MARK_CAP = 2e3;
+  var PICK_CANDIDATES = 256;
+  var LIVE_DRAW_MAX = 5e4;
+  var SETTLE_MS = 120;
+  var LEGEND_DBLCLICK_MS = 300;
+  var DEFAULT_MAX_ZOOM = 100;
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var TIP_MULTI_CAP = 30;
+  var MODE_ICON = { brush: "\u25AD", lasso: "\u25CC", pan: "\u270B" };
+  var MODE_LABEL = { brush: "brush-select", lasso: "lasso-select", pan: "pan" };
+  var RUN_BOX_PAD = 2;
+  var AXIS_GROUPS = '[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"], [data-vellum-panel*="-axis-x"], [data-vellum-panel*="-axis-y"]';
+  var AXIS_TEXT = '[data-vellum-panel^="axis-x"] text, [data-vellum-panel^="axis-y"] text, [data-vellum-panel*="-axis-x"] text, [data-vellum-panel*="-axis-y"] text';
+  var AXIS_TITLE_Y = '[data-vellum-panel^="axis-title-y"], [data-vellum-panel*="-axis-title-y"]';
+  var AXIS_X_RE = /(^|-)axis-x/;
+  var AXIS_SEC_RE = /(^|-)axis-[xy]2-/;
+  var AXIS_TITLE_Y2_RE = /(^|-)axis-title-y2/;
 
   // srcts/viewbox.ts
   function zoomViewBox(vb, factor, cx, cy) {

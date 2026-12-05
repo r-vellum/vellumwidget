@@ -1,10 +1,14 @@
 // Accessibility: screen-reader labels, announcements, roving keyboard focus
 // and the hidden data-table fallback.
 
-import { isTiplessLabel, keyOf, shownKey } from "../dom";
+import { isAutoKey, isTiplessLabel, keyOf, shownKey } from "../dom";
+import { asColumn } from "../elements";
 import { applyAffine6, hasBbox, parseTransformList } from "../geometry";
+import { canInvert, GLYPH_MARKS, nativeToData } from "../scales";
 import type { WidgetFns, WidgetState } from "../state";
+import { detectTimeFormat, fmtTick, strftimeUTC } from "../ticks";
 import { stripTags } from "../tooltip";
+import type { AxisScale } from "../types";
 
 export function a11yFeature(
   ws: WidgetState
@@ -18,11 +22,97 @@ export function a11yFeature(
   // (VW-95, VW-96): "p1-1:l2:3" means nothing to a listener. Empty when that
   // text can't be found (an outlined label, or the raster detail tier); such
   // a mark is left out of the traversal and the data table.
+  // Any other mark keyed only by that made-up key is described from its
+  // data instead (VW-101): its kind and row, where it sits on each axis and
+  // the legend series it belongs to ("bar 2, x b, y 0 to 5, fill v").
   function a11yLabel(k: string): string {
     const m = ws.meta[k];
     if (m && m.tooltip) return stripTags(m.tooltip);
     if (isTiplessLabel(m, k)) return labelText(k);
+    if (isAutoKey(shownKey(k))) return autoName(k);
     return shownKey(k);
+  }
+
+  // The name of an auto-keyed mark as a reader sees it (VW-101): an item
+  // column or a screen reader never reads "p1-1:l1:2".
+  function itemName(k: string): string {
+    return isAutoKey(shownKey(k)) ? autoName(k) : shownKey(k);
+  }
+
+  // Words for the scene's mark kinds.
+  const MARK_WORDS: Record<string, string> = {
+    rect: "bar", point: "point", circle: "point", line: "line", path: "line",
+    polygon: "area", segment: "segment", text: "text", roundrect: "label",
+    sector: "sector", hexagon: "hexagon", raster: "image"
+  };
+
+  // "bar 2, x b, y 0 to 5, fill v": the mark kind and its row in the layer
+  // (from the key), then its place on each axis of its panel (a discrete
+  // axis's level at its centre; a glyph's value at its centre; any other
+  // mark's span), then its legend series. Positions are read back from the
+  // mark's box through the panel scale, so they are as exact as the drawing.
+  let nameCache: Record<string, string> = {};
+  function autoName(k: string): string {
+    if (k in nameCache) return nameCache[k];
+    const m = ws.meta[k];
+    const row = /:l\d+:(\d+)$/.exec(shownKey(k));
+    const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
+    const parts: string[] = [kind + (row ? " " + row[1] : "")];
+    if (m && hasBbox(m)) {
+      const pn = ws.fx.elemPanel(m);
+      let p = null;
+      for (let i = 0; i < ws.panels.length && pn != null; i++) if (ws.panels[i].name === pn) p = ws.panels[i];
+      if (p) {
+        const glyph = m.mark != null && (GLYPH_MARKS[m.mark] === true || m.mark === "text");
+        const xs = axisPart(p.x, p.px0, p.px1, m.x0!, m.x1!, glyph, false);
+        const ys = axisPart(p.y, p.py0, p.py1, m.y0!, m.y1!, glyph, true);
+        if (xs) parts.push((p.x!.aes || "x") + " " + xs);
+        if (ys) parts.push((p.y!.aes || "y") + " " + ys);
+      }
+    }
+    const lg = m && m.legend != null ? asColumn<string>(m.legend as string[] | string) : [];
+    for (let i = 0; i < lg.length; i++) {
+      const s = String(lg[i]), c = s.indexOf(":");
+      if (c > 0) parts.push(s.slice(0, c) + " " + s.slice(c + 1));
+    }
+    const out = parts.join(", ");
+    nameCache[k] = out;
+    return out;
+  }
+
+  // Where a box [a, b] (device px along one axis) sits on that axis: the
+  // level at its centre on a discrete axis; on a continuous, date or
+  // datetime one, the value at its centre for a glyph, else its span.
+  function axisPart(ax: AxisScale | undefined, p0: number, p1: number, a: number, b: number, glyph: boolean, flip: boolean): string {
+    if (!ax || p1 === p0) return "";
+    const toNative = function (px: number): number {
+      const f = (px - p0) / (p1 - p0);
+      return flip ? ax.native_hi + f * (ax.native_lo - ax.native_hi) : ax.native_lo + f * (ax.native_hi - ax.native_lo);
+    };
+    if (ax.type === "discrete") {
+      const levels = ax.levels != null ? asColumn<string>(ax.levels) : [];
+      const i = Math.round(toNative((a + b) / 2));
+      return i >= 1 && i <= levels.length ? String(levels[i - 1]) : "";
+    }
+    if (ax.type === "binned" || !canInvert(ax)) return "";
+    const fmt = function (n: number): string { return fmtValue(ax, nativeToData(ax, n)); };
+    if (glyph) return fmt(toNative((a + b) / 2));
+    const na = toNative(Math.min(a, b)), nb = toNative(Math.max(a, b));
+    const lo = fmt(Math.min(na, nb)), hi = fmt(Math.max(na, nb));
+    return lo === hi ? lo : lo + " to " + hi;
+  }
+
+  // A data value read back from the drawing, as a reader would write it: a
+  // date or time as ISO (a time on the axis's own clock), a number to a
+  // thousandth of the axis's span.
+  function fmtValue(ax: AxisScale, v: number): string {
+    if (!isFinite(v)) return "";
+    if (ax.time_unit === "day") return strftimeUTC("%Y-%m-%d", Math.round(v) * 86400000);
+    if (ax.time_unit === "second") return strftimeUTC("%Y-%m-%d %H:%M:%S", Math.round(v) * 1000 + detectTimeFormat(ax).off);
+    const span = Math.abs(nativeToData(ax, ax.native_hi) - nativeToData(ax, ax.native_lo)) || Math.abs(v) || 1;
+    const step = Math.pow(10, Math.floor(Math.log10(span / 1000)));
+    const s = fmtTick(Math.round(v / step) * step, step);
+    return Number(s) === 0 ? "0" : s;
   }
 
   // The text a tip-less label shows: a text mark's own; for a `mark_label()`
@@ -213,7 +303,7 @@ export function a11yFeature(
       const tr = document.createElement("tr");
       const th = document.createElement("th");
       th.setAttribute("scope", "row");
-      th.textContent = tipless ? desc : k;
+      th.textContent = tipless ? desc : itemName(k);
       const td = document.createElement("td");
       td.textContent = desc;
       tr.appendChild(th);
@@ -233,6 +323,7 @@ export function a11yFeature(
     ws.focusIdx = -1;
     textCache = {};
     boxTexts = null;
+    nameCache = {};
     if (!ws.opts.a11y || !ws.svgEl) {
       buildDataTable(); // (a no-op when a11y is off — also clears a stale table)
       return;

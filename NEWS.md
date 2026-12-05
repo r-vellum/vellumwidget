@@ -48,8 +48,36 @@
   offset labels, or a comma as the decimal mark, which it can't tell from a
   thousands separator) keeps the static breaks and labels, moved with the
   zoom, rather than invent labels the plot never showed. The trade-off: zoomed
-  in between two static breaks, such an axis shows no labels (VW-100). Date
-  and datetime axes are unchanged.
+  in between two static breaks, such an axis shows no labels (VW-100).
+
+* Zoomed in between two static breaks of such a labeller, an axis now keeps
+  its ticks and gridlines, re-ticked for the view but unlabelled, where it
+  showed an empty panel (VW-104). It writes no plain numbers there: under an
+  offset labeller (`x + 1900`) they would misread the data.
+
+* A date or datetime labeller that matches none of the formats the re-ticker
+  knows (a custom function, or a format such as `"%b '%y"`) keeps its static
+  breaks and labels, moved with the zoom, as a numeric one does (VW-102). It
+  used to switch to a format of the widget's choosing. Zoomed in between two
+  of them, the axis re-ticks with ISO-style dates.
+
+* A currency prefix written as a word (`label_currency(prefix = "CHF ")`,
+  `"USD "`, `"EUR "`, `"US$"`) is read as a currency instead of a count like
+  `"Q1"`, so a zoom re-ticks between whole units, and currency labels
+  re-tick with cents (`"CHF 3.20"`, `"$3.20"`) once a step is under one unit,
+  as `label_currency()` writes them (VW-103).
+
+* Whole-number labels from a fractional multiplier (`round(x * 2.20462)`)
+  are no longer read as a rounded multiplier (2.2), which put every decimal
+  re-tick about 0.2% off; such an axis keeps its static ticks. A whole
+  multiplier (a percent) and a power of ten (`"2k"`) are still read
+  (VW-105).
+
+* Screen readers and the hidden data table name a mark that has neither a
+  tooltip nor a `data_id` from its data (`"bar 2, x b, y 0 to 5, color v"`:
+  its kind and row, its place on each axis and its legend series) instead of
+  its made-up key (`"p1-1:l1:2"`). The table's Item column does the same for
+  such a mark with a tooltip (VW-101).
 
 * A text mark with neither a tooltip nor a `data_id` no longer shows the key
   vellumplot made up for it (`"p1-1:l2:3"`) as its tooltip (VW-93). Hovering
