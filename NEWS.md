@@ -11,16 +11,19 @@
   (`"p1"`, not `"cell-2:p1"`). `_click$element` and `_brush$elements` carry
   the scoped keys, which `vw_select()` accepts.
 
+* When several panels share a brush, `input$<id>_brush` drops its top-level
+  `panel` and `x0d`..`y1d`, and `select_interval()` events drop `interval`;
+  read the per-panel `panels` and `intervals` instead.
+
 ## New features
 
 * `input$<id>_brush` gains `panels`, the brush's data-space range in each
-  panel it covers. The top-level `panel` and `x0d`..`y1d` are kept only when
-  one panel owns the brush, instead of stretching one panel's scale across
-  its neighbours.
+  panel it covers, instead of stretching one panel's scale across its
+  neighbours.
 
-* `select_interval()` events carry `intervals`, one range per panel, and
-  `interval` only when one panel owns the brush. A brush shared by several
-  panels applies each panel's range to the marks drawn in that panel.
+* `select_interval()` events carry `intervals`, one range per panel. A brush
+  shared by several panels applies each panel's range to the marks drawn in
+  that panel.
 
 * A widget on both a linking `group` and a crosstalk group passes a selection
   arriving on one channel on to the other, so a selection in a widget on the
@@ -31,12 +34,22 @@
   kept, and selecting it sends every row to crosstalk, linked widgets and
   `input$<id>_selected`.
 
+* Matching a series by all its rows needs a vellumplot that ships each
+  series' row keys; above 1000 runs of keys, or with an older vellumplot, a
+  series is matched by its first row.
+
+* A point layer keyed by the same `data_id` as a line no longer shares the
+  line's key, so filtering or selecting its first point leaves the line alone.
+
 ## Minor improvements and fixes
 
 * Re-ticked axis labels after a zoom keep the plot's labeller when the widget
-  can reproduce it (prefix, suffix, thousands separator, percent, fixed
-  decimals, unicode minus). Other labellers keep the static breaks and labels,
-  moved with the zoom.
+  can reproduce it (prefix, suffix, thousands commas, percent, fixed decimals,
+  unicode minus). Other labellers, including a comma decimal mark, keep the
+  static breaks and labels, moved with the zoom.
+
+* Integer breaks under a word (`"Q1"`, `"Week 3"`) re-tick on whole numbers
+  only.
 
 * Zoomed in between two static breaks of a labeller the widget can't
   reproduce, the axis keeps unlabelled ticks and gridlines instead of showing
@@ -48,14 +61,15 @@
 
 * A currency prefix written as an ISO 4217 code (`label_currency(prefix =
   "CHF ")`) re-ticks between whole units, and currency labels gain cents once
-  a step is under one unit.
+  a step is under one unit. A scaled currency (`"$2.2M"`) gets no cents.
 
 * Whole-number labels from a fractional multiplier (`round(x * 2.20462)`)
   keep their static ticks instead of re-ticking slightly off.
 
 * Axis-aware zoom skips a panel the scene model doesn't describe, or that the
-  scene doesn't draw, instead of turning off for the whole widget. An axis of
-  a skipped panel whose labels all thinned away stays with that panel.
+  scene doesn't draw, instead of turning off for the whole widget. An axis
+  whose tick labels all thinned away is matched to its panel by its marks, so
+  it hides or stays with the right panel.
 
 * Under axis-aware zoom, primary re-ticks stay on the bottom and left edges
   and secondary-axis ticks follow the re-ticked secondary breaks.
@@ -98,6 +112,9 @@
 * Screen readers and the hidden data table name a mark without a tooltip or
   `data_id` by its text (labels) or its data (`"bar 2, x b, y 0 to 5"`)
   instead of its generated key.
+
+* A label whose text can't be found (outlined text, the raster detail tier)
+  is left out of the keyboard traversal and the hidden data table.
 
 * A pending hover lookup is dropped when the pointer leaves the plot, so no
   mark is hovered for a frame after the leave.
@@ -173,12 +190,13 @@
 
 # vellumwidget 0.20.0
 
-* Raster mode draws zoomed-in marks with WebGL2 when the display list has
-  50,000 marks or more, so pan, zoom and restyling stay live.
-  `render_options(webgl =)` picks `"auto"` (default), `"always"` or `"never"`.
+* Raster mode draws zoomed-in points, rectangles, lines and polygons with
+  WebGL2 when the display list has 50,000 marks or more, so pan, zoom and
+  restyling stay live. `render_options(webgl =)` picks `"auto"` (default),
+  `"always"` or `"never"`.
 
-* The WebGL2 tier also draws lines and polygons, in paint order. Dashed
-  strokes, gradients and grouped marks still use the 2D canvas.
+* Dashed strokes, gradients, grouped marks and run images stay on the 2D
+  canvas, as does everything without WebGL2 or after a lost context.
 
 # vellumwidget 0.19.1
 
@@ -205,8 +223,8 @@
 ## New features
 
 * Animated widgets have playback controls: a play/pause button and a frame
-  scrubber in a row below the plot. Under `prefers-reduced-motion` the
-  animation starts paused.
+  scrubber in a row below the plot, which adds 30 px to the default height.
+  Under `prefers-reduced-motion` the animation starts paused.
 
 * `render_options(autoplay =, loop =)` start an animation paused on its first
   frame or play it once.
@@ -226,6 +244,13 @@
   SVG mode and every raster tier.
 
 # vellumwidget 0.17.0
+
+## New features
+
+* A per-row `if_false` colour (`color = condition(sel, if_true, col)`) is
+  applied in SVG mode and every raster tier.
+
+## Minor improvements and fixes
 
 * While a selection is active, its marks draw above the rest of their layer,
   in SVG mode, every raster tier and exports.
@@ -248,9 +273,6 @@
 
 * Raster selection rings follow an axis zoom and are clipped to their panel.
 
-* A per-row `if_false` colour (`color = condition(sel, if_true, col)`) is
-  applied in SVG mode and every raster tier.
-
 # vellumwidget 0.16.0
 
 * Requires vellum (>= 0.13.0).
@@ -265,7 +287,7 @@
   quantised integers by default; `precision = "f32"` keeps 32-bit floats.
 
 * In raster mode, flagged text and glyphs keep their pixel size under axis
-  zoom; `render_options(zoom_marks = "scale")` keeps the old scaling.
+  zoom.
 
 ## Minor improvements and fixes
 
@@ -302,8 +324,7 @@
 * Raster widget builds are faster: legend membership and condition and filter
   tags are built in their final form, and element meta is read as columns.
 
-* With a vellum whose `scene_display_list()` takes `keys =`, each key ships
-  once in raster payloads.
+* Each key ships once in raster payloads.
 
 # vellumwidget 0.14.1
 
@@ -311,20 +332,24 @@
   a blended run is drawn on its own layer with its `mix-blend-mode`.
 
 * Raster mode: conditions, filters, dimming and legend hide/mute reach the
-  marks drawn from images.
+  marks drawn from images. Run SVGs over 4 MB are left out, with a message.
 
 * Raster mode: a flagged run's image is placed once per panel.
 
 # vellumwidget 0.14.0
 
+## New features
+
 * Raster mode: one mark the display list can't draw (masks, effects, hatches,
   patterns, keyed text) no longer keeps every mark on the PNG.
 
 * Raster mode: gradients, path clips and translucent groups are drawn exactly
-  with display list version 2.
+  in the zoomed tiers.
 
 * Raster exports redraw the marks at export resolution with their current
   style when the display list covers every mark.
+
+## Minor improvements and fixes
 
 * SVG and PNG exports from SVG mode show condition dimming and selection
   outlines.
@@ -335,8 +360,9 @@
 * The navigator's mini-map draws gridlines, ticks and reference lines visibly,
   and shows furniture painted after the marks.
 
-* Raster mode: a point keeps its size when zooming crosses from the canvas
-  tier to the SVG detail tier.
+* Raster mode: under viewBox zoom (no axis zoom), a point keeps its size when
+  zooming crosses from the canvas tier to the SVG detail tier, so dense
+  raw-scene scatters show bigger dots at mid zoom.
 
 * Keyed marks that paint nothing no longer make the display list inexact.
 
@@ -387,7 +413,8 @@
 ## New features
 
 * `vellumplot::bind_scale()` is enacted: brushing an overview zooms the bound
-  panels to the brushed range.
+  panels to the brushed range, and `input$<id>_zoom` names them in `bound`.
+  SVG mode with axis-aware zoom only.
 
 * `vellumplot::select_interval(bind = "scales")` makes the view's own
   pan/zoom the selection, for linked zoom.
@@ -416,7 +443,8 @@
 
 * `as_widget()`'s settings move into `tooltip_options()`, `export_options()`,
   `navigator_options()` and `render_options()`. The old arguments still work
-  but are deprecated, each warning once per session.
+  but are deprecated, each warning once per session. Passing an option object
+  together with its own old argument names is an error.
 
 ## New features
 
@@ -429,7 +457,7 @@
 ## Minor improvements and fixes
 
 * `as_widget()` checks every argument up front and errors with the argument's
-  name.
+  name. An unknown `tooltip_style` field is an error instead of being dropped.
 
 * `vellumwidget_proxy()` works with module ids containing `.` or `:`.
 
@@ -443,6 +471,10 @@
 
 * Interval selections: `vellumplot::select_interval()` turns the brush into a
   data-range selection that `condition()` and `filter_by()` react to.
+
+* `input$<id>_brush` gains `selection` and `interval` and goes to `NULL` when
+  the brush clears. Without invertible scales (a raw scene, a composition, a
+  custom transform), the brush selects what it covers on screen.
 
 * Axis-aware zoom re-ticks log, date, datetime and discrete axes, and works on
   faceted plots.
@@ -498,6 +530,8 @@
 
 # vellumwidget 0.7.0
 
+* Requires vellumplot (>= 0.6.0.9000).
+
 ## Breaking changes
 
 * Interaction is declared in the plot, not on `as_widget()`: `hover_color`,
@@ -528,16 +562,18 @@
 * A continuous colorbar is a range filter, reported as
   `input$<id>_colorfilter`.
 
-* `tooltip_delay`, `tooltip_follow` and `tooltip_sticky`; tooltips flip and
-  clamp to stay inside the widget.
+* `as_widget()` gains `tooltip_delay`, `tooltip_follow` and `tooltip_sticky`,
+  and tooltips flip and clamp to stay inside the widget.
 
-* `navigator = TRUE` adds an overview strip for x-range panning and zooming.
+* `navigator = TRUE` adds an overview strip for x-range panning and zooming;
+  `navigator_height` sets its height.
 
 * Widgets sharing a `group` link pan and zoom.
 
 * `input$<id>_brush` and `input$<id>_zoom` report data-space coordinates.
 
-* Freehand lasso selection.
+* Freehand lasso selection, turned off with `as_widget(lasso = FALSE)`; it
+  reports through `input$<id>_brush` with a `lasso = TRUE` flag.
 
 * `input$<id>_zoom` reports the current view.
 
@@ -612,6 +648,8 @@
 * New article: "Interactive widgets: a tour".
 
 # vellumwidget 0.1.0
+
+## New features
 
 * First release. `as_widget()` turns a vellumplot plot or a vellum scene into
   a client-side interactive htmlwidget.
