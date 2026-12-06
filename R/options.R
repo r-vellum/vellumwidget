@@ -280,7 +280,7 @@ print.vellumwidget_render_options <- function(x, ...) {
   invisible(x)
 }
 
-# `render_options(max_zoom =)` (VW-44): a finite number in [1, 10000]. The
+# `render_options(max_zoom =)`: a finite number in [1, 10000]. The
 # upper bound keeps the view inside what a 32-bit float (the canvas, the
 # display list) can resolve: past ~16,000x a scene px is below its precision.
 .MAX_ZOOM_LIMIT <- 10000

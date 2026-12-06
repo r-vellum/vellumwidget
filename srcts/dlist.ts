@@ -1,23 +1,23 @@
-// The marks-only display list (vellum's `scene_display_list()`, VR-14): a
+// The marks-only display list (vellum's `scene_display_list()`): a
 // private vellum -> vellumwidget payload. Raster mode ships it instead of the
 // bbox index for the marks it covers. This module decodes it (columnar, base64
 // typed arrays) into flat typed arrays, derives each record's device-px bbox,
 // and traces a record's exact shape onto a 2D context. No widget state.
 //
-// Version 2 (vellum's `scene_display_list(version = 2)`, VW-23) adds three
+// Version 2 (vellum's `scene_display_list(version = 2)`) adds three
 // tables, feature-detected here: gradient fills (`gradients`, referred to by
 // `paints$fill_gradient`), clip paths (`clip_paths`, by `clips$path_start` /
 // `path_n`) and opacity groups (`groups`, by `record$group`). A version-1
 // list decodes exactly as before.
 //
-// Flagged runs (vellum's `layer = "keyed_flagged"`, VW-30): a version-2 list
+// Flagged runs (vellum's `layer = "keyed_flagged"`): a version-2 list
 // from a vellum that has them numbers the records it can't have drawn exactly
 // into runs (`record$run`, `runs`). With the matching raster of each run
 // (`payload$flagged`, attached by the runtime once loaded: `runImgs`), the
 // list is drawn in full anyway: the exact records by the runtime, each run as
 // its image at the run's place in paint order (the mixed tier).
 //
-// Blend modes (VW-32): a vellum that splits runs at blend roots says per run
+// Blend modes: a vellum that splits runs at blend roots says per run
 // how its image composites (`run_blend`): "normal", or the CSS blend mode of
 // the one blended group the run holds. Marks under a blend mode (flag 32) are
 // covered only with that table; an unknown or empty mode is not.
@@ -66,7 +66,7 @@ export interface DLPayload {
   clip_paths?: { xy: DLColumn; run_offset: DLColumn; path_offset: DLColumn; evenodd: DLColumn } | null;
   groups?: { alpha: number[] | number; parent: number[] | number } | null;
   keys: string[] | string | DLColumn;
-  // VR-22: `record$key` indexes the element table's keys (this many) and then
+  // `record$key` indexes the element table's keys (this many) and then
   // `keys`, which lists only the keys the element table lacks.
   keys_given?: number | null;
   panels: string[] | string | null;
@@ -97,9 +97,9 @@ export const DL_POINT = 0;
 export const DL_RECT = 1;
 export const DL_PATH = 2;
 export const DL_FLAG_PICK = 16;
-// Inside a group with a blend mode (vellum VW-30): the mark mixes with what is
+// Inside a group with a blend mode: the mark mixes with what is
 // beneath it, so its run raster, rendered on its own, stands in for it only
-// when composited with the run's blend mode (`run_blend`, VW-32).
+// when composited with the run's blend mode (`run_blend`).
 export const DL_FLAG_BLEND = 32;
 
 // A decoded display list: per record (paint order) its kind, paint, key,
@@ -129,9 +129,9 @@ export interface DisplayList {
   exact: boolean; // every mark is drawn: no record is flagged (pick-only aside), or every flagged one is in a loaded run image
   // The first record painted after every flagged (painting) record, 0 when
   // none is flagged. While the list is inexact only records from here on can
-  // be redrawn over the mark image without covering a flagged mark (VW-75).
+  // be redrawn over the mark image without covering a flagged mark.
   above: number;
-  // Flagged runs (VW-30): per record its run (1-based, 0 = none), the count,
+  // Flagged runs: per record its run (1-based, 0 = none), the count,
   // whether every flagged record is in a run (`covered`), and once the run
   // rasters are loaded, the images (scene px frame runW x runH) and their URIs.
   run: Uint32Array;
@@ -141,7 +141,7 @@ export interface DisplayList {
   runHref: string[] | null;
   runW: number;
   runH: number;
-  // Per run, how its image composites ("normal" or a CSS blend mode, VW-32),
+  // Per run, how its image composites ("normal" or a CSS blend mode),
   // null from a vellum without the table; and whether any run blends.
   runBlend: string[] | null;
   blendRuns: boolean;
@@ -168,7 +168,7 @@ function opaqueHex(s: string | null): boolean {
 }
 
 // Decode the payload. Returns null for an unknown format/version, or for a
-// list whose records index the element table's keys (`keys_given`, VR-22)
+// list whose records index the element table's keys (`keys_given`)
 // when `elemKeys` is not that table.
 export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: string[]): DisplayList | null {
   if (!raw || raw.format !== "vellum-display-list" || (raw.version !== 1 && raw.version !== 2) || !raw.record) return null;
@@ -209,7 +209,7 @@ export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: 
     }
   }
   // keys: a character vector, or an integer column; after the element
-  // table's keys when the records index those (VR-22).
+  // table's keys when the records index those.
   const k = raw.keys as unknown;
   let own: string[];
   if (k && typeof k === "object" && !Array.isArray(k) && "type" in (k as object)) {
@@ -277,7 +277,7 @@ export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: 
     if (dl.flags[i] & ~DL_FLAG_PICK) dl.above = i + 1;
     if ((dl.flags[i] & ~DL_FLAG_PICK) && !(dl.run[i] > 0 && dl.run[i] <= dl.nRuns)) dl.covered = false;
     // Under a blend mode: only with a vellum that composites runs by blend
-    // root (VW-32); the record's run then carries its mode.
+    // root; the record's run then carries its mode.
     if ((dl.flags[i] & DL_FLAG_BLEND) && !dl.runBlend) dl.covered = false;
     const kd = kind[i];
     if (kd === DL_POINT) {
@@ -309,13 +309,13 @@ export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: 
 
 // Whether the runtime leaves record `i` to the mark image rather than
 // redrawing it: a flagged record, or, while the list is inexact, one painted
-// beneath a flagged record (before `above`, VW-75). Both painters (the
+// beneath a flagged record (before `above`). Both painters (the
 // canvas and WebGL) skip these.
 export function dlLeft(dl: DisplayList, i: number): boolean {
   return dl.flags[i] !== 0 || (!dl.exact && i < dl.above);
 }
 
-// Attach the loaded run rasters (VW-30): the list becomes exact (drawn in
+// Attach the loaded run rasters: the list becomes exact (drawn in
 // full, the flagged runs as images) when every flagged record is in a run and
 // there is one image per run. Returns whether it did.
 export function attachRuns(dl: DisplayList, imgs: CanvasImageSource[], hrefs: string[], w: number, h: number): boolean {

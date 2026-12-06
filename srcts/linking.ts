@@ -20,9 +20,9 @@ export interface ViewFraction {
 export interface BusMember {
   token: object;
   // `msg`: the sending broadcast's id, shared with its crosstalk copy, so a
-  // member on both channels can tell the two apart from a new selection (VW-76)
+  // member on both channels can tell the two apart from a new selection
   // `keys` null: no selection, as a crosstalk clear relayed by a widget on
-  // both channels arrives (VW-81)
+  // both channels arrives
   onSelect: (keys: string[] | null, msg?: string) => void;
   onView?: (v: ViewFraction) => void; // linked pan/zoom (optional)
   el?: Element; // the widget's element: a member whose element left the page is dropped
@@ -103,7 +103,7 @@ export function watchRemoval(el: Element, cb: () => void): () => void {
 // Minimal shape of the crosstalk globals we use (loaded as an htmlwidgets
 // dependency when a SharedData is passed; absent otherwise).
 export interface CrosstalkHandle {
-  // crosstalk copies `set()`'s extra info onto the event (`vellumwidgetMsg`, VW-76)
+  // crosstalk copies `set()`'s extra info onto the event (`vellumwidgetMsg`)
   on: (type: string, cb: (e: { value: string[] | null; sender?: unknown; vellumwidgetMsg?: string }) => void) => void;
   set: (keys: string[] | null, extra?: Record<string, unknown>) => void;
   clear?: (extra?: Record<string, unknown>) => void; // set(undefined): no selection

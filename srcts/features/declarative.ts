@@ -20,7 +20,7 @@ export function declarativeFeature(
     ws.filtSelElems = {};
     // ws.joinOf is built with the other per-render indexes (render.ts): crosstalk needs it too
     if (!ws.interactions) return;
-    // Per tag, the keys' own if_false colours (VW-46), kept only for a tag
+    // Per tag, the keys' own if_false colours, kept only for a tag
     // where some key has one.
     const vals: Record<string, (string | null)[]> = {};
     const any: Record<string, boolean> = {};
@@ -87,14 +87,14 @@ export function declarativeFeature(
   }
 
   // Apply an active condition's `if_false` to a non-member node (the key's own
-  // per-row colour when it has one, VW-46, else the constant): an explicit
+  // per-row colour when it has one, else the constant): an explicit
   // colour recolours the paints the node actually uses: fill and stroke of a
   // point drawn as one element, or the fill of the fill element and the stroke
   // of its fill="none" stroke twin (older vellum) -- never the twin's fill:none.
   // The theme dim is the theme-dim class; an alpha condition's if_false is
   // that class at its own opacity (the class reads --vellumwidget-dim-opacity,
   // set on the node; the export reads it back the same way); an if_false the
-  // widget can't apply (size, shape) leaves the node as drawn (VW-52).
+  // widget can't apply (size, shape) leaves the node as drawn.
   function styleCondNode(node: Element, look: CondLook): void {
     if (look.kind === "none") return;
     const n = node as unknown as { style: CSSStyleDeclaration };
@@ -110,7 +110,7 @@ export function declarativeFeature(
     if (s && s !== "none") n.style.stroke = color;
   }
 
-  // A key's own per-row alpha if_false (VW-56) as its look: that opacity, or
+  // A key's own per-row alpha if_false as its look: that opacity, or
   // the condition's constant look when the value is not one.
   function ownAlpha(own: string, look: CondLook): CondLook {
     const lk = condLook("alpha", own);
@@ -130,28 +130,28 @@ export function declarativeFeature(
   // empty selection and `empty !== false`, the whole plot stays `if_true`
   // (spotlight semantics — matches the static render). In the node-less
   // raster tiers the outcome goes to the per-key mark state the canvas draws
-  // from instead (VW-22, features/markState.ts).
+  // from instead (features/markState.ts).
   function applyConditions(): void {
     if (!ws.interactions || !ws.interactions.conditions) return;
     const ring = ws.fx.ringMode();
     // The per-key state is kept in every raster tier with a display list:
     // the node-less tiers draw from it, and the detail tier's flagged runs
-    // (images, VW-33) are restyled from it.
+    // (images) are restyled from it.
     const ms = ws.rasterMode && ws.fx.condStatesBegin();
     if (ring && !ms) return; // no display list: the image stays as drawn
     const selByName: Record<string, SelDef> = {};
     (ws.interactions.selections || []).forEach((s) => (selByName[s.name] = s));
     for (let ci = 0; ci < ws.interactions.conditions.length; ci++) {
       const c = ws.interactions.conditions[ci];
-      // The tag the condition's elements carry: vellumplot sends it (VP-72:
-      // "<sel>:<aes>@<layer>" when two layers condition one aesthetic on one
+      // The tag the condition's elements carry: vellumplot sends it
+      // ("<sel>:<aes>@<layer>" when two layers condition one aesthetic on one
       // selection, each with its own if_false); an older one doesn't, and its
       // tags are always "<sel>:<aes>".
       const tag = c.tag || c.selection + ":" + c.aes;
       const tagged = ws.condTagElems[tag] || [];
-      // The constant if_false, routed by the aesthetic (VW-52), and each
-      // key's own per-row if_false: a colour for a colour aesthetic (VW-46),
-      // an opacity for alpha (VW-56); null for any other aesthetic.
+      // The constant if_false, routed by the aesthetic, and each
+      // key's own per-row if_false: a colour for a colour aesthetic,
+      // an opacity for alpha; null for any other aesthetic.
       const look = condLook(c.aes, c.if_false);
       const colorAes = isColorAes(c.aes);
       const vals = colorAes || isAlphaAes(c.aes) ? ws.condTagVals[tag] || null : null;
@@ -182,7 +182,7 @@ export function declarativeFeature(
   // A selection's members as cross-view *join* ids (so a gesture in one cell
   // maps to matching rows in another). Falls back to the key itself when there
   // is no join (a single view), preserving single-view filtering.
-  // A selected line series (X-15) stands for its rows too: their joins in a
+  // A selected line series stands for its rows too: their joins in a
   // composition or facet (`row_joins`), else their keys.
   function memberJoins(members: Record<string, boolean>): Record<string, boolean> {
     const js: Record<string, boolean> = {};
@@ -196,7 +196,7 @@ export function declarativeFeature(
   }
 
   // In a composition a condition can style another cell than the one its
-  // selection is made in (VW-88): there the members' keys are the brushed
+  // selection is made in: there the members' keys are the brushed
   // cell's, so a tagged key is a member when its join (its data_id outside
   // the cell), or a row of the line it draws, is a member's, as filter_by()
   // matches. Returns the selection's members plus the tagged keys it reaches
@@ -216,7 +216,8 @@ export function declarativeFeature(
     return out;
   }
 
-  // The cross-view identities of the rows a multi-row mark draws (X-15).
+  // The cross-view identities of the rows a multi-row mark (a line, path or
+  // polygon series) draws.
   function rowIds(k: string): string[] | undefined {
     return ws.rowJoinsOf[k] || ws.rowKeysOf[k];
   }
@@ -227,7 +228,7 @@ export function declarativeFeature(
     const ix = ws.interactions;
     if (!ix || !ix.filters || !ix.filters.length) return false;
     // No display list (older vellum, or above max_marks): the image can't hide
-    // them, so they stay visible and pickable, as before VW-22.
+    // them, so they stay visible and pickable.
     if (ws.fx.ringMode() && !ws.dl) return false;
     const filters = ix.filters;
     const selByName: Record<string, SelDef> = {};
@@ -251,7 +252,7 @@ export function declarativeFeature(
         const k = targets[t];
         const j = ws.joinOf[k] != null ? ws.joinOf[k] : k;
         if (keep[j]) continue;
-        // a line series stays while any of its rows is selected (X-15)
+        // a line series stays while any of its rows is selected
         const rows = rowIds(k);
         let any = false;
         if (rows) for (let r = 0; r < rows.length; r++) if (keep[rows[r]]) { any = true; break; }
@@ -268,7 +269,7 @@ export function declarativeFeature(
     for (let i = 0; i < ws.elements.length; i++) {
       if (!hide[ws.elements[i].key]) show.push(ws.elements[i].key);
     }
-    ws.fx.applyFilter(show, true); // a show set of element keys: no row matching (X-15)
+    ws.fx.applyFilter(show, true); // a show set of element keys: no row matching
     return true;
   }
 

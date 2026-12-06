@@ -45,7 +45,7 @@
 #'   the plot's, so no blank band is left under it.
 #' @param toolbar Show the on-hover toolbar (default `TRUE`). Hover tooltip,
 #'   highlight, click-select, brush, lasso, pan/zoom, and axis-aware zoom are
-#'   **on by default** (interactive-by-default) and no longer have per-widget
+#'   **on by default** (interactive-by-default) and have no per-widget
 #'   toggles; per-mark hover/select styling and selection-driven behaviour are
 #'   declared in the plot spec instead (see `vellumplot::condition()` /
 #'   `vellumplot::select_point()`).
@@ -284,7 +284,7 @@ as_widget <- function(
     return(.animation_widget(x, width, height, elementId, alt, a11y, render))
   }
   scene <- vellum::as_vellum_scene(x)
-  # Meta as columns (VR-19): one vector per field, never a record per element.
+  # Meta as columns: one vector per field, never a record per element.
   model <- vellum::scene_model(scene, meta = "columns")
   ct_group <- .crosstalk_group(crosstalk)
 
@@ -307,18 +307,18 @@ as_widget <- function(
   dlist <- NULL
   mark_colors <- NULL
   # Raster mode ships the compact wire encoding, which wants single-valued
-  # ragged columns (legend, cond, filt) flat (VW-39).
+  # ragged columns (legend, cond, filt) flat.
   elements <- .vellumwidget_elements(model, flat_ragged = use_raster)
   above <- NULL
   flagged <- NULL
   if (use_raster && .split_render_supported()) {
-    # Split render (VW-14, vellum >= 0.9.0.9000): the furniture (axes, gridlines,
+    # Split render (vellum >= 0.9.0.9000): the furniture (axes, gridlines,
     # legend, text) stays real SVG, so axis zoom can re-tick it, and only the heavy
     # keyed mark layer is a PNG, which the runtime places inside each panel's pan
     # group. Restricting the mark layer to the data panels keeps the legend's
     # keyed swatches in the furniture as real nodes.
     panel_names <- .scene_panel_names(model)
-    # Paint-order split (VW-21): with a vellum that splits the furniture by
+    # Paint-order split: with a vellum that splits the furniture by
     # paint order, what was drawn after the marks (a reference line or an
     # annotation added after the points, the title) ships as its own SVG that
     # the runtime stacks above the marks; the rest stays below them.
@@ -339,7 +339,7 @@ as_widget <- function(
     }
     dims <- .svg_dims(svg)
     marks <- .raster_marks(scene, panel_names)
-    # The list's records index the element table's keys (VR-22), so the
+    # The list's records index the element table's keys, so the
     # payload carries each key once.
     dlist <- .raster_display_list(
       scene,
@@ -350,7 +350,7 @@ as_widget <- function(
       precision = render$precision
     )
     # Above `max_marks` (no list), the dots the runtime zooms into still take
-    # each mark's own colour (VW-50).
+    # each mark's own colour.
     mark_colors <- if (is.null(dlist)) {
       .fallback_mark_colors(
         scene,
@@ -360,7 +360,7 @@ as_widget <- function(
         keys = elements$key
       )
     }
-    # The mixed tier (VW-30): the marks the display list flags, as one PNG per
+    # The mixed tier: the marks the display list flags, as one PNG per
     # run in paint order, so the runtime draws the rest exactly around them.
     flagged <- .raster_flagged(scene, panel_names, dlist, marks, render$text)
   } else if (use_raster) {
@@ -393,8 +393,7 @@ as_widget <- function(
       elements
     },
     # Raster mode with a display list: the keys the list draws exactly take
-    # their shapes from it at runtime, so their vertices don't ship twice
-    # (VW-49).
+    # their shapes from it at runtime, so their vertices don't ship twice.
     geometry = .drop_listed_geometry(
       .vellumwidget_geometry(scene),
       dlist,
@@ -402,30 +401,30 @@ as_widget <- function(
     ),
     panels = .vellumwidget_panels(model),
     colorbar = .vellumwidget_colorbar(model),
-    # The split render's mark layer (raster mode, VW-14), or NULL.
+    # The split render's mark layer (raster mode), or NULL.
     marks = marks,
-    # The marks-only display list (raster mode, VW-15), or NULL.
+    # The marks-only display list (raster mode), or NULL.
     displayList = dlist,
-    # The furniture painted after the marks (raster mode, VW-21), or NULL.
+    # The furniture painted after the marks (raster mode), or NULL.
     above = above,
-    # The flagged keyed marks, one PNG per run (raster mode, VW-30), or NULL.
+    # The flagged keyed marks, one PNG per run (raster mode), or NULL.
     flagged = flagged,
     interactions = interactions,
     options = list(
       raster = use_raster,
-      # Raster detail tier threshold (VW-16): SVG nodes below this many visible marks.
+      # Raster detail tier threshold: SVG nodes below this many visible marks.
       detailMarks = render$detail_marks,
-      # WebGL2 drawing of the raster mid tier (F-25).
+      # WebGL2 drawing of the raster mid tier.
       webgl = render$webgl %||% "auto",
-      # The most a view zooms in, per axis (VW-44).
+      # The most a view zooms in, per axis.
       maxZoom = render$max_zoom %||% 100,
       # Sized from the scene (no explicit height): the root follows the svg's
-      # height when the page is narrower than the scene (VW-69).
+      # height when the page is narrower than the scene.
       fitHeight = is.null(height),
       # Hover tooltip, highlight, click-select, brush, lasso, pan/zoom, and
       # axis-aware zoom are on by default (interactive-by-default): the runtime
-      # supplies the defaults, so they no longer need per-widget flags. Per-mark
-      # hover/select styling now comes from the plot spec via `condition()`.
+      # supplies the defaults, so they need no per-widget flags. Per-mark
+      # hover/select styling comes from the plot spec via `condition()`.
       navigator = !is.null(navigator),
       navigatorHeight = navigator$height,
       toolbar = toolbar,
@@ -448,7 +447,7 @@ as_widget <- function(
     )
   )
 
-  # Above `max_marks`: each element's colour for the fallback dots (VW-50).
+  # Above `max_marks`: each element's colour for the fallback dots.
   # Only when there is one, so every other payload is unchanged.
   if (!is.null(mark_colors)) {
     payload$markColors <- mark_colors
@@ -502,7 +501,7 @@ as_widget <- function(
 # runtime injects it (`holder.innerHTML = x.svg`) -- no interaction index, no
 # raster canvas. Vector-only: an animated SVG is the resolution-independent path.
 # `options$animated` tells the runtime to add its play/pause button and frame
-# scrubber (srcts/features/anim.ts, VW-55).
+# scrubber (srcts/features/anim.ts).
 .animation_widget <- function(
   x,
   width,
@@ -537,7 +536,7 @@ as_widget <- function(
       raster = FALSE,
       toolbar = FALSE,
       # No wheel/pinch zoom, pan or brush on a moving picture: there is
-      # nothing to inspect and no toolbar to reset it (VW-70).
+      # nothing to inspect and no toolbar to reset it.
       zoom = FALSE,
       brush = FALSE,
       lasso = FALSE,
@@ -546,7 +545,7 @@ as_widget <- function(
       alt = if (is.null(alt)) NULL else as.character(alt)
     )
   )
-  # The playback bar has a row of its own below the plot (VW-60).
+  # The playback bar has a row of its own below the plot.
   bar_h <- .ANIM_BAR_PX
 
   htmlwidgets::createWidget(
@@ -646,7 +645,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # via vellumplot::interaction_model(); NULL for a raw vellum scene or a plot with
 # no declared interaction (so the payload field is simply absent). An invalid
 # declaration (an undeclared selection, one name declared two ways) is an
-# error: it used to be swallowed here, which silently dropped every
+# error, not swallowed here: swallowing it would silently drop every
 # interaction from the widget. `interaction_model()` itself returns NULL for
 # an object that has no interaction model (a raw vellum scene).
 .vellumwidget_interactions <- function(x) {
@@ -665,7 +664,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   # runtime sets as a CSS fill/stroke: normalise it to hex, or the browser
   # drops it. A value R does not know (a CSS-only name) passes through. Other
   # aesthetics keep their value (an alpha, a size, a shape name), which the
-  # runtime routes by `aes` (VW-52).
+  # runtime routes by `aes`.
   if (!is.null(ix) && length(ix$conditions)) {
     ix$conditions <- lapply(ix$conditions, function(c) {
       v <- c$if_false
@@ -866,9 +865,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     # ragged like `legend`. The JS runtime styles non-members of an active
     # selection by these tags.
     cond = .meta_ragged(field("cond"), flat_ragged),
-    # A per-row `if_false` per condition tag (VW-46): a named list, tag -> one
+    # A per-row `if_false` per condition tag: a named list, tag -> one
     # CSS colour per element (`NA` where the element has none), or for an
-    # alpha condition one opacity per element (VW-56), which the runtime
+    # alpha condition one opacity per element, which the runtime
     # applies to a non-member in place of the condition's constant `if_false`
     # / theme dim.
     cond_value = .meta_cond_value(field("cond_value")),
@@ -882,8 +881,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     # Continuous colorbar filter value, kept numeric so the runtime can
     # range-test it.
     filter_value = .meta_num(field("filter_value")),
-    # The row keys a multi-row mark (a line, path or polygon series) draws
-    # (X-15): vellum keys it by its first row, so a crosstalk filter or
+    # The row keys a multi-row mark (a line, path or polygon series) draws:
+    # vellum keys it by its first row, so a crosstalk filter or
     # selection matches its other rows through these. Sparse, each element's
     # keys as integer runs (`.meta_row_keys()`).
     row_keys = .meta_row_keys(field("row_keys")),
@@ -917,24 +916,24 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # - **dictionary** `{levels, cb}`: a string column with few distinct values
 #   (`mark`, a one-series `legend`, `hover_group`, repeated tooltips, ...) ships
 #   each level once and per element its code + 1 (0 for `NA`) as a typed
-#   column (`cb`, see `.uint_column()`; VW-38, before that `codes`, a JSON
-#   array), or, when the codes come in few long runs, `{levels, rv, rl}`: run
-#   codes (-1 for `NA`) and lengths.
-# - **template** `{tpl, tc, tn}` (VW-38): a string column of mostly distinct
+#   column (`cb`, see `.uint_column()`; the runtime also reads `codes`, a
+#   JSON array), or, when the codes come in few long runs, `{levels, rv,
+#   rl}`: run codes (-1 for `NA`) and lengths.
+# - **template** `{tpl, tc, tn}`: a string column of mostly distinct
 #   values that share a few shapes once their integers are taken out ("pt 1",
 #   "pt 2", ...), when that is clearly smaller; see `.encode_template()`.
 # - the bbox columns are rounded outward to 1/100 px (a 0.01 px larger box is
 #   invisible to brush / nearest hit-testing, and it halves their JSON).
 #   When most of a big table has a box (no display list: above `max_marks`,
-#   or an older vellum), the four ship as one integer `bbox` (VW-43, see
+#   or an older vellum), the four ship as one integer `bbox` (see
 #   `.encode_bbox()`), the same 1/100 px values in about a fifth of the bytes.
 #
 # A ragged list-column (`legend`, `cond`, `filt`) whose entries all hold at most
 # one value is first flattened to a character column (`NA` for empty), which the
 # runtime already reads as "one value" / "none"; one with several values somewhere
-# can still go sparse, or a dictionary of value sets (`.encode_ragged_dict()`,
-# VW-62). (`as_widget()` builds such columns flat in raster mode,
-# `.vellumwidget_elements(flat_ragged = TRUE)`, VW-39, so this is for callers
+# can still go sparse, or a dictionary of value sets (`.encode_ragged_dict()`).
+# (`as_widget()` builds such columns flat in raster mode,
+# `.vellumwidget_elements(flat_ragged = TRUE)`, so this is for callers
 # that hand over the list form.)
 .encode_elements <- function(cols) {
   n <- length(cols$key)
@@ -963,7 +962,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   # `row_keys` / `row_joins` are already compact (`.meta_row_keys()`).
   for (f in setdiff(names(cols), c("key", "bbox", "row_keys", "row_joins"))) {
     v <- cols[[f]]
-    # `cond_value` (VW-46): one CSS colour (or opacity) column per tag, each
+    # `cond_value`: one CSS colour (or opacity) column per tag, each
     # encoded as a column of its own (a tag on few elements goes sparse).
     if (f == "cond_value") {
       cv <- lapply(v, function(x) {
@@ -980,7 +979,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       cols[[f]] <- if (length(cv)) cv
       next
     }
-    # A single-valued ragged column built flat (VW-39): its list form ships
+    # A single-valued ragged column built flat: its list form ships
     # when neither compact form applies, as for a list-column below.
     ragged <- isTRUE(attr(v, "ragged"))
     if (ragged) {
@@ -998,7 +997,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
         )
       } else {
         # Ragged with several values somewhere: sparse when few elements
-        # carry one, else a dictionary of the distinct value sets (VW-62).
+        # carry one, else a dictionary of the distinct value sets.
         set <- lengths(v) > 0L
         if (sum(set) < 0.1 * n) {
           cols[[f]] <- list(at = which(set) - 1L, v = v[set])
@@ -1029,7 +1028,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 # A ragged list-column with several values on some elements (`legend` with
 # two legend aesthetics, `cond` with two conditions) as a dictionary whose
-# levels are the distinct value *sets* (VW-62): `{levels, cb}` or
+# levels are the distinct value *sets*: `{levels, cb}` or
 # `{levels, rv, rl}` exactly as `.encode_column()` ships a string column, but
 # each level a character vector (an element with none codes as 0, `null`).
 # The runtime's dictionary decoder hands each element its level, the same
@@ -1088,8 +1087,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   NULL
 }
 
-# The bbox columns of a big element table as integers on the 1/100 px grid
-# (VW-43), or NULL when the plain columns are as good: fewer than
+# The bbox columns of a big element table as integers on the 1/100 px grid,
+# or NULL when the plain columns are as good: fewer than
 # `.BBOX_INT_MIN` boxes, or boxes on under half the elements (a display list
 # covers the rest, and the few left ship sparse). `x0`/`y0` are the boxes'
 # floored corners in 1/100 px less their minimum (`lo[1:2]`), `w`/`h` the
@@ -1174,7 +1173,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # (`dlColumn()`, the display list's encoding): `list(type, n, data)` with
 # base64 little-endian u8 / u16 / u32 values, or `rle = list(values, lengths)`
 # when the values come in few runs. With `pack = TRUE`, values that need a
-# bit width other than 8, 16 or 32 are bit-packed instead (`bits`, VW-38):
+# bit width other than 8, 16 or 32 are bit-packed instead (`bits`):
 # each value in `bits` bits, least significant first, from the low bit of the
 # first byte on.
 .uint_column <- function(x, pack = FALSE) {
@@ -1229,7 +1228,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # exactly through a JSON number. Other digit runs stay in the template.
 .TEMPLATE_INT <- "(?<![0-9])(0|[1-9][0-9]{0,8})(?![0-9])"
 
-# The second try (VW-40), when templating by `.TEMPLATE_INT` fails: every
+# The second try, when templating by `.TEMPLATE_INT` fails: every
 # maximal run of at most 9 digits, so "00042" and the "05" of "0.05" become
 # numbers too. A run with leading zeros ships its width, and the runtime pads
 # it back; longer runs stay in the template. A decimal or scientific number
@@ -1238,20 +1237,20 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # would only add bytes.)
 .TEMPLATE_RUN <- "(?<![0-9])[0-9]{1,9}(?![0-9])"
 
-# The template form of a string column (VW-38), or NULL when it would not be
+# The template form of a string column, or NULL when it would not be
 # clearly smaller than the plain strings. Each set value (`set`) becomes a
 # template -- the string with its integers (`re`) taken out -- and
 # those integers. The column ships the distinct templates once, as their
 # literal parts (`tpl`), each element's template (`tc`, index + 1, 0 = none,
 # a typed column) and one number stream per slot position (`tn`): in element
 # order, the integers of the elements whose template has that slot, as
-# differences (`d`, or VW-40 binary `db`/`dx`/`dv` as for the keys, see
+# differences (`d`, or binary `db`/`dx`/`dv` as for the keys, see
 # `.encode_deltas()`) or values (`v`, or a typed column `vb`), whichever is
-# shortest, or `"key"` when
-# each is the element key's trailing integer (the "pt N" tooltip of a plot
-# keyed by N; `list(key = 1, w)` when it is zero-padded, VW-40). A stream whose digit runs are not all canonical (a leading
-# zero) carries their widths (VW-40): `w`, one width for all, or a typed
-# column of one width per value. The runtime pastes the parts and the
+# shortest, or `"key"` when each is the element key's trailing integer (the
+# "pt N" tooltip of a plot keyed by N; `list(key = 1, w)` when it is
+# zero-padded). A stream whose digit runs are not all canonical (a leading
+# zero) carries their widths: `w`, one width for all, or a typed column of one
+# width per value. The runtime pastes the parts and the
 # zero-padded numbers back together, so the strings come back byte for byte.
 .encode_template <- function(
   v,
@@ -1355,7 +1354,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       if (identical(k, d) || (all(kp > 0L) && identical(substring(k, kp), d))) {
         return("key")
       }
-      # The keys' integers zero-padded ("id 000042" keyed by 42, VW-40).
+      # The keys' integers zero-padded ("id 000042" keyed by 42).
       if (
         all(kp > 0L) &&
           identical(substring(k, kp), sub("^0+(?=[0-9])", "", d, perl = TRUE))
@@ -1368,7 +1367,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       }
     }
     x <- as.integer(d)
-    # Differences or values, as JSON or (VW-40) binary: whichever is smallest.
+    # Differences or values, as JSON or binary: whichever is smallest.
     dd <- .encode_deltas(c(x[1L], diff(x)))
     if (!is.null(dd$delta)) {
       dd <- list(d = dd$delta)
@@ -1419,7 +1418,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # plus successive differences (see `.encode_deltas()`: binary `db`/`dx`/`dv`,
 # or the JSON `delta`), and the other keys (legend swatches, say) sparse at
 # their 0-based positions (`at`, `v`). When the integers carry a text prefix
-# -- vellumplot's default keys, "p1-1:l2:7" (VP-55) -- the prefixes ride
+# -- vellumplot's default keys, "p1-1:l2:7" -- the prefixes ride
 # along as runs in `pre` (`{levels, rv, rl}`, one entry per integer key), so
 # a layer's keys cost one level plus its deltas. Otherwise (keys that are not
 # mostly integers, or integers of more than 15 digits) the plain character
@@ -1450,7 +1449,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # The key column's integer differences (`d`, whole numbers of up to 15
-# digits), as the smaller of two forms. Binary (VW-40): `db`, a bit-packed
+# digits), as the smaller of two forms. Binary: `db`, a bit-packed
 # typed column (`.uint_column()`) of every difference that fits in `b` bits,
 # 0 for the rest, which follow as `dx` (their 0-based positions) and `dv`
 # (their values: negative jumps, where the keys restart, and big gaps). `b`
@@ -1491,12 +1490,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   list(db = .uint_column(dz, pack = TRUE), dx = which(exc) - 1L, dv = d[exc])
 }
 
-# Per-element meta fields, read from `scene_model(meta = "columns")` (VR-19).
+# Per-element meta fields, read from `scene_model(meta = "columns")`.
 # Each takes one meta column -- a plain vector (`NA` where absent) or a list
-# (`NULL` where absent) -- or NULL when no element has the field. Before VR-19
-# the meta came as one record per element and was flattened here; vellumplot
-# now writes columns and vellum hands them on, so a big plot never builds a
-# per-element list.
+# (`NULL` where absent) -- or NULL when no element has the field. vellumplot
+# writes the meta as columns and vellum hands them on, so a big plot never
+# builds a per-element list.
 
 # Whether a list-column holds only plain (non-factor) atomic values of length
 # 0 or 1, so it can be unlisted in one call.
@@ -1548,7 +1546,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   out
 }
 
-# The `row_keys` meta field (X-15): for each multi-row mark, the keys of the
+# The `row_keys` meta field: for each multi-row mark, the keys of the
 # rows it draws. Few elements carry it (one per line series) but each can hold
 # many keys, so it ships sparse, `{at, v}` (0-based element indices and their
 # entries), and each entry compacts its keys into runs (`.compact_row_keys()`).
@@ -1633,10 +1631,10 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # The `cond_value` meta field (a list-column, each entry a named list
-# tag -> that element's per-row `if_false`, VW-46) as one column per tag, or
+# tag -> that element's per-row `if_false`) as one column per tag, or
 # NULL when no element has a value the runtime can apply. A colour tag's
 # column holds CSS colours (`NA` where an element has none or its value is not
-# a colour); an alpha tag's (VW-56, its aesthetic read off the tag) holds the
+# a colour); an alpha tag's (its aesthetic read off the tag) holds the
 # opacities in [0, 1] as strings, so a few distinct values take the compact
 # dictionary/run encodings (`NA` elsewhere). Built from one `unlist()`, never a
 # pass per element. A number on any other aesthetic (an `if_false` for `size`,
@@ -1718,7 +1716,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 # A ragged meta field as a list-column of character vectors (`character(0)`
 # for none), or NULL when no element carries it. With `flat = TRUE` (raster
-# mode, VW-39) a field whose every element holds at most one value comes as a
+# mode) a field whose every element holds at most one value comes as a
 # character vector instead (`NA` for none): the form `.encode_elements()`
 # would flatten the list-column to, built directly. It carries
 # `attr(, "ragged")`, so `.encode_elements()` can still ship the list form
@@ -1905,7 +1903,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # Drop from the geometry block every element whose key the raster display list
 # draws exactly (no flagged record) with at least one path record: the runtime
 # derives those keys' shapes from the list's paths instead (`geometryFromList()`
-# in picking.ts), so the vertices don't ship twice (VW-49). For line-heavy
+# in picking.ts), so the vertices don't ship twice. For line-heavy
 # plots the block was most of the payload (spirals 1.40 of 2.39 MB, a world
 # map 1.41 of 2.15 MB). The list's paths are what is drawn: the same vertices
 # to within its coordinate precision, with a ribbon's outline for a tapered
@@ -1987,7 +1985,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       aes = if (is.null(a$aesthetic)) NULL else as.character(a$aesthetic),
       levels = if (is.null(a$levels)) NULL else as.list(as.character(a$levels)),
       # Which gridlines the static panel drew along this axis (vellumplot's
-      # theme panel.grid.*), so the re-ticked grid matches (VW-66).
+      # theme panel.grid.*), so the re-ticked grid matches.
       grid = if (is.null(a$grid)) {
         NULL
       } else {
@@ -2203,7 +2201,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   if (grepl(drawn, body, perl = TRUE)) svg else NULL
 }
 
-# Does the installed vellum have the marks-only display list (VR-14)?
+# Does the installed vellum have the marks-only display list?
 .display_list_supported <- function() {
   is.function(tryCatch(
     getExportedValue("vellum", "scene_display_list"),
@@ -2211,15 +2209,14 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   ))
 }
 
-# Can its records index a key table the widget already ships (`keys =`,
-# VR-22)? Then the list carries only the keys the element table lacks.
+# Can its records index a key table the widget already ships (`keys =`)?
+# Then the list carries only the keys the element table lacks.
 .display_list_keys_supported <- function() {
   .display_list_v2_supported() &&
     "keys" %in% names(formals(getExportedValue("vellum", "scene_display_list")))
 }
 
-# Can it ship the geometry as quantised integer columns (`precision =`,
-# VR-18)?
+# Can it ship the geometry as quantised integer columns (`precision =`)?
 .display_list_precision_supported <- function() {
   .display_list_keys_supported() &&
     "precision" %in%
@@ -2233,7 +2230,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 .COMPACT_COORD_ERROR <- 0.005
 
 # Does it list gradients, path clips and opacity groups exactly (display list
-# version 2, VW-23)? Older vellum has no `version` argument.
+# version 2)? Older vellum has no `version` argument.
 .display_list_v2_supported <- function() {
   .display_list_supported() &&
     "version" %in%
@@ -2241,7 +2238,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # Does the installed vellum render the display list's flagged marks as their
-# own layer, run by run (`layer = "keyed_flagged"`, `run =`, VW-30)?
+# own layer, run by run (`layer = "keyed_flagged"`, `run =`)?
 .flagged_layer_supported <- function() {
   "keyed_flagged" %in%
     eval(formals(vellum::scene_png)$layer) &&
@@ -2252,11 +2249,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # keep today's behaviour: every mark stays on the PNG.
 .MAX_FLAGGED_RUNS <- 8L
 
-# The runs' SVGs (VW-33) ship only up to this many characters in all: past
+# The runs' SVGs ship only up to this many characters in all: past
 # it, the flagged marks keep their own look under interactive state.
 .MAX_FLAGGED_SVG_CHARS <- 4e6
 
-# The flagged keyed marks for the mixed tier (VW-30): when the display list
+# The flagged keyed marks for the mixed tier: when the display list
 # flags some marks (masks, blend modes, effects, hatches, patterns, repeating
 # gradients, gradient strokes, text) and numbers them into runs, one PNG of
 # each run at `.RASTER_SCALE`, in the mark layer's frame. The runtime draws
@@ -2264,7 +2261,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # order. NULL with no flagged mark, an older vellum, a list without runs, or
 # more than `.MAX_FLAGGED_RUNS` runs.
 #
-# Each run also ships as SVG (`svg`, VW-33): the same layer as vector nodes
+# Each run also ships as SVG (`svg`): the same layer as vector nodes
 # carrying their `data-key`s. A run's PNG bakes its marks' look in; the
 # runtime applies a condition(), a filter, dimming or a legend hide/mute to
 # the run's SVG instead and draws that, so the state reaches the flagged
@@ -2292,7 +2289,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   # A mark under a blend mode (flag 32) mixes with what is beneath it. Its
   # run, rendered on its own, is its marks unblended, so the runtime can
   # composite it only with the run's blend mode: with a vellum that reports
-  # it (`run_blend`, VW-32) and a mode it knows. Otherwise keep the PNG path.
+  # it (`run_blend`) and a mode it knows. Otherwise keep the PNG path.
   if (!.run_blend_ok(dl, runs)) {
     .inform_flagged_inexact(
       "It has marks with a blend mode the browser can't composite on its own."
@@ -2341,7 +2338,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   )
 }
 
-# The flagged marks can't be drawn apart from the rest (VW-68): the raster
+# The flagged marks can't be drawn apart from the rest: the raster
 # marks stay one image, so per-key state shows on none of them.
 .inform_flagged_inexact <- function(why) {
   cli::cli_inform(c(
@@ -2351,7 +2348,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   ))
 }
 
-# The CSS blend modes the runtime composites a run with (VW-32).
+# The CSS blend modes the runtime composites a run with.
 .BLEND_MODES <- c(
   "multiply",
   "screen",
@@ -2371,7 +2368,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 )
 
 # Can every run be composited from its own raster? Without a blended mark,
-# always. With one, only when the list says per run how (`run_blend`, VW-32)
+# always. With one, only when the list says per run how (`run_blend`)
 # and every mode is "normal" or one the runtime knows.
 .run_blend_ok <- function(dl, runs) {
   rb <- dl$run_blend
@@ -2385,15 +2382,15 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   !blended || !is.null(rb)
 }
 
-# The marks-only display list for raster mode (VW-15): each keyed mark of the
+# The marks-only display list for raster mode: each keyed mark of the
 # data panels with its exact device-px geometry, paint and key, as vellum's
 # private columnar payload. The runtime draws the zoomed-in tier from it and
 # derives the hit-test bboxes, so the covered marks ship no bbox. NULL with an
 # older vellum, or above `max_marks` (with a message: the list would be big,
 # and a plot that size reads better as density). `keys`: the element table's
-# key column; with a vellum that takes it (VR-22) the records index it
+# key column; with a vellum that takes it the records index it
 # (`keys_given`) instead of a key table of the list's own. `precision`
-# (`render_options()`): `"compact"` asks a vellum that can (VR-18) for
+# (`render_options()`): `"compact"` asks a vellum that can for
 # quantised coordinates; `"f32"`, or an older vellum, ships floats.
 .raster_display_list <- function(
   scene,
@@ -2456,7 +2453,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # The colour of each element-table row's mark, for the dots the runtime draws
-# in place of the exact marks above `max_marks` (VW-50). Sampling the mark PNG
+# in place of the exact marks above `max_marks`. Sampling the mark PNG
 # under each mark's centre, as the runtime otherwise does, reads back whichever
 # mark was painted last there: in a dense scatter drawn one colour group after
 # another, the last group's colour for nearly every mark. The display list
@@ -2465,16 +2462,16 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # a palette of `#rrggbbaa` strings and a bit-packed 1-based index per row, 0
 # where a row has no keyed mark or its fill is a gradient (the runtime samples
 # the pixel for those). The fill, or the stroke when the fill is transparent.
-# When some point mark is not a circle, `shape` (VW-58) is each row's point
+# When some point mark is not a circle, `shape` is each row's point
 # marker as 1 + vellum's shape code (0 circle, 1 square, 2 triangle, 3 diamond,
 # 4 plus, 5 cross, 6 triangle down, 7 star), bit-packed like `idx`, 0 where a
-# row is no point (the runtime draws a round dot there, as before); absent
+# row is no point (the runtime draws a round dot there); absent
 # when every point is a circle, so such a payload is unchanged. (The size
-# needs nothing: a marker's box is 2r wide whatever its shape.) `hollow`
-# (VW-63), present when some mark is stroke-only (a transparent fill), is 1 for
+# needs nothing: a marker's box is 2r wide whatever its shape.) `hollow`,
+# present when some mark is stroke-only (a transparent fill), is 1 for
 # such a row and 0 elsewhere, bit-packed: the runtime strokes that dot.
 # NULL at or under `max_marks` (the list itself ships) or without a vellum
-# whose list indexes the element keys (VR-22).
+# whose list indexes the element keys.
 .fallback_mark_colors <- function(scene, model, panels, max_marks, keys) {
   el <- model$elements
   if (!.display_list_keys_supported() || !length(keys) || is.null(el)) {
@@ -2533,7 +2530,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     shape[rk[own]] <- rs[own] + 1L
     out$shape <- .uint_column(shape, pack = TRUE)
   }
-  # Hollow marks (VW-63): a transparent fill under a visible stroke, as a
+  # Hollow marks: a transparent fill under a visible stroke, as a
   # hollow point shape draws. The runtime strokes those dots rather than
   # filling them with the stroke colour.
   hol <- clear(pt$fill) & !clear(pt$stroke)
@@ -2547,8 +2544,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 # One display-list column (`list(type, n, data | const | seq | rle)`) as an R
 # vector; the runtime's `dlColumn()` is the same in JS. Reads every form
-# `.uint_column()` writes, the bit-packed one (`bits`, VW-38) included
-# (VW-64).
+# `.uint_column()` writes, the bit-packed one (`bits`) included.
 .dl_col <- function(col) {
   n <- col$n
   if (!n) {
@@ -2573,7 +2569,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     return(if (k < 32L) as.integer(v) else v)
   }
   if (!is.null(col$step)) {
-    # Quantised coordinates (VR-18): lo + u * step, u of 1, 2 or 3 bytes.
+    # Quantised coordinates: lo + u * step, u of 1, 2 or 3 bytes.
     w <- switch(col$type, u8 = 1L, u16 = 2L, u24 = 3L)
     u <- colSums(matrix(as.integer(raw), nrow = w) * 256^(seq_len(w) - 1L))
     return(col$lo + u * col$step)
@@ -2598,7 +2594,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 }
 
 # The display list's key table: its own `keys`, after the element table's
-# keys (`given`) when its records index those (`keys_given`, VR-22).
+# keys (`given`) when its records index those (`keys_given`).
 .dl_key_table <- function(dl, given = NULL) {
   own <- if (is.list(dl$keys)) {
     # Integer keys: as text without scientific notation ("100000", not
@@ -2645,16 +2641,16 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # The panels whose keyed marks go into the mark layer: every panel that holds a
 # keyed mark, except the legends (their interactive swatches stay in the
 # furniture as real nodes). A legend panel is any name with a "legend" segment:
-# "legend", "legend-bottom" (a guide placed off the theme position, VW-84),
-# "legend-panel-1-2", and their cell / inset scoped forms ("cell-2-legend",
-# VP-222). NULL -- every keyed mark -- when the scene names no panels (a
+# "legend", "legend-bottom" (a guide placed off the theme position),
+# "legend-panel-1-2", and their cell / inset scoped forms ("cell-2-legend").
+# NULL -- every keyed mark -- when the scene names no panels (a
 # raw vellum scene) or a keyed mark sits outside every panel; the runtime then
 # lays the mark layer over the whole scene instead of into the pan groups.
 #
 # A scene with no keyed mark at all (a plot without tooltips or ids) has an
 # empty mark layer, but it still goes into the data panels' pan groups: the
 # runtime zooms by axis only when it does, and otherwise falls back to viewBox
-# zoom, which magnifies the axes, titles and legend with the marks (VW-94).
+# zoom, which magnifies the axes, titles and legend with the marks.
 .scene_panel_names <- function(model) {
   el <- model$elements
   keyed <- if (is.null(el$key)) logical(0) else !is.na(el$key)
@@ -2676,7 +2672,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # strip ("marginal-top", "cell-1-marginal-right") has no pan group: a keyed
 # mark there would leave the runtime no panel to place the mark layer in, and
 # the split render would lose axis zoom. Its marks stay furniture, like the
-# legend's swatches (VW-87). NULL when none is left.
+# legend's swatches. NULL when none is left.
 .mark_layer_panels <- function(nm) {
   nm <- nm[!grepl("(^|-)legend(-|$)", nm)]
   nm <- nm[!grepl("(^|-)marginal-(top|bottom|left|right)$", nm)]

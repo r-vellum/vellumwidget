@@ -19,13 +19,13 @@ export function axisZoomFeature(
   "setupAxisZoom" | "applyPanTransforms" | "retick"
 > {
   // The static tick-label groups scrapeAxisAnchors() assigned to a zoomed
-  // panel, and whether some panel was skipped (VW-92): then only those groups,
+  // panel, and whether some panel was skipped: then only those groups,
   // and the gridlines inside the zoomed panels, are hidden, so a skipped panel
   // keeps its static axes and grid.
   let matchedAxes: Element[] = [];
   let partial = false;
 
-  // --- axis-aware zoom (Phase 2, opt-in) ---
+  // --- axis-aware zoom ---
   // Decide whether this render can do axis-aware zoom, wire its DOM once, and hide
   // vellum's static axes/gridlines (which would go stale under a zoom that only
   // re-scales the data region). Gated to: opt-in on, SVG (not raster), and every
@@ -45,7 +45,7 @@ export function axisZoomFeature(
     ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
     if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
     // Raster mode zooms by axis only with the split render's mark layer inside
-    // the pan groups (VW-14); a single base image bakes the axes in.
+    // the pan groups; a single base image bakes the axes in.
     if (!ws.opts.axisZoom || (ws.rasterMode && ws.marksLayer !== "pans") || !ws.svgEl || !ws.vb0 || !ws.stage || !ws.panels.length) return;
     for (let i = 0; i < ws.panels.length; i++) {
       if (!axisRetickable(ws.panels[i].x) || !axisRetickable(ws.panels[i].y)) return;
@@ -56,7 +56,7 @@ export function axisZoomFeature(
     // also shear an aspect-locked graph. Fall back to plain viewBox zoom.
     if (!ws.svgEl.querySelector(AXIS_TEXT)) return;
     // A pannable group the scene model does not describe (a panel squeezed away
-    // upstream, VW-92) is skipped: it keeps its static view while the described
+    // upstream) is skipped: it keeps its static view while the described
     // panels zoom, rather than turning axis zoom off for the whole widget. (Polar
     // panels draw no pannable group.) So is a described panel with no pannable
     // group or no area.
@@ -104,7 +104,7 @@ export function axisZoomFeature(
     // The panel background leaves the pan group first (adoptFurniture), so the
     // order is background, re-ticked grid, marks -- inserted before the pan group
     // alone, the grid would sit under an opaque background that also scales with
-    // T (VW-17).
+    // T.
     for (let i = 0; i < ws.azPanels.length; i++) {
       const a = ws.azPanels[i];
       adoptFurniture(a);
@@ -123,7 +123,7 @@ export function axisZoomFeature(
     // current view, so the pan groups are transform-ready before the first gesture.
     applyPanTransforms();
     setupConstantMarks(); // fixed-size glyphs (default) + crisp strokes
-    setupConstantFurniture(); // the same for the unkeyed panel elements (VW-26)
+    setupConstantFurniture(); // the same for the unkeyed panel elements
     retick();
   }
 
@@ -137,7 +137,7 @@ export function axisZoomFeature(
       const m = ws.azPanels[i].mirror; // the above-marks layer zooms with the panel
       if (m) { m.setAttribute("transform", ws.fx.fmtPan(t)); setPanScaleVars(m, t); }
     }
-    // A marginal strip follows its panel along the axis it shares (VW-94).
+    // A marginal strip follows its panel along the axis it shares.
     for (let i = 0; i < margs.length; i++) {
       const t = ws.fx.azT(margs[i].a);
       const u: PanTransform = margs[i].axis === "x"
@@ -148,7 +148,7 @@ export function axisZoomFeature(
     }
   }
 
-  // The marginal strips of a marginal plot (VW-94): vellumplot draws each in
+  // The marginal strips of a marginal plot: vellumplot draws each in
   // its own clipped viewport ("marginal-top", "cell-1-marginal-right"), with
   // no pan group, sharing the x (top/bottom) or y (left/right) scale of the
   // panel in its scope ("cell-1-panel-1-1" for "cell-1-marginal-right"). Each
@@ -257,7 +257,7 @@ export function axisZoomFeature(
 
   // Once per render, after setupConstantMarks: the unkeyed elements of every
   // pan group (a reference rule, an annotation, an unkeyed layer), in the base
-  // svg and in the above-marks overlay (VW-21), get the constant-size treatment
+  // svg and in the above-marks overlay, get the constant-size treatment
   // the keyed marks have. Strokes stop thickening (non-scaling-stroke on each
   // shape: vector-effect is not inherited), an unkeyed glyph layer keeps its
   // pixel size, and text keeps its size anchored at its own position, so a
@@ -309,7 +309,7 @@ export function axisZoomFeature(
   // Counter-scale a text node about its anchor: T re-maps the anchor, the
   // inverse-scale vars cancel T's size change around it. The anchor is the
   // node's (x, y) through its own placement transform, composed over the whole
-  // list (vellum rotates a label with `matrix(...) rotate(a x y)`, VW-41), and
+  // list (vellum rotates a label with `matrix(...) rotate(a x y)`), and
   // that transform is carried after the counter-scale so the label keeps its
   // rotation. A transform this can't read leaves the node as is.
   function constantText(n: SVGElement): void {
@@ -333,7 +333,7 @@ export function axisZoomFeature(
   // an inline CSS transform can carry it forward instead of silently replacing
   // it. CSS needs comma-separated arguments and px units on lengths, neither of
   // which the SVG attribute grammar requires. The whole list is composed into
-  // one matrix, so a `matrix(...) rotate(...)` keeps its rotation (VW-41); a
+  // one matrix, so a `matrix(...) rotate(...)` keeps its rotation; a
   // translate-only list stays a px translate. "" when there is nothing to
   // carry (or nothing this can read).
   function transAsCss(node: Element): string {
@@ -380,7 +380,7 @@ export function axisZoomFeature(
     }
   }
 
-  // The static gridlines of one panel (VW-66): each role="grid" group inside it
+  // The static gridlines of one panel: each role="grid" group inside it
   // is one batch of axis-aligned segments, vertical ones along x and horizontal
   // ones along y. vellumplot draws them minor x, minor y, major x, major y
   // (`.draw_panel_bg()`), so of two groups along an axis the first is the minor
@@ -450,13 +450,13 @@ export function axisZoomFeature(
       const gname = groups[g].getAttribute("data-vellum-panel") || "";
       const isX = AXIS_X_RE.test(gname);
       // A secondary axis (vellumplot names it axis-x2-* / axis-y2-*): re-ticked
-      // through the transform its own static labels imply (VW-10b).
+      // through the transform its own static labels imply.
       const isSec = AXIS_SEC_RE.test(gname);
       const texts = groups[g].querySelectorAll("text");
       if (!texts.length) {
         // An axis whose labels all thinned away keeps its group (an axis
         // line, tick marks): match it to its panel by where its segments sit,
-        // so a partial zoom hides it with the panel's other axes (VW-106).
+        // so a partial zoom hides it with the panel's other axes.
         if (geometryPanel(groups[g], isX)) matchedAxes.push(groups[g]);
         continue;
       }
@@ -496,7 +496,7 @@ export function axisZoomFeature(
       matchedAxes.push(groups[g]);
       const t0 = texts[0];
       // Rotated tick labels (`axis.text.x = element_text(angle =)`) are re-drawn
-      // rotated about their anchor with vellum's own anchoring (VW-41).
+      // rotated about their anchor with vellum's own anchoring.
       const rot = rotationOf(t0);
       const anchor: AxisAnchor = {
         pos: isX ? first.y : first.x,
@@ -608,7 +608,7 @@ export function axisZoomFeature(
   // label anchors it was laid out beside: the nearest title on the labels' outer
   // side (left of "end"-anchored labels, right of "start"-anchored ones). A
   // re-tick whose labels outgrow the static ones moves the title out by the
-  // difference (VW-51), never past the canvas edge.
+  // difference, never past the canvas edge.
   function scrapeAxisTitles(): void {
     if (!ws.svgEl || !ws.vb0) return;
     const vb0 = ws.vb0;
@@ -696,7 +696,7 @@ export function axisZoomFeature(
     if (lab.title && lab.w0 !== undefined) lab.title.need = Math.max(lab.title.need, w - lab.w0);
   }
 
-  // The second step after the title shift (VW-59): when a y axis's re-ticked
+  // The second step after the title shift: when a y axis's re-ticked
   // labels outgrow the static ones by more than its title can move out (the
   // shift stops at the canvas edge), re-tick with one decimal fewer at a time,
   // a coarser step whose labels stay exact and distinct, until they fit, two
@@ -738,7 +738,7 @@ export function axisZoomFeature(
   // along the panel edge, which no zoom moves).
   function hideStaticAxes(): void {
     if (!ws.svgEl) return;
-    // (with a skipped panel, only what the zoomed panels own: VW-92)
+    // (with a skipped panel, only what the zoomed panels own)
     const grids: Element[] = [];
     const roots: ParentNode[] = partial ? ws.azPanels.map(function (a) { return a.outer; }) : [ws.svgEl];
     for (let r = 0; r < roots.length; r++) {
@@ -846,7 +846,7 @@ export function axisZoomFeature(
       if (!prev || tick.len > prev.len) byEdge[tick.edge] = tick;
     }
     // The bottom and left ticks are the primary axes'; the top and right ones
-    // the secondary axes' (vellumplot draws those since VP-362), used for a
+    // the secondary axes' (from a vellumplot that draws them), used for a
     // primary axis only when it drew none of its own.
     a.xTick = byEdge.bottom || byEdge.top || null;
     a.yTick = byEdge.left || byEdge.right || null;
@@ -934,7 +934,7 @@ export function axisZoomFeature(
     const t = ws.fx.azT(a);
     // At the unzoomed view the axes show the static render's own breaks and
     // labels, so the widget opens identical to the static plot; re-ticking
-    // starts with the first zoom (VW-66). (Nice ticks over the expanded native
+    // starts with the first zoom. (Nice ticks over the expanded native
     // range could add a break the static axis left out, e.g. 400 on a 0-398 axis.)
     const identity = Math.abs(t.sx - 1) < 1e-9 && Math.abs(t.sy - 1) < 1e-9 && Math.abs(t.tx) < 1e-6 && Math.abs(t.ty) < 1e-6;
     const ticks_: SVGLineElement[] = []; // tick marks go on top of every gridline

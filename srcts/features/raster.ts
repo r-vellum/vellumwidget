@@ -14,7 +14,7 @@ import { isZoomedIn, userToCanvas } from "../viewbox";
 import { createGLPainter, glHasPaths, glLastError, glStyleReadable, glUnsupported, GL_AUTO_MIN } from "./webgl";
 import type { GLPainter } from "./webgl";
 
-// Ids of the rings' panel clips (VW-48), unique across the page's widgets.
+// Ids of the rings' panel clips, unique across the page's widgets.
 let ringClipSeq = 0;
 
 export function rasterFeature(
@@ -24,7 +24,7 @@ export function rasterFeature(
   "ensureCanvas" | "clearPointData" | "sampleBaseRaster" | "drawPoints" | "clearGroup"
   | "drawSelFeedback" | "setHoverKeys" | "setHover" | "showMarksLayer" | "exportMarksImage" | "hideCanvas" | "glState"
 > {
-  // --- crisp-zoom canvas point layer (raster mode, Phase 6) ---
+  // --- crisp-zoom canvas point layer (raster mode) ---
   // Create the canvas once (sits above the base image, below the overlay rings).
   // `getContext` may be absent (jsdom / very old browsers) — then ctx stays null
   // and every draw is a no-op, leaving the faithful base image as the only layer.
@@ -54,11 +54,11 @@ export function rasterFeature(
   // pixel) and record centre + radius (from the index bbox). Done once per render,
   // asynchronously after the image decodes. Under heavy overplotting the centre
   // pixel belongs to whichever mark was painted last there, so above `max_marks`
-  // R ships each element's own colour (`colors`, VW-50) and the pixel is read
+  // R ships each element's own colour (`colors`) and the pixel is read
   // only for an element without one.
   function sampleBaseRaster(colors?: MarkColors | null): void {
     clearPointData();
-    // The display list (VW-15) carries every covered mark's exact geometry and
+    // The display list carries every covered mark's exact geometry and
     // paint, so there is nothing to read back from the pixels.
     if (ws.dl) { drawPoints(); return; }
     if (!ws.rasterMode || !ws.svgEl || !ws.vb0) return;
@@ -100,7 +100,7 @@ export function rasterFeature(
         const sy = Math.min(ih - 1, Math.max(0, Math.round(my)));
         const o = (sy * iw + sx) * 4;
         // A transparent centre is background, not a drawn mark -- unless R
-        // says the mark is hollow and knows its colour (VW-63).
+        // says the mark is hollow and knows its colour.
         const isHollow = !!(hollow && hollow[i] && known && known.pal[known.idx[i]]);
         if (data[o + 3] < 8 && !isHollow) continue;
         if (!isRoundMark(e.mark)) allRound = false;
@@ -127,7 +127,7 @@ export function rasterFeature(
     img.src = href;
   }
 
-  // The fallback dot colours (VW-50) as RGBA quads per palette entry (index 0,
+  // The fallback dot colours as RGBA quads per palette entry (index 0,
   // and any entry that isn't a hex colour, is null: sample the pixel) and the
   // per-element index; null when R sent none or it doesn't fit the elements.
   function markColorTable(colors: MarkColors | null | undefined, n: number): { pal: (number[] | null)[]; idx: ArrayLike<number> } | null {
@@ -140,7 +140,7 @@ export function rasterFeature(
     return { pal: pal, idx: idx };
   }
 
-  // The fallback dots' markers (VW-58): per element 1 + vellum's shape code,
+  // The fallback dots' markers: per element 1 + vellum's shape code,
   // 0 for none (a round dot); null when R sent none or it doesn't fit.
   function markShapes(colors: MarkColors | null | undefined, n: number): ArrayLike<number> | null {
     if (!colors || !colors.shape) return null;
@@ -148,7 +148,7 @@ export function rasterFeature(
     return s.length === n ? s : null;
   }
 
-  // The fallback dots' hollow flags (VW-63): per element 1 for a stroke-only
+  // The fallback dots' hollow flags: per element 1 for a stroke-only
   // mark; null when R sent none (no mark is hollow) or it doesn't fit.
   function markHollow(colors: MarkColors | null | undefined, n: number): ArrayLike<number> | null {
     if (!colors || !colors.hollow) return null;
@@ -172,10 +172,10 @@ export function rasterFeature(
   // (otherwise the faithful base image shows and the canvas is hidden). Points
   // outside the view are culled, so a deep zoom draws only a handful.
   //
-  // Under axis zoom (split render, VW-14) the svg frame stays at vb0 and each
+  // Under axis zoom (split render) the svg frame stays at vb0 and each
   // panel's marks move by their own T_i, so the points are drawn per panel:
   // through that panel's T and clipped to its fixed rect, never over the axes.
-  // `stateOnly`: only the marks' style state changed (VW-22), not the view.
+  // `stateOnly`: only the marks' style state changed, not the view.
   function drawPoints(stateOnly?: boolean): void {
     if (!ws.rasterMode || !ws.canvasEl || !ws.ctx || !ws.vb || !ws.vb0) return;
     if (ws.dl) {
@@ -210,7 +210,7 @@ export function rasterFeature(
     const cx = ws.ptCx, cy = ws.ptCy, rad = ws.ptRad, rgb = ws.ptRGB, n = ws.ptN;
     const shp = ws.ptShape && ws.ptShape.length === n ? ws.ptShape : null;
     const hol = ws.ptHollow && ws.ptHollow.length === n ? ws.ptHollow : null;
-    // Each dot in its own marker (VW-58): a circle without shapes, else the
+    // Each dot in its own marker: a circle without shapes, else the
     // shape the display list would draw (the line glyphs plus / cross
     // stroked, the rest filled), at the same radius: a marker's box is 2r
     // wide whatever its shape.
@@ -227,8 +227,8 @@ export function rasterFeature(
       } else {
         tracePoint(ctx, sh, px, py, rr);
       }
-      // Line glyphs (plus / cross) and hollow markers (a transparent fill,
-      // VW-63) are stroked; the rest filled.
+      // Line glyphs (plus / cross) and hollow markers (a transparent fill)
+      // are stroked; the rest filled.
       if (isLineGlyph(sh) || (hol && hol[i])) {
         ctx.strokeStyle = style;
         ctx.lineWidth = Math.max(1, rr / 4);
@@ -268,7 +268,7 @@ export function rasterFeature(
     }
     // ViewBox zoom (no axis zoom: raw scenes, polar and void panels) scales
     // the whole scene, glyphs included, as the SVG mode and the mark image do,
-    // so the dots grow with the view (VW-29). Constant-size glyphs
+    // so the dots grow with the view. Constant-size glyphs
     // (`zoomMarks`) are an axis-zoom rule, handled above.
     const rScale = Math.min(W / ws.vb.w, H / ws.vb.h);
     const x0 = ws.vb.x, y0 = ws.vb.y, x1 = ws.vb.x + ws.vb.w, y1 = ws.vb.y + ws.vb.h;
@@ -295,7 +295,7 @@ export function rasterFeature(
     return [c.width, c.height];
   }
 
-  // The exact mid-zoom tier (VW-15): redraw the display list's marks for the
+  // The exact mid-zoom tier: redraw the display list's marks for the
   // current view, with their own shape, fill, stroke, width, dash and alpha, in
   // the engine's paint order. Under axis zoom each record goes through its
   // panel's T_i and is clipped to that panel; its own clip rect applies too.
@@ -303,12 +303,12 @@ export function rasterFeature(
   // keep their width, like the SVG mode's non-scaling strokes. Consecutive
   // opaque points and rects of one paint are batched into one path.
   //
-  // Per-key style state (VW-22, ws.msFlags/msColor): a hidden key is skipped,
+  // Per-key style state (ws.msFlags/msColor): a hidden key is skipped,
   // a dimmed or muted one is drawn at the dim alpha, a recoloured one with
   // its condition colour. While any such state is active the canvas also
   // stands in for the mark PNG at the overview zoom, when the list is exact
   // (a flagged record exists only in the image, which can't be restyled).
-  // The WebGL painter (F-25), created on the first list it can draw; `glOff`
+  // The WebGL painter, created on the first list it can draw; `glOff`
   // once WebGL2 is missing or its context was lost (the canvas then paints).
   let glp: GLPainter | null = null, glOff = false;
   // The eligibility of the list last asked about. Keyed on the run images
@@ -383,11 +383,11 @@ export function rasterFeature(
       ? ws.azPanels.some(function (a) { const t = ws.fx.azT(a); return t.sx > 1.0001 || t.sy > 1.0001; })
       : isZoomedIn(vb, vb0);
     const styled = ws.msActive && !!ws.msFlags && !!ws.msColor;
-    // Runs composited with a blend mode (VW-32) blend with the furniture
+    // Runs with a blend mode blend with the furniture
     // beneath, which the mark PNG (blended against a transparent page) can't
     // show: the canvas stands in for it at the overview zoom too.
     const blending = dl.exact && !!dl.runImgs && dl.blendRuns;
-    // A selection whose marks a non-member partly covers (VW-53): the
+    // A selection whose marks a non-member partly covers: the
     // canvas draws them above it, standing in for the image (which can't
     // reorder its pixels) at the overview zoom too.
     const raising = dl.exact && !!ws.fx.raiseOrder(dl);
@@ -395,7 +395,7 @@ export function rasterFeature(
     // .MAX_FLAGGED_RUNS runs, or an older vellum) keeps the mark image, which
     // alone holds the flagged marks. The canvas then redraws only the records
     // painted after every flagged one, so paint order holds: a label layer
-    // over points keeps its labels (VW-75). With none after them the scaled
+    // over points keeps its labels. With none after them the scaled
     // image is the whole view.
     if (!(zoomed || (styled && dl.exact) || blending || raising) || !dl.n || (!dl.exact && dl.above >= dl.n)) {
       glLast = "image shown";
@@ -459,7 +459,7 @@ export function rasterFeature(
       drawList(dl, settled, stateOnly);
       return;
     }
-    // Blend runs (VW-32): each is drawn on a canvas of its own stacked over
+    // Blend runs: each is drawn on a canvas of its own stacked over
     // the marks before it, with the run's CSS mix-blend-mode, so it blends
     // with the furniture and the marks beneath as in SVG mode; the marks
     // after it go on the next canvas up. The stage isolates the blending.
@@ -485,7 +485,7 @@ export function rasterFeature(
     hideLayers(used);
   }
 
-  // The stacked canvases for blend runs (VW-32), created on demand right
+  // The stacked canvases for blend runs, created on demand right
   // above the marks canvas (under the above-marks furniture), in order.
   const layers: HTMLCanvasElement[] = [];
   function blendLayer(k: number): HTMLCanvasElement | null {
@@ -521,14 +521,14 @@ export function rasterFeature(
   // `base` is the stroke scale (canvas px per scene px of stroke width).
   //
   // One rule for the mid (canvas) and detail (SVG node) tiers, matching the
-  // SVG mode (VW-29): under axis zoom, glyphs keep their pixel size (unless
+  // SVG mode: under axis zoom, glyphs keep their pixel size (unless
   // zoomMarks = "scale") and strokes their width, as the constant-size glyphs
   // and non-scaling strokes do; under viewBox zoom the whole scene scales,
   // glyph radii and stroke widths with it, as the detail tier's nodes (and
   // the SVG mode's) do in the zoomed viewBox.
   // `cst[p]`: panel p is axis-zoomed with constant-size marks at a scale
   // other than 1, so a flagged run's text and glyphs are drawn at their
-  // pixel size there (VW-35); `kx`/`ky` are canvas px per scene px at the
+  // pixel size there; `kx`/`ky` are canvas px per scene px at the
   // full view.
   interface ListLayout { aff: Affine[]; gs: number[]; pclip: (number[] | null)[]; base: number; cst: boolean[]; kx: number; ky: number; }
   function listLayout(dl: DisplayList, W: number, H: number): ListLayout {
@@ -563,7 +563,7 @@ export function rasterFeature(
   // `L`, with the per-key style state when `styled`. Shared by the on-screen
   // canvas and the export image.
   //
-  // A run with a blend mode (VW-32) is drawn on a fresh layer from `sink`
+  // A run with a blend mode is drawn on a fresh layer from `sink`
   // composited with that mode, and the records after it on another fresh
   // layer composited normally. Without a sink it is drawn onto `ctx` with the
   // mode as its composite operation (it then blends with `ctx` alone).
@@ -574,7 +574,7 @@ export function rasterFeature(
     ctx.clearRect(0, 0, W, H);
     const flags = styled ? ws.msFlags! : null, recol = styled ? ws.msColor! : null, pal = ws.msPalette;
     const dimA = ws.msDimAlpha, am = styled ? ws.msAlpha : null, apal = ws.msAlphaPal;
-    // Opacity groups (display list v2, VW-23): a group's records are drawn
+    // Opacity groups (display list v2): a group's records are drawn
     // into a layer of their own, composited onto its parent at the group's
     // alpha when the group ends, as the engine composites an isolated group.
     // `tgt` is where records currently draw: the canvas or the open layer.
@@ -641,13 +641,13 @@ export function rasterFeature(
       tgt.save();
       curState = -1; curPaint = -1; curAlpha = 1; tgt.globalAlpha = 1;
     };
-    // A flagged run (VW-30) as its raster, in the scene px frame, through
+    // A flagged run as its raster, in the scene px frame, through
     // the transform of each panel holding its marks and clipped to the
     // panel's fixed rect (as the mark image's <use> in each pan group), or
     // once through the view's. Under axis zoom, the run's marks in a panel
     // without a transform of its own (no axis-zoom entry, or no panel) are
     // drawn untransformed, as the exact records there are, clipped to their
-    // boxes so the image's other panels don't show through twice (VW-34).
+    // boxes so the image's other panels don't show through twice.
     const runImgs = dl.runImgs;
     const drawnRun: boolean[] = [];
     const runPanels: Record<number, boolean>[] = [];
@@ -665,7 +665,7 @@ export function rasterFeature(
     // The image holds every panel's part of the run: in panel p it is
     // clipped to the panel's fixed rect and to the panel's own area mapped
     // through its transform, so a pan past the panel's data does not bring
-    // a neighbouring panel's part into view (VW-36). Null when they don't meet.
+    // a neighbouring panel's part into view. Null when they don't meet.
     const ownClip = function (p: number): number[] | null {
       const pc = pclip[p], A = aff[p];
       const nm = dl.panels[p - 1];
@@ -679,7 +679,7 @@ export function rasterFeature(
     };
     let op = ""; // a blend mode drawn straight onto ctx (no sink)
     // Run r's PNG through A, after `clip` (which also sets the composite
-    // operation) -- or, with a patch (VW-37, runStyle.ts runPatch), the PNG
+    // operation) -- or, with a patch (runStyle.ts runPatch), the PNG
     // with the patch's boxes cleared (on a scratch layer), then the patch's
     // re-rendered run inside those boxes.
     const paintRun = function (r: number, A: Affine, clip: (x: CanvasRenderingContext2D) => void, patch: RunPatch | null): void {
@@ -715,7 +715,7 @@ export function rasterFeature(
         ctx.restore();
       }
     };
-    // A run taken apart for zoomed panel p (VW-35, runStyle.ts runSplit):
+    // A run taken apart for zoomed panel p (runStyle.ts runSplit):
     // the rest of the run scaled through the panel's transform, then each
     // constant-size mark's cell at its anchor (mapped through the transform)
     // with its offsets unscaled, all clipped to `c`.
@@ -740,7 +740,7 @@ export function rasterFeature(
       ctx.restore();
     };
     const drawRun = function (r: number): void {
-      // its PNG, patched with the state of its marks (VW-37)
+      // its PNG, patched with the state of its marks
       const patch = ws.fx.runPatch(r);
       const one = function (A: Affine, pc: number[] | null, boxes?: number[]): void {
         paintRun(r, A, function (x: CanvasRenderingContext2D): void {
@@ -764,7 +764,7 @@ export function rasterFeature(
           if (!hosted[p]) continue;
           const c = ownClip(p);
           if (!c) continue;
-          // a zoomed panel: the run's text and glyphs at constant size (VW-35)
+          // a zoomed panel: the run's text and glyphs at constant size
           const sp = L.cst[p] ? ws.fx.runSplit(r) : null;
           if (sp) drawSplit(r, sp, p, c); else one(aff[p], c);
         }
@@ -773,7 +773,7 @@ export function rasterFeature(
     };
     let curGroup = 0;
     tgt.save();
-    // Selected marks after the rest of their segment (VW-53, raise.ts).
+    // Selected marks after the rest of their segment (raise.ts).
     const ord = ws.fx.raiseOrder(dl);
     for (let q = 0; q < dl.n; q++) {
       const i = ord ? ord[q] : q;
@@ -806,14 +806,14 @@ export function rasterFeature(
         continue;
       }
       // flagged (not reproducible here), or beneath a flagged mark while the
-      // list is inexact (VW-75): the image draws it
+      // list is inexact: the image draws it
       if (dlLeft(dl, i)) continue;
       let ov = 0, alpha = 1;
       if (flags) {
         const k = dl.key[i], f = flags[k];
         if (f & MS_HIDDEN) continue;
         // As the CSS: a condition's dim wins over the legend mute.
-        // An alpha condition's own opacity, else the theme dim (VW-52).
+        // An alpha condition's own opacity, else the theme dim.
         if (f & MS_DIM) alpha = am && am[k] ? apal[am[k] - 1] : dimA;
         else if (f & MS_MUTED) alpha = MUTED_ALPHA;
         ov = recol![k];
@@ -894,7 +894,7 @@ export function rasterFeature(
   // one, composited with `mode` ("normal" or a CSS blend mode), or null.
   interface LayerSink { next: (mode: string) => CanvasRenderingContext2D | null }
 
-  // The marks as currently drawn, for export (VW-25): the display list
+  // The marks as currently drawn, for export: the display list
   // redrawn at export resolution over the svg's current frame, with the
   // per-key state (condition colours, dimming, filters, legend hide/mute),
   // as a PNG data URI and the frame rect it covers. `scale` is output px per
@@ -903,7 +903,7 @@ export function rasterFeature(
   // records that exist only in the image) or there is no 2D canvas: the
   // exporter then keeps the mark PNG.
   //
-  // With blend runs (VW-32) the redraw is split into stacked images like the
+  // With blend runs the redraw is split into stacked images like the
   // screen's canvases: `href` holds the marks up to the first blend run, and
   // `layers` the rest in order, each with its blend mode, for the exporter to
   // stack with mix-blend-mode.
@@ -985,7 +985,7 @@ export function rasterFeature(
 
   // A ring marking element `k`'s bbox, or null if it has no geometry. Drawn in the
   // overlay's viewBox space; `non-scaling-stroke` keeps it crisp under zoom.
-  // A constant-size mark under axis zoom (VW-42) is ringed where it is drawn,
+  // A constant-size mark under axis zoom is ringed where it is drawn,
   // at its pixel size: an ellipse whose radii undo the panel's scale, so it is
   // a circle of the 1x radius on screen.
   function ringFor(k: string, cls: string): SVGElement | null {
@@ -1012,8 +1012,8 @@ export function rasterFeature(
     return c;
   }
 
-  // The clip that keeps a ring inside its mark's panel under axis zoom
-  // (VW-48), as the panel's clip keeps the mark: the panel's fixed rect taken
+  // The clip that keeps a ring inside its mark's panel under axis zoom,
+  // as the panel's clip keeps the mark: the panel's fixed rect taken
   // back through T to the ring's own (scene) coordinates, which a ring has
   // both under the single-panel overlay viewBox and inside azOverlayWrap's
   // per-panel transform. One <clipPath> per panel per redraw, kept in `g`
@@ -1042,7 +1042,7 @@ export function rasterFeature(
     return (made[i] = "url(#" + id + ")");
   }
 
-  // Rings for `keys` into `g`, each clipped to its panel (VW-48).
+  // Rings for `keys` into `g`, each clipped to its panel.
   function drawRings(g: SVGGElement, keys: string[], cls: string): void {
     const made: Record<number, string> = {};
     for (let i = 0; i < keys.length; i++) {
@@ -1085,7 +1085,7 @@ export function rasterFeature(
     // (except in the detail tier, whose visible marks are real nodes).
     if (ws.fx.ringMode()) {
       drawHovFeedback(keys);
-      // A hover-driven condition/filter still reacts, on the canvas (VW-22).
+      // A hover-driven condition/filter still reacts, on the canvas.
       if (ws.dl && hoverDriven()) { ws.lastHoverKeys = keys; ws.fx.reevaluateInteractions(); }
       return;
     }

@@ -1,4 +1,4 @@
-// Path records as a triangle mesh for the WebGL painter (F-29, phase B).
+// Path records as a triangle mesh for the WebGL painter.
 //
 // A path's fill is triangulated once, here, in scene px (earcut; its rings
 // nested into outer rings and holes by containment, which serves both the

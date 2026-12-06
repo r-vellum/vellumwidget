@@ -1,4 +1,4 @@
-# Shiny input handler (VW-85).
+# Shiny input handler.
 #
 # Shiny decodes an input with `jsonlite::fromJSON(simplifyVector = FALSE)` and,
 # without a handler, unlists only a top-level array. So the widget's object

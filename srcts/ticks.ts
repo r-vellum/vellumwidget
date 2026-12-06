@@ -180,7 +180,7 @@ export const TZ_OFFSETS: number[] = (function () {
 })();
 // `off` is the axis's UTC offset at its first break; `tz`, when set, is an IANA
 // zone that reproduces every static label, so each tick gets its own offset
-// (VW-10c: a DST change inside the view no longer shifts labels by an hour).
+// (so a DST change inside the view shifts no label by an hour).
 export interface TimeFormatInfo { fmt: string | null; off: number; tz?: string; }
 export const timeFmtCache: WeakMap<AxisScale, TimeFormatInfo> = new WeakMap();
 
@@ -454,18 +454,18 @@ export function minorBreaks(b: number[]): number[] {
 //  - discrete / binned / other transforms: vellumplot's own breaks that are still
 //    in view, with their labels (categories don't re-tick, they re-position);
 //  - date / datetime: calendar steps (timeTicks), or the static breaks under
-//    a labeller no known format matches (VW-102);
+//    a labeller no known format matches;
 //  - log10: decades + subdivisions (logTicks), labelled like the static axis;
 //  - linear / reverse / sqrt: nice 1-2-5 steps in data space (niceTicks).
 // A numeric labeller the re-ticker can't reproduce keeps the static breaks,
-// or unlabelled re-ticks when none is in view (VW-100, VW-104).
+// or unlabelled re-ticks when none is in view.
 export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tick[] {
   if (!(hi > lo)) return [];
   const statics = function (): Tick[] { return staticTicks(ax, lo, hi); };
   if (ax.type === "discrete" || ax.type === "binned") return statics();
   if (ax.time_unit === "day" || ax.time_unit === "second") {
     // A date labeller no known format reproduces keeps the static ticks, as
-    // a numeric one does (VW-102); zoomed in between two of them, calendar
+    // a numeric one does; zoomed in between two of them, calendar
     // re-ticks in a format for their step (a date stays a date).
     if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
       const s = statics();
@@ -475,8 +475,8 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   }
   if (ax.transform === "log10") {
     const lt = logTicks(lo, hi, n), t = lt.ticks;
-    // A labeller the re-ticker can't reproduce keeps the static ticks (VW-100),
-    // and between two of them unlabelled gridlines (VW-104).
+    // A labeller the re-ticker can't reproduce keeps the static ticks,
+    // and between two of them unlabelled gridlines.
     const f = labelFormat(ax);
     if (f === null) return staticsOrBare(statics(), t);
     // Decades/subdivisions read like R's format(); a deep-zoom linear fallback
@@ -499,13 +499,13 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     }
     let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
     // Integer-coded breaks under a word ("Q1", "Week 3") stay on whole
-    // numbers: "Q2.5" is no label the plot could have shown (VW-100).
+    // numbers: "Q2.5" is no label the plot could have shown.
     if (f.intOnly && !(step >= 1)) {
       ticks = [];
       for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
       step = 1;
     }
-    // A currency labeller writes cents once a value has any (VW-103), as
+    // A currency labeller writes cents once a value has any, as
     // scales::label_currency() does: "CHF 3.20", not "CHF 3.2". Not under a
     // scale ("$2.2M", "EUR 30.2k"): its decimals are millions, not cents.
     const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
@@ -514,9 +514,9 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   return statics();
 }
 
-// The static ticks of an axis whose labeller the re-ticker can't reproduce
-// (VW-100); when none is in view (a zoom between two of them), the re-ticked
-// positions as unlabelled ticks and gridlines (VW-104), so the panel keeps
+// The static ticks of an axis whose labeller the re-ticker can't reproduce;
+// when none is in view (a zoom between two of them), the re-ticked
+// positions as unlabelled ticks and gridlines, so the panel keeps
 // its grid. No label: a number the plot's labeller never wrote (85 on an axis
 // labelled x + 1900) would misread the data.
 function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
@@ -524,7 +524,7 @@ function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
   return ticks.map(function (t) { return { n: t.n, label: "" }; });
 }
 
-// --- custom labellers (VW-100) ---
+// --- custom labellers ---
 // How a continuous axis's static labels write their break values: a number
 // times `mult` (100 for a percent labeller), with thousands commas and at
 // least `minDec` decimals, between a prefix and a suffix shared by every
@@ -535,7 +535,7 @@ function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
 // ("$3") or a suffix ("3 kg") is a quantity and re-ticks freely. The default
 // labels are the plain case.
 // `currency`: a currency symbol ("$", "\u20ac", "US$") or a three-letter
-// code ("CHF ", " EUR") in the prefix or suffix (VW-103): a quantity, not a
+// code ("CHF ", " EUR") in the prefix or suffix: a quantity, not a
 // count, re-ticked with cents.
 export interface LabelFormat {
   prefix: string; suffix: string; comma: boolean; mult: number;
@@ -651,7 +651,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   // 2.20462) on breaks 10, 20, 30 writes 22, 44, 66, which reads as exactly
   // 2.2, and every decimal re-tick would be 0.2% off. Such labels prove a
   // whole-number multiplier (a percent, x 60) or a power of ten ("2k" for
-  // 2000), never a fractional one (VW-105).
+  // 2000), never a fractional one.
   if (mult !== 1 && wholeLabels) {
     const p10 = Math.log10(Math.abs(mult));
     if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
@@ -710,7 +710,7 @@ function decorate(s: string, f: LabelFormat): string {
 }
 
 // The linear ticks for the visible native range [lo, hi] with labels of at
-// most `dec` decimals (VW-59): the finest 1/2/5 x 10^-dec step that leaves at
+// most `dec` decimals: the finest 1/2/5 x 10^-dec step that leaves at
 // least two ticks in view (and not more than 2n), so the labels stay exact and
 // distinct, only coarser. Null when the axis is not a plain linear one, or no
 // such step leaves two ticks.
@@ -718,7 +718,7 @@ export function axisTicksAtDecimals(ax: AxisScale, lo: number, hi: number, n: nu
   if (!(hi > lo) || dec < 0 || ax.type === "discrete" || ax.type === "binned") return null;
   if (ax.time_unit === "day" || ax.time_unit === "second" || !NICE_TRANSFORMS[ax.transform]) return null;
   // Plain labels only: a labeller's decimals count in its own units, and one
-  // the re-ticker can't reproduce keeps its static ticks (VW-100).
+  // the re-ticker can't reproduce keeps its static ticks.
   const f = labelFormat(ax);
   if (f !== PLAIN_FORMAT) return null;
   const sq = ax.transform === "sqrt";
@@ -749,7 +749,7 @@ export function labelDecimals(labels: string[]): number {
   return dec;
 }
 
-// --- secondary axes (VW-10b) ---
+// --- secondary axes ---
 // Parse a secondary axis's static labels as numbers, keeping any decoration
 // shared by every label (a unit prefix/suffix such as "$" or " km", thousands
 // commas). Null when any label is not a plain decorated number.

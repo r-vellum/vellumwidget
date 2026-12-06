@@ -4,10 +4,9 @@
 // `data-key` (its datum's identity); the R side ships a `scene_model()` element
 // table (key -> tooltip / hover-group / device-px bbox). This runtime wires the
 // interactions onto that, entirely in the browser (no Shiny, no round-trip):
-//   Phase 3: hover -> tooltip, hover -> highlight, click -> select.
-//   Phase 4: nearest-mark hover snap, rectangular brush -> select, pan/zoom via
-//            the SVG viewBox, and an on-hover toolbar (reset, zoom-to-selection,
-//            save SVG/PNG, fullscreen).
+//   hover -> tooltip, hover -> highlight, click -> select; nearest-mark hover
+//   snap, rectangular brush -> select, pan/zoom via the SVG viewBox, and an
+//   on-hover toolbar (reset, zoom-to-selection, save SVG/PNG, fullscreen).
 // Element bboxes live in the SVG's viewBox coordinate space (device px), so the
 // same coordinates drive rendering, brushing, and nearest-mark queries.
 
@@ -114,7 +113,7 @@ HTMLWidgets.widget({
         hovering: function () { return ws.hovering; },
         brushKeysIn: ws.fx.brushKeysIn,
         indexSize: function () { return ws.spatialIndex ? ws.spatialIndex.numItems : 0; },
-        // True-geometry picking (WI-3): whether the payload carried geometry, and
+        // True-geometry picking: whether the payload carried geometry, and
         // the exact distance to one key, so the suite can assert the ranking that
         // the bbox distance would get wrong.
         haveGeometry: function () { return ws.haveGeometry; },
@@ -127,7 +126,7 @@ HTMLWidgets.widget({
         },
         largeDim: function () { return ws.largeDim; },
         rasterMode: function () { return ws.rasterMode; },
-        // Animation playback (VW-55): state, play/pause, seek to a frame.
+        // Animation playback: state, play/pause, seek to a frame.
         animState: ws.fx.animState,
         animPlay: ws.fx.animPlay,
         animSeek: ws.fx.animSeek,
@@ -137,7 +136,7 @@ HTMLWidgets.widget({
         keyIds: function (keys: string[]) { return Array.from(ws.fx.keyIds(keys)); },
         markTier: function () { return ws.markTier; },
         glState: ws.fx.glState,
-        // The GL painter's pure parts (F-25): eligibility, instances, colours.
+        // The GL painter's pure parts: eligibility, instances, colours.
         glUnsupported: glUnsupported,
         glInstances: glInstances,
         glColors: glColors,
@@ -198,7 +197,7 @@ HTMLWidgets.widget({
             w: parseFloat(ws.intervalEl.getAttribute("width") || "NaN"), h: parseFloat(ws.intervalEl.getAttribute("height") || "NaN")
           };
         },
-        // every band rect (several when a band spans axis-zoomed panels, VW-83)
+        // every band rect (several when a band spans axis-zoomed panels)
         intervalBands: function () {
           const els = (ws.intervalEl ? [ws.intervalEl] : []).concat(ws.intervalExtra);
           return els.filter((e) => !!e.parentNode).map((e) => ({

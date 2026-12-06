@@ -20,7 +20,7 @@ let clipSeq = 0;
 
 export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | "resize" | "panelClip"> {
   // The clip-path value that confines a copy of a whole-scene image in panel
-  // `name`'s pan group to that panel's own area (VW-36). The pan group is
+  // `name`'s pan group to that panel's own area. The pan group is
   // transformed by the panel's T, and a userSpaceOnUse clip on an element
   // inside it is read in the pan group's (scene) space, so the panel's own
   // clip -- on its outer group, in the same scene space -- trims the image
@@ -63,13 +63,13 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     return (clipMade[name] = "url(#" + id + ")");
   }
 
-  // Split render (VW-14): place the keyed-mark PNG under the SVG furniture. The
+  // Split render: place the keyed-mark PNG under the SVG furniture. The
   // image is defined once and drawn by a <use> in each listed panel's pan group,
   // so axis zoom moves it with that panel's T and the panel's clip trims it to
   // the panel; the furniture (axes, gridlines, legend, text) stays real SVG.
   // When a listed panel has no pan group (or none are listed: a raw vellum
-  // scene), one image goes over the whole scene instead, like the old base image.
-  // The furniture vellum painted after the marks (VW-21) as an overlay svg in
+  // scene), one image goes over the whole scene instead.
+  // The furniture vellum painted after the marks as an overlay svg in
   // the stage, above the marks canvas. Its ids are made page-unique (both
   // layers come from one scene, so they share vellum's id prefix) and it is
   // hidden from assistive technology (the base svg carries the title/desc).
@@ -164,8 +164,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     setRoot("--vellumwidget-tip-fg", s.tipFg);
     setRoot("--vellumwidget-tip-fontsize", s.tipFontSize);
     setRoot("--vellumwidget-tip-maxwidth", s.tipMaxWidth);
-    // Feedback ink from the plot's own background, whatever the OS scheme
-    // (VW-20): dark ink on a light panel, light ink on a dark one (theme_dark).
+    // Feedback ink from the plot's own background, whatever the OS scheme:
+    // dark ink on a light panel, light ink on a dark one (theme_dark).
     // A user selectedColor / crosshair colour still wins (it sets the outer var).
     const bg = ws.svgEl ? sceneBackgrounds(ws.svgEl) : { panel: null, plot: null };
     const panelBg = bg.panel || bg.plot, plotBg = bg.plot || bg.panel;
@@ -226,11 +226,11 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.el.addEventListener("keydown", ws.fx.onKey);
   }
 
-  // The mixed tier (VW-30): with a vellum that renders the display list's
+  // The mixed tier: with a vellum that renders the display list's
   // flagged marks as their own rasters (one per run in paint order), the list
   // is drawn in full anyway -- the exact records on the canvas or as detail
   // nodes, each run as its image where it falls in paint order -- so one
-  // flagged mark no longer keeps every mark on the PNG. Until the images have
+  // flagged mark does not keep every mark on the PNG. Until the images have
   // loaded (or when they don't match the list) nothing changes: the list
   // stays inexact and the mark PNG is kept, as with an older vellum.
   function loadFlagged(f: FlaggedLayer): void {
@@ -246,7 +246,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       im.onload = function () {
         if (--left > 0 || ws.dl !== dl) return;
         if (attachRuns(dl, imgs, hrefs, Number(f.width), Number(f.height))) {
-          ws.fx.restyleRuns(); // state active before the runs loaded (VW-33)
+          ws.fx.restyleRuns(); // state active before the runs loaded
           ws.fx.drawPoints();
           ws.fx.scheduleTier();
         }
@@ -256,7 +256,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     }
   }
 
-  // Add `vals` to `into[key]`, keeping each value once (X-15).
+  // Add `vals` to `into[key]`, keeping each value once.
   function unionInto(into: Record<string, string[]>, key: string, vals: string[]): void {
     const cur = into[key];
     if (!cur) { into[key] = vals.slice(); return; }
@@ -268,24 +268,24 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
   function renderValue(x: Payload) {
     ws.opts = Object.assign(
       // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
-      // zoom are on unless the payload overrides them. (as_widget() no longer
-      // exposes these as flags; the defaults live here.)
+      // zoom are on unless the payload overrides them. (as_widget() does not
+      // expose these as flags; the defaults live here.)
       { tooltip: true, hover: true, select: true, brush: true, lasso: true, zoom: true, toolbar: true, nearest: true, a11y: true, selectMode: "multiple", hoverMode: "closest", crosshair: false, navigator: false, axisZoom: true, zoomMarks: "fixed", maxZoom: DEFAULT_MAX_ZOOM },
       x.options || {}
     );
     // An animated SVG has no interaction index, so wheel/pinch zoom, pan and the
     // brush/lasso drags only magnify or box a moving picture, and with no toolbar
-    // there was no way back (VW-70). They are off; the page scrolls over it.
+    // there would be no way back. They are off; the page scrolls over it.
     if (ws.opts.animated) { ws.opts.zoom = false; ws.opts.brush = false; ws.opts.lasso = false; }
-    // A widget sized from its scene follows the svg's height (VW-69). Not a
+    // A widget sized from its scene follows the svg's height. Not a
     // Shiny output, where the output's own height (vellumwidgetOutput()) is the
     // layout; a static widget on a Shiny page still fits.
     const shinyOutput = ws.el.classList.contains("html-widget-output") || ws.el.classList.contains("shiny-bound-output");
     ws.el.classList.toggle("vellumwidget-fit", !!ws.opts.fitHeight && !shinyOutput);
     ws.elements = normalizeElements(x.elements);
-    // The marks-only display list (raster mode, VW-15): the covered marks ship
+    // The marks-only display list (raster mode): the covered marks ship
     // without bboxes, which are derived here from their exact geometry.
-    // Its records may index the element table's keys (VR-22).
+    // Its records may index the element table's keys.
     ws.dl = x.options && x.options.raster && x.displayList
       ? decodeDisplayList(x.displayList, ws.elements.map((e) => e.key))
       : null;
@@ -301,11 +301,11 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.joinOf = {};
     // A composition (hconcat(), vconcat(), wrap_plots()): its panels name
     // their cell. Only there does a mark's `join` stand for its data_id
-    // outside the widget (VW-74); a lone plot's joins (facet keys, graph
+    // outside the widget; a lone plot's joins (facet keys, graph
     // nodes, flow branches) stay internal to filter_by(). A plot drawn as a
-    // mark scopes its panels as "mark-<m>" (vellumplot R-16) and its keys
+    // mark scopes its panels as "mark-<m>" and its keys
     // too, so its joins speak for it as well; but only "cell-<k>" cells make
-    // the inputs carry element keys (VW-91).
+    // the inputs carry element keys.
     ws.composition = ws.panels.some((p) => p.cell != null);
     ws.cellComposition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
     ws.byJoin = {};
@@ -325,7 +325,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.neighbourExpand = null;
     ws.legendIndex = {};
     ws.legendSwatch = {};
-    ws.fx.cancelLegendClick(); // a pending swatch toggle belongs to the old render (VW-89)
+    ws.fx.cancelLegendClick(); // a pending swatch toggle belongs to the old render
     ws.legendBeforeClick = null;
     ws.legendOff = {};
     ws.hiddenKeySet = {};
@@ -362,7 +362,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       if (e.legend_for != null) (ws.legendSwatch[e.legend_for] = ws.legendSwatch[e.legend_for] || []).push(e.key);
       // A composition cell's element carries its cross-view id (`join`, the
       // data_id without the cell's key prefix): crosstalk, the bus and
-      // vw_select()/vw_filter() speak in those ids (VW-74).
+      // vw_select()/vw_filter() speak in those ids.
       const cj = ws.composition && e.join != null;
       if (e.join != null) ws.joinOf[e.key] = e.join;
       if (cj) {
@@ -383,7 +383,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
         if (ws.composition) for (let r = 0; r < e.row_joins.length; r++) own(e.row_joins[r]);
         unionInto(ws.rowJoinsOf, e.key, e.row_joins);
       }
-      // The data ids this widget draws (VW-77): a mark's id, or a multi-row
+      // The data ids this widget draws: a mark's id, or a multi-row
       // mark's rows; never a legend swatch.
       if (e.legend_for == null) {
         const rows = (ws.composition && e.row_joins) || e.row_keys;
@@ -466,7 +466,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
         if (w && h) ws.vb0 = { x: 0, y: 0, w: w, h: h };
       }
       ws.vb = ws.vb0 ? { x: ws.vb0.x, y: ws.vb0.y, w: ws.vb0.w, h: ws.vb0.h } : null;
-      ws.cellViews = {}; ws.activeCell = null; // per-cell zoom starts over (VW-18)
+      ws.cellViews = {}; ws.activeCell = null; // per-cell zoom starts over
       // Reset any dim/feedback left by a prior render, then arm this render's
       // hover path and (re)build the spatial index over the new elements.
       ws.fx.hideHighlightOverlay(); // also empties the overlay (removes old feedback groups)
@@ -494,14 +494,14 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       } else {
         ws.fx.clearPointData();
       }
-      // After the canvas, so the above-marks layer stacks over it (VW-21).
+      // After the canvas, so the above-marks layer stacks over it.
       if (ws.rasterMode && ws.marksLayer && x.above) ws.aboveEl = placeAbove(x.above);
       ws.fx.buildSpatialIndex();
       ws.fx.buildGeometry(x.geometry);
       ws.fx.buildHoverAxis();
       wire(ws.svgEl);
       ws.fx.buildToolbar();
-      ws.fx.buildAnimControls(); // play/pause + scrubber for an animated SVG (VW-55); no-op otherwise
+      ws.fx.buildAnimControls(); // play/pause + scrubber for an animated SVG; no-op otherwise
       ws.fx.buildNavigator();
       ws.fx.buildColorbar();
       ws.fx.setupInteractions(); // index the declarative interaction block (conditions/…)

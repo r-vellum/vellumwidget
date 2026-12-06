@@ -11,7 +11,7 @@ export function zoomViewBox(vb: ViewBox, factor: number, cx: number, cy: number)
   return { x: cx - (cx - vb.x) / factor, y: cy - (cy - vb.y) / factor, w, h };
 }
 
-// --- maximum zoom (VW-44) ---
+// --- maximum zoom ---
 // The zoom is capped per axis at `maxZoom` times the original view: past ~100x
 // the scene's own 0.01 px coordinate grid (SVG mode) and the display list's
 // compact columns (raster mode) are off by more than half a screen pixel, and
@@ -94,7 +94,7 @@ export function userToCanvas(vb: ViewBox, cw: number, ch: number, x: number, y: 
   return { px: ((x - vb.x) / vb.w) * cw, py: ((y - vb.y) / vb.h) * ch };
 }
 
-// --- axis-aware zoom (Phase 2): scale only the pannable panel, not the viewBox ---
+// --- axis-aware zoom: scale only the pannable panel, not the viewBox ---
 // Under axis_zoom the base SVG viewBox is held fixed at `vb0` (so the axes, titles
 // and legend never move) and the data region is scaled by an affine T instead. T
 // is exactly the transform the viewBox WOULD have applied to the whole scene: it

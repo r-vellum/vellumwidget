@@ -1,4 +1,4 @@
-// Playback controls for an animated widget (VW-55).
+// Playback controls for an animated widget.
 //
 // An animation widget embeds the animated SVG from vellumplot::anim_save(): each
 // frame is a `<g class="<p>-vf">` shown by one shared CSS `steps()` keyframe
@@ -14,9 +14,9 @@
 // prefers-reduced-motion the widget starts paused on the still frame; pressing
 // play still plays it (the user asked for it).
 //
-// The bar sits below the plot, in its own row, so it never covers the plot
-// (VW-60). `options.autoplay = false` starts paused on the first frame and
-// `options.loop = false` plays once and stops on the last frame (VW-61); the
+// The bar sits below the plot, in its own row, so it never covers the plot.
+// `options.autoplay = false` starts paused on the first frame and
+// `options.loop = false` plays once and stops on the last frame; the
 // SVG on its own (no JavaScript) still loops.
 
 import { cssEscape } from "../css";
@@ -328,7 +328,7 @@ export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls
     range.addEventListener("input", function () { if (range) seek(parseInt(range.value, 10) || 0); });
     bar.appendChild(btn);
     bar.appendChild(range);
-    // Below the plot, not over it (VW-60): a row of its own after the stage.
+    // Below the plot, not over it: a row of its own after the stage.
     ws.el.appendChild(bar);
 
     frame = info.still;
@@ -340,7 +340,7 @@ export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls
       syncRange(frame);
       syncButton();
     } else if (ws.opts.autoplay === false) {
-      // Start paused on the first frame (VW-61).
+      // Start paused on the first frame.
       frame = 0;
       ws.el.classList.add("vellumwidget-anim-paused");
       showFrame(frame);

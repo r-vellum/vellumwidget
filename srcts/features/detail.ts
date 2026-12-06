@@ -1,11 +1,11 @@
-// The detail tier (VW-16): when a raster-mode view is zoomed in until only a
+// The detail tier: when a raster-mode view is zoomed in until only a
 // few thousand marks are visible, the visible marks become real keyed SVG nodes
 // (built from the display list, inside each panel's pan group), so hover,
 // selection, conditions, filters and keyboard focus work exactly as in SVG
 // mode. Zooming back out past the exit threshold returns to the canvas.
 //
 // Three tiers (ws.markTier): "overview" (the mark PNG), "mid" (the exact
-// canvas, VW-15) and "detail" (SVG nodes). The swap happens when the view
+// canvas) and "detail" (SVG nodes). The swap happens when the view
 // settles (SETTLE_MS without a view change), never per wheel tick, and with
 // hysteresis: enter below `detailMarks` visible marks, leave above 1.5x that.
 
@@ -66,7 +66,7 @@ export function detailFeature(
     const vb = ws.vb!;
     for (let i = 0; i < dl.n; i++) {
       // The record's box (not just its centre), so a big mark only partly
-      // in view -- a bar, a disc, a polygon -- is still built (VW-23).
+      // in view -- a bar, a disc, a polygon -- is still built.
       let x0 = dl.bx0[i], x1 = dl.bx1[i], y0 = dl.by0[i], y1 = dl.by1[i];
       const t = dl.panel[i] <= np ? T[dl.panel[i]] : null;
       if (t) {
@@ -114,7 +114,7 @@ export function detailFeature(
     return [c, null];
   }
 
-  // Display list v2 (VW-23) paint servers and clips for the detail nodes:
+  // Display list v2 paint servers and clips for the detail nodes:
   // gradients and clip-path chains are defined once per build in a <defs>
   // (removed with the nodes), with page-unique ids.
   let defsSeq = 0;
@@ -315,7 +315,7 @@ export function detailFeature(
       }
       return st.length ? st[st.length - 1].el : root;
     };
-    // Flagged runs (VW-30): each run's raster is defined once and drawn by a
+    // Flagged runs: each run's raster is defined once and drawn by a
     // <use> in each panel group it has marks in, where the run starts in
     // paint order (after closing any open opacity chain: the image carries
     // its groups). Its marks get a transparent stand-in node from their
@@ -328,7 +328,7 @@ export function detailFeature(
     // root <use> shows the whole image, so it is placed once per run, and
     // when some panel does have a pan group (its own <use> draws the image's
     // part there) it is clipped to the boxes of the run's root-drawn marks,
-    // so no mark is drawn twice (VW-34).
+    // so no mark is drawn twice.
     const runIds: Record<number, string> = {};
     const placed: Record<string, boolean> = {};
     const panHost: boolean[] = [false];
@@ -356,7 +356,7 @@ export function detailFeature(
       D.el.appendChild(cp);
       return id;
     };
-    // Constant-size flagged marks (VW-35): in an axis-zoomed panel a run is
+    // Constant-size flagged marks: in an axis-zoomed panel a run is
     // taken apart (runStyle.ts runSplit). The rest of it is the run's PNG
     // with the constant marks' boxes masked out (plus, inside them, the rest
     // re-rendered from its SVG), scaled by the pan group; each constant mark
@@ -396,7 +396,7 @@ export function detailFeature(
       }
     };
     // Run r's PNG with a patch's boxes masked out, then its re-rendered run
-    // clipped to them (VW-37), into `g`; `tag` keeps the mask and clip ids of
+    // clipped to them, into `g`; `tag` keeps the mask and clip ids of
     // a split run's rest apart from a whole run's patch.
     const patchInto = function (g: Element, r: number, R: RunPatch, tag: string): void {
       const u = document.createElementNS(SVGNS, "use");
@@ -474,7 +474,7 @@ export function detailFeature(
       if (cp0) usedSplit = true;
       const sp = cp0 ? ws.fx.runSplit(r) : null;
       if (sp) { placeSplit(p, r, sp); return; }
-      // its PNG, patched with the state of its marks (VW-37)
+      // its PNG, patched with the state of its marks
       const patch = ws.fx.runPatch(r);
       let u: Element;
       if (patch) {
@@ -498,7 +498,7 @@ export function detailFeature(
         u.setAttribute("class", "vellumwidget-detail-run");
         u.setAttribute("href", "#" + runIds[r]);
       }
-      // A run with a blend mode (VW-32) blends with what the panel group
+      // A run with a blend mode blends with what the panel group
       // (isolated by its clip) already holds: furniture and earlier nodes,
       // as the blended group does in SVG mode.
       const mode = dl.runBlend ? dl.runBlend[r - 1] : "normal";
@@ -507,7 +507,7 @@ export function detailFeature(
         const cid = rootClip(r);
         if (cid) u.setAttribute("clip-path", "url(#" + cid + ")");
       } else {
-        // the run's part in this panel only, wherever a pan takes it (VW-36)
+        // the run's part in this panel only, wherever a pan takes it
         const cp = ws.fx.panelClip(dl.panels[p - 1]);
         if (cp) u.setAttribute("clip-path", cp);
       }
@@ -564,7 +564,7 @@ export function detailFeature(
     ws.calib = null;
     ws.hoverSig = "";
     // The nodes replace the image and the canvas.
-    ws.fx.hideCanvas(); // and its blend layers (VW-32)
+    ws.fx.hideCanvas(); // and its blend layers
     ws.fx.showMarksLayer(false);
     ws.fx.clearGroup(ws.selGroup);
     ws.fx.clearGroup(ws.hovGroup);

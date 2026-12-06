@@ -4,14 +4,14 @@
 import { busJoin, busLeave, busPublish, getCrosstalk, watchRemoval } from "../linking";
 import type { WidgetFns, WidgetState } from "../state";
 
-// Broadcast ids (VW-76): page-unique, so a selection sent over both the bus
+// Broadcast ids: page-unique, so a selection sent over both the bus
 // and crosstalk reaches a member of both as one message.
 let msgSeq = 0;
 function nextMsg(): string {
   return "vw" + (++msgSeq);
 }
 
-// The last broadcast id each channel group has carried (VW-81), page-wide
+// The last broadcast id each channel group has carried, page-wide
 // like the bus: a widget on both channels relays a selection that reached
 // it on one onto the other, unless that one has carried it already. So a
 // selection crosses each channel once, and a bus-only or crosstalk-only
@@ -35,7 +35,7 @@ export function selectionFeature(
   // (the selection set) so re-setting the same value is a server no-op.
   // Every input carries the ":vellumwidget.input" type, whose R handler
   // (R/shiny-input.R) turns the payload's arrays of scalars into vectors:
-  // Shiny itself would leave `interval$x` or `keys` a list (VW-85).
+  // Shiny itself would leave `interval$x` or `keys` a list.
   function shinyInput(event: string, value: unknown, opts?: { priority?: string }): void {
     const hw = HTMLWidgets as unknown as { shinyMode?: boolean };
     const sh = (window as unknown as {
@@ -49,14 +49,14 @@ export function selectionFeature(
   // --- selection (+ linking) ---
   function refreshSelected(): void {
     ws.selRev++;
-    // Selected marks above the rest of their layer (VW-53): nodes move here;
+    // Selected marks above the rest of their layer: nodes move here;
     // the canvas tiers draw in the raised order (raiseOrder()) when the
     // mark state below redraws them.
     ws.fx.raiseSelected();
     if (ws.fx.ringMode()) {
       ws.fx.drawSelFeedback();
-      // Conditions and filters go to the canvas's per-key mark state
-      // (VW-22); scale binds work under the split render's axis zoom (VW-14).
+      // Conditions and filters go to the canvas's per-key mark state;
+      // scale binds work under the split render's axis zoom.
       ws.fx.reevaluateInteractions();
       return;
     }
@@ -71,14 +71,14 @@ export function selectionFeature(
 
   // A legend swatch (`legend_for`, keys "legend:<aes>:<value>") is not data:
   // clicking it selects its series and styles the swatch, but its own key
-  // never leaves the widget (VW-73).
+  // never leaves the widget.
   function isSwatch(k: string): boolean {
     const m = ws.meta[k];
     return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
   }
 
   // A mark's data id outside the widget: in a composition its join (the
-  // data_id without the cell's key prefix, VW-74), else its key. A lone
+  // data_id without the cell's key prefix), else its key. A lone
   // plot's joins (facet keys, graph nodes, flow branches) never leave it.
   function dataId(k: string): string {
     const j = ws.composition ? ws.joinOf[k] : undefined;
@@ -92,9 +92,9 @@ export function selectionFeature(
   }
 
   // The data keys a selection stands for when it leaves the widget: the
-  // selected keys without legend swatches (VW-73), each as its data id (the
-  // join in a composition, VW-74), and each multi-row mark (a line series) as
-  // the rows it draws (X-15), so a linked table or scatter sees the whole
+  // selected keys without legend swatches, each as its data id (the
+  // join in a composition), and each multi-row mark (a line series) as
+  // the rows it draws, so a linked table or scatter sees the whole
   // series, not only its first row. Such a mark's own key is a series key,
   // not a row (vellumplot's "<first row>\u241fs<layer>"), so it never goes
   // out itself.
@@ -117,8 +117,8 @@ export function selectionFeature(
 
   // Incoming keys (a linked view, crosstalk, vw_select()) as this widget's
   // marks: an element key as itself, a data id as every mark carrying it
-  // (each composition cell's, VW-74), plus every multi-row mark that draws
-  // that row (X-15), so selecting row r3 elsewhere selects the line through it.
+  // (each composition cell's), plus every multi-row mark that draws
+  // that row, so selecting row r3 elsewhere selects the line through it.
   function markKeys(keys: string[]): string[] {
     const out: string[] = [];
     const seen: Record<string, boolean> = {};
@@ -137,15 +137,15 @@ export function selectionFeature(
 
   // Publish the current selection to linked views (own bus + crosstalk). Called
   // only from local mutations. Shiny, the bus and crosstalk all get the same
-  // data keys (`dataKeys()`): no legend swatch (VW-73), a line as its rows.
+  // data keys (`dataKeys()`): no legend swatch, a line as its rows.
   // Bus and crosstalk carry one id per broadcast, so a peer on both hears it
-  // once (VW-76); the sender takes it as heard, so a relay never brings it back.
+  // once; the sender takes it as heard, so a relay never brings it back.
   function broadcast(): void {
     const keys = dataKeys(selectedKeys());
     const msg = nextMsg();
     ws.linkedMsg = msg;
     // both channels carry it before either delivers, so a peer on both never
-    // relays it onto the one this widget is about to send it on (VW-81)
+    // relays it onto the one this widget is about to send it on
     if (ws.group) carriedBus[ws.group] = msg;
     if (ws.ctSel && ws.ctGroup) carriedCt[ws.ctGroup] = msg;
     if (ws.group) busPublish(ws.group, ws.selfToken, keys, msg);
@@ -187,13 +187,13 @@ export function selectionFeature(
   // A selection arriving from a linked view (`via` the bus or crosstalk) —
   // apply it and surface it to Shiny so the server sees this widget's true
   // current selection regardless of source. Shiny hears the data keys that
-  // arrived and that this widget draws (a mark's id or a line's row, VW-77;
-  // never a swatch key, VW-73), not the series keys they selected here. A
+  // arrived and that this widget draws (a mark's id or a line's row;
+  // never a swatch key), not the series keys they selected here. A
   // widget on both the bus and crosstalk gets a vellumwidget peer's broadcast
-  // on each: `msg`, the broadcast's id, lets the second copy go (VW-76).
+  // on each: `msg`, the broadcast's id, lets the second copy go.
   // It is never sent back on the channel it came by; a widget on both relays
   // it, keys unchanged, onto the other one unless that channel has carried
-  // `msg` already (VW-81). Every copy has the same id, so each widget applies
+  // `msg` already. Every copy has the same id, so each widget applies
   // it once and the relays stop. `raw` is the value as it came (null or
   // undefined for a crosstalk clear), relayed as such: a clear stays a clear
   // in the next crosstalk group, not an empty selection.
@@ -230,18 +230,18 @@ export function selectionFeature(
   // Cross-filter (display tier): hide keyed elements whose key is not in the
   // shown set. `null` clears the filter (show everything). Legend swatches
   // (`legend_for`) are not data: their keys are never in a crosstalk or
-  // vw_filter() set, so they stay put (VW-67). Legend hide/mute keeps working
+  // vw_filter() set, so they stay put. Legend hide/mute keeps working
   // on them through its own sets. A swatch whose whole series is filtered out
   // is dimmed and inert (`emptySwatchSet`): hovering or clicking it is a no-op.
   // A multi-row mark (a line series, keyed by its first row) stays while any
-  // row it draws is shown (X-15). In a composition a mark is matched by its
-  // join, the data_id without the cell's key prefix, as crosstalk sends it
-  // (VW-74); an element key matches too. `byKey` (filter_by(), whose show set
+  // row it draws is shown. In a composition a mark is matched by its
+  // join, the data_id without the cell's key prefix, as crosstalk sends it;
+  // an element key matches too. `byKey` (filter_by(), whose show set
   // lists element keys, not rows) turns the row and join matching off.
   //
   // Raster mode without a display list (above `max_marks`, or an older vellum)
   // can't take marks off its image, so a filter there changes nothing: the
-  // marks stay visible and pickable, as filter_by() leaves them (VW-71),
+  // marks stay visible and pickable, as filter_by() leaves them,
   // rather than drawn but dead to the pointer.
   function applyFilter(showKeys: string[] | null, byKey?: boolean): void {
     ws.calib = null; // the set of measurable (non-inert) marks changed
@@ -306,7 +306,7 @@ export function selectionFeature(
   // Join the linking channels for this widget's groups. Called on every render:
   // a render that changes `group` or `crosstalk` leaves the old channel before
   // joining the new one, so the widget never publishes to one group while still
-  // listening on another (VW-5).
+  // listening on another.
   function setupLinking(): void {
     const g = ws.group;
     if (ws.joinedGroup !== g) {
@@ -335,7 +335,7 @@ export function selectionFeature(
           // A sender that isn't a vellumwidget (a DT table, a plain handle)
           // sends no id: crosstalk hands every handle the same event object,
           // so the first widget to hear it names it, and the rest (and any
-          // bus copy relayed from it, VW-81) share that id.
+          // bus copy relayed from it) share that id.
           if (e.vellumwidgetMsg == null) e.vellumwidgetMsg = nextMsg();
           carriedCt[ctg] = e.vellumwidgetMsg;
           applyLinkedSelection(e.value, e.vellumwidgetMsg, "ct");

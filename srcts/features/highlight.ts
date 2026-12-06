@@ -10,7 +10,7 @@ export function highlightFeature(
   WidgetFns,
   "elementsForKey" | "addClassForKeys" | "clearClass" | "linkedKeys"
 > {
-  // --- highlight / tooltip (Phase 3) ---
+  // --- highlight / tooltip ---
   // Nodes are cached per render (built in renderValue), so a hover/select that
   // touches many keys is O(keys) map lookups instead of a `querySelectorAll`
   // per key — the main per-interaction cost at large N. The DOM is static after
@@ -78,7 +78,7 @@ export function highlightFeature(
   // graph node drives its neighbourhood. Otherwise a mark projects by its
   // `hover_group`, else just itself. Inert keys (hidden by a filter or the
   // legend) are left out, so a partly filtered series only touches its visible
-  // marks (VW-67); `k` itself always stays.
+  // marks; `k` itself always stays.
   function linkedKeys(k: string): string[] {
     const ks = projection(k);
     let inert = false;

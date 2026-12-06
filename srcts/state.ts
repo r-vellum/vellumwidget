@@ -1,5 +1,5 @@
-// The widget's shared mutable state: everything the factory closure used to
-// hold in local variables, now one object the feature modules take.
+// The widget's shared mutable state: one object, created per widget, that the
+// feature modules take.
 
 import type { BoundDomain } from "./binds";
 import type { DisplayList } from "./dlist";
@@ -41,42 +41,42 @@ export interface WidgetState {
   // Click-to-source (from inspect_source()): rows per grob id, read on click.
   provenance: Provenance | null;
   condTagElems: Record<string, string[]>;
-  // VW-46: per tag, each tagged key's own `if_false` colour (aligned with
+  // Per tag, each tagged key's own `if_false` colour (aligned with
   // `condTagElems[tag]`, null where it has none), or null when no key has one.
   condTagVals: Record<string, (string | null)[] | null>;
   filtSelElems: Record<string, string[]>; // filter selection -> keys of its target view
   joinOf: Record<string, string>; // key -> cross-view join id (compositions)
-  // VW-74: a composition (its panels name their cell): only then do joins
+  // A composition (its panels name their cell): only then do joins
   // speak for the marks to crosstalk, the bus, vw_select() and Shiny.
   composition: boolean;
-  // VW-91: a composition of cells ("cell-<k>"), not just a plot drawing
+  // A composition of cells ("cell-<k>"), not just a plot drawing
   // another plot as a mark ("mark-<m>"): only then do `_click` and `_brush`
   // carry the marks' own keys (`element`, `elements`) to tell cells apart.
   cellComposition: boolean;
-  byJoin: Record<string, string[]>; // join id -> the element keys carrying it (compositions, VW-74)
-  // VW-77: the data ids the widget draws (a mark's join, else its key; a
+  byJoin: Record<string, string[]>; // join id -> the element keys carrying it (compositions)
+  // The data ids the widget draws (a mark's join, else its key; a
   // multi-row mark's row joins, else its row keys), legend swatches aside.
   dataIds: Record<string, boolean>;
-  // VW-76: the id of the last linked selection applied, so the same message
+  // The id of the last linked selection applied, so the same message
   // arriving over both the bus and crosstalk is applied once.
   linkedMsg: string | null;
-  // X-15: row key -> the keys of the multi-row marks (line, path, polygon
+  // Row key -> the keys of the multi-row marks (line, path, polygon
   // series) that draw that row, from their `row_keys`. Empty without any.
   rowOwners: Record<string, string[]>;
-  // X-15: key -> the row keys (and the rows' joins) of every element with
+  // Key -> the row keys (and the rows' joins) of every element with
   // that key that ships them, unioned, so element order never matters.
   rowKeysOf: Record<string, string[]>;
   rowJoinsOf: Record<string, string[]>;
   lastHoverKeys: string[];
   // What the last full pointer-hover pass drew: the hover mode, the primary key
   // and the highlighted set, joined. A move that resolves to the same signature
-  // only re-places the tooltip (VW-4). Emptied whenever anything else could have
+  // only re-places the tooltip. Emptied whenever anything else could have
   // changed the drawn hover (a clear, a render, a view change, a keyboard hover).
   hoverSig: string;
   // True while any hover feedback may be on screen; clearHover is a no-op when
   // false, so moving through empty space doesn't re-clear an idle plot.
   hovering: boolean;
-  // Hover calibration cache (VW-3): one client->scene fit per data panel, in
+  // Hover calibration cache: one client->scene fit per data panel, in
   // svg-local px, valid for the svg box size it was measured at. Dropped on a
   // render, a view change, a resize, or a legend/filter change.
   calib: CalibCache | null;
@@ -97,18 +97,18 @@ export interface WidgetState {
   legendIndex: Record<string, string[]>; // series key -> member element keys
   legendSwatch: Record<string, string[]>; // series key -> its legend swatch element keys
   legendOff: Record<string, boolean>; // series toggled off via a legend-click (hide/mute)
-  // VW-89: a swatch's single click waits out the double-click window before
+  // A swatch's single click waits out the double-click window before
   // toggling, so a double-click isolates without first hiding the series.
   legendClickTimer: ReturnType<typeof setTimeout> | null; // the pending single-click toggle
   legendClickSeries: string | null; // the series that toggle is for
   legendBeforeClick: Record<string, boolean> | null; // legendOff as the double-click's first click found it
   hiddenKeySet: Record<string, boolean>; // member keys currently hidden (legendClick="hide")
   filteredKeySet: Record<string, boolean>; // keys hidden by a cross-filter (crosstalk / vw_filter)
-  emptySwatchSet: Record<string, boolean>; // legend swatches whose whole series a cross-filter hides (VW-67): dimmed and inert
+  emptySwatchSet: Record<string, boolean>; // legend swatches whose whole series a cross-filter hides: dimmed and inert
   elements: ElemMeta[];
   panels: PanelInfo[]; // cartesian data panels with scale descriptors (data-space mapping)
   selected: Record<string, boolean>;
-  selRev: number; // bumped whenever the selection is re-applied (VW-53 caches by it)
+  selRev: number; // bumped whenever the selection is re-applied (the raise order is cached by it)
   nodesByKey: Record<string, Element[]>; // key -> SVG nodes (built once per render)
   hoverRAF: number; // rAF handle throttling the nearest-mark scan
   // Spatial index over element bboxes (built once per render), so nearest-mark
@@ -117,7 +117,7 @@ export interface WidgetState {
   // pure scans when absent (0 bboxed elements).
   spatialIndex: Flatbush | null;
   indexToElem: number[]; // flatbush item id -> index into `elements`
-  // True geometry per key (WI-3), when the payload carries it. The R-tree over
+  // True geometry per key, when the payload carries it. The R-tree over
   // boxes still does the shortlisting -- a bbox distance is never greater than
   // the true distance, so nothing within range is missed -- and these rank the
   // shortlist exactly. Empty when the payload has no `geometry` block (an older
@@ -143,40 +143,40 @@ export interface WidgetState {
   // DOM nodes. Hover/click/brush resolve against the spatial index and draw
   // feedback rings into two overlay groups instead of toggling classes on marks.
   rasterMode: boolean;
-  // Split render (VW-14): where the mark-layer image went -- "pans" (one <use>
+  // Split render: where the mark-layer image went -- "pans" (one <use>
   // per panel pan group, so axis zoom carries it), "root" (one image over the
   // whole scene), or null (no split: the base image carries marks and furniture).
   marksLayer: "pans" | "root" | null;
-  // Paint-order split (VW-21): the furniture vellum painted after the marks,
+  // Paint-order split: the furniture vellum painted after the marks,
   // an overlay svg above the marks canvas (pointer-events: none). Its pan
   // groups mirror the base svg's transforms; null when nothing is above.
   aboveEl: SVGSVGElement | null;
-  // The decoded marks-only display list (VW-15), or null when none shipped.
+  // The decoded marks-only display list, or null when none shipped.
   dl: DisplayList | null;
-  // The raster mark tier (VW-16): the mark PNG ("overview"), the exact canvas
+  // The raster mark tier: the mark PNG ("overview"), the exact canvas
   // ("mid") or real keyed SVG nodes for the visible marks ("detail").
   markTier: "overview" | "mid" | "detail";
-  // Per-mark style state for the node-less raster tiers (VW-22,
-  // features/markState.ts), indexed by display-list key id.
+  // Per-mark style state for the node-less raster tiers
+  // (features/markState.ts), indexed by display-list key id.
   msFlags: Uint8Array | null;
   msColor: Uint32Array | null;
   msCond: Uint32Array | null;
   msPalette: string[];
-  // VW-52: per key, 0 or 1 + an index into msAlphaPal: the opacity of a key
+  // Per key, 0 or 1 + an index into msAlphaPal: the opacity of a key
   // dimmed by an alpha condition's if_false (MS_DIM; 0 = the theme dim).
   msAlpha: Uint16Array | null;
   msAlphaPal: number[];
   msActive: boolean; // any mark dimmed, recoloured, muted or hidden
   msDimAlpha: number;
-  msRev: number; // bumped whenever the mark state above changes (the GL painter's colour cache, F-25)
-  // The flagged runs' SVGs (VW-33, payload$flagged$svg), restyled into images
+  msRev: number; // bumped whenever the mark state above changes (the GL painter's colour cache)
+  // The flagged runs' SVGs (payload$flagged$svg), restyled into images
   // by features/runStyle.ts; null without them.
   runSvg: string[] | null;
   detailGroups: SVGGElement[]; // the detail tier's node groups (one per pan group)
   detailKeys: string[]; // the keys materialised in the detail tier
   selGroup: SVGGElement | null; // persistent selection rings
   hovGroup: SVGGElement | null; // transient hover ring(s)
-  // Crisp-zoom canvas (Phase 6): when the view is zoomed in, the base image would
+  // Crisp-zoom canvas: when the view is zoomed in, the base image would
   // upscale and blur, so the points are redrawn crisp on this canvas from data
   // sampled off the base raster (centre + radius from the index bbox, colour from
   // the rendered pixel). Falls back to image-only when no 2D context is available.
@@ -186,8 +186,8 @@ export interface WidgetState {
   ptCy: Float64Array | null;
   ptRad: Float64Array | null; // sampled point radii (viewBox units)
   ptRGB: Uint8Array | null; // packed [r,g,b,a, r,g,b,a, …] per sampled point
-  ptShape: Uint8Array | null; // per sampled point its marker (vellum's shape code, 0 = circle; VW-58), or null: all round
-  ptHollow: Uint8Array | null; // per sampled point 1 when it is stroke-only (a transparent fill; VW-63), or null: none
+  ptShape: Uint8Array | null; // per sampled point its marker (vellum's shape code, 0 = circle), or null: all round
+  ptHollow: Uint8Array | null; // per sampled point 1 when it is stroke-only (a transparent fill), or null: none
   ptN: number; // number of sampled (drawable) points
   ptAllRound: boolean; // every sampled point is a round mark (the canvas draws it exactly)
   opts: Options;
@@ -196,7 +196,7 @@ export interface WidgetState {
   tableEl: HTMLElement | null; // hidden data-table fallback
   focusables: { key: string; node: Element }[]; // roving-tabindex marks, in draw order
   focusIdx: number; // index into focusables of the currently-focused mark, or -1
-  focusHold: boolean; // marks are being moved (VW-57): their focus / blur handlers stand down
+  focusHold: boolean; // marks are being moved: their focus / blur handlers stand down
   vb0: ViewBox | null; // original viewBox (for reset)
   vb: ViewBox | null; // current viewBox
   // Axis-aware zoom (opt-in). When active, applyViewBox scales `panGroup` by T
@@ -223,14 +223,14 @@ export interface WidgetState {
   scaleBinds: Record<string, BoundDomain>;
   scaleBoundBy: Record<string, string>;
   bindGuard: boolean;
-  // Per-cell zoom (VW-18): with binds in a composition each cell keeps its own
+  // Per-cell zoom: with binds in a composition each cell keeps its own
   // view. `vb` is the active cell's; the others park theirs here by cell id.
   cellViews: Record<string, ViewBox>;
   activeCell: string | null;
   intervalEl: SVGRectElement | null; // the persistent brush band (in crosshairLayer)
   intervalBand: Bbox | null; // that band in scene (device-px) coords
   // Further band rects when the band spans several axis-zoomed panels, one per
-  // panel through its own transform (VW-83); `intervalEl` is the first.
+  // panel through its own transform; `intervalEl` is the first.
   intervalExtra: SVGRectElement[];
   // The band's per-panel parts (scene coords, each in its panel's frame) when
   // several panels share the brush; null when one owns it.

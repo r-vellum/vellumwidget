@@ -14,17 +14,17 @@ export const OVERLAY_MARK_CAP = 2000;
 // pile of long lines whose boxes all contain the cursor). Well above the
 // number of marks that overlap one cursor position in practice.
 export const PICK_CANDIDATES = 256;
-// Exact mid-zoom canvas (VW-15): above this many marks in view, redrawing
+// Exact mid-zoom canvas: above this many marks in view, redrawing
 // them every wheel tick costs more than a frame (500k points: ~200 ms), so
 // during a gesture the scaled mark image stands in and the exact redraw waits
 // for the zoom to settle (SETTLE_MS without another view change).
 export const LIVE_DRAW_MAX = 50000;
 export const SETTLE_MS = 120;
-// VW-89: a legend swatch's single click waits this long (ms) for a second
+// A legend swatch's single click waits this long (ms) for a second
 // click before it toggles the series, so a double-click isolates it without
 // first hiding it (plotly defers its legend click the same way).
 export const LEGEND_DBLCLICK_MS = 300;
-// The default maximum zoom (VW-44, `render_options(max_zoom =)`): at 100x one
+// The default maximum zoom (`render_options(max_zoom =)`): at 100x one
 // step of vellum's 0.01 px SVG coordinate grid, and the display list's compact
 // coordinates' 0.005 px error bound doubled, is one screen pixel, so a mark is
 // still drawn within half a pixel of where it belongs. Past that, zooming only
@@ -42,12 +42,12 @@ export const TIP_MULTI_CAP = 30;
 export const MODE_ICON: Record<string, string> = { brush: "▭", lasso: "◌", pan: "✋" };
 export const MODE_LABEL: Record<string, string> = { brush: "brush-select", lasso: "lasso-select", pan: "pan" };
 // A flagged run's marks in a panel with no transform of its own are clipped
-// to their record boxes, grown by this many scene px for antialiasing (VW-34).
+// to their record boxes, grown by this many scene px for antialiasing.
 export const RUN_BOX_PAD = 2;
 // vellumplot's static axis groups: "axis-x-<col>" / "axis-y-<row>" (and the
-// secondary "axis-x2-*" / "axis-y2-*"), scoped by composition cell or inset
-// since VP-204 ("cell-2-axis-x-3", "cell-2-inset-1-axis-y-2"). Match both, so
-// an older vellumplot's unscoped names still work.
+// secondary "axis-x2-*" / "axis-y2-*"), scoped by composition cell or inset in
+// a newer vellumplot ("cell-2-axis-x-3", "cell-2-inset-1-axis-y-2"). Match
+// both, so an older vellumplot's unscoped names still work.
 export const AXIS_GROUPS =
   '[data-vellum-panel^="axis-x"], [data-vellum-panel^="axis-y"], ' +
   '[data-vellum-panel*="-axis-x"], [data-vellum-panel*="-axis-y"]';

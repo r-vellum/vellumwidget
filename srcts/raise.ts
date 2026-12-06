@@ -1,4 +1,4 @@
-// Raising selected marks above the rest of their layer (VW-53): the pure
+// Raising selected marks above the rest of their layer: the pure
 // paint-order part for the canvas tiers.
 //
 // The display list is in paint order, but it does not say which layer a

@@ -113,7 +113,7 @@ export function columnTolerance(sorted: number[] | Float64Array): number {
   return isFinite(minGap) ? minGap / 2 : 1;
 }
 
-// --- connected marks under a brush (VW-19) ---
+// --- connected marks under a brush ---
 // A connected mark (a line, area or path drawn as one keyed element spanning a
 // data range) is a whole series, not a datum. A brush that covers only part of it
 // must not select it: the selected style restrokes the mark itself, so a partly

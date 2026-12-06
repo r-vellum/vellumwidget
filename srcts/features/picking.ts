@@ -58,7 +58,7 @@ export function pickingFeature(
     const xs = asColumn<number>(g.x);
     const ys = asColumn<number>(g.y);
     if (xs.length !== ys.length) return;
-    // The keys the display list draws exactly ship no vertices (VW-49): their
+    // The keys the display list draws exactly ship no vertices: their
     // shapes are appended from its path records after the block's own.
     const fromList = g.dl === 1 && ws.dl ? listGeometry(keys) : null;
     if (!keys.length && !fromList) return;
@@ -144,10 +144,10 @@ export function pickingFeature(
     return at;
   }
 
-  // --- constant-size marks under axis zoom (VW-42) ---
+  // --- constant-size marks under axis zoom ---
   // A text or point-glyph mark in an axis-zoomed panel keeps its pixel size
-  // (SVG mode's counter-scale, VW-26; raster mode's records and split runs,
-  // VW-29/VW-35): T maps its anchor, and its extent around the anchor stays
+  // (SVG mode's counter-scale; raster mode's records and split
+  // runs): T maps its anchor, and its extent around the anchor stays
   // as at 1x. In the scene frame the pointer is mapped into (T⁻¹ of the
   // screen), that is the record box shrunk about the anchor by T's scale.
   // Returns that box with the scale, or null when the mark scales with T
@@ -215,7 +215,7 @@ export function pickingFeature(
   // which is reconstructed here rather than shipped as a centre per point.
   function distToElem(x: number, y: number, e: ElemMeta): number {
     // A constant-size mark is where it is drawn: its record box shrunk about
-    // its anchor (VW-42).
+    // its anchor.
     const cb = constBox(e);
     const box = cb || (hasBbox(e) ? e : null);
     const gs = cb ? null : ws.geomByKey[e.key];
@@ -290,7 +290,7 @@ export function pickingFeature(
 
   // Nearest element key within `maxDist` of (x, y) — index-backed when available.
   //
-  // Ranks by distance to the mark's true shape (WI-3), not to its box: an
+  // Ranks by distance to the mark's true shape, not to its box: an
   // edge's distance is to the line rather than to the rectangle its endpoints
   // span, a point inside a filled polygon is at distance zero, and a round mark
   // is measured to the disc. The R-tree still shortlists, since a box distance
@@ -323,7 +323,7 @@ export function pickingFeature(
   // The key of the topmost mark (last in paint order) whose shape holds the
   // scene point (x, y), skipping the keys `skip` rejects; null when none does.
   // A text label without a tooltip passes the hover through to what it is
-  // drawn over (VW-93).
+  // drawn over.
   function markUnder(x: number, y: number, skip: (k: string) => boolean): string | null {
     const eids = candidates({ x0: x, y0: y, x1: x, y1: y });
     for (let i = eids.length - 1; i >= 0; i--) {
@@ -336,7 +336,7 @@ export function pickingFeature(
   }
 
   // Whether a constant-size mark's box can reach past its record box: a panel
-  // zoomed out below 1x grows it (VW-47), so the index, built on the record
+  // zoomed out below 1x grows it, so the index, built on the record
   // boxes, can no longer prefilter a brush or lasso.
   function constOutgrows(): boolean {
     if (!ws.axisZoomActive || ws.opts.zoomMarks === "scale") return false;
@@ -360,7 +360,7 @@ export function pickingFeature(
   // Item ids are mapped back to element order and de-duplicated so a key spanning
   // several elements is returned once (parity with the pure `brushKeys`). A
   // constant-size mark under axis zoom is tested at its drawn box, as hover
-  // hit-tests it (VW-42), not at its T-scaled record box (VW-47).
+  // hit-tests it, not at its T-scaled record box.
   function brushKeysIn(rect: Bbox): string[] {
     const indexed = !!ws.spatialIndex && !constOutgrows();
     const eids = candidates(rect);
@@ -381,7 +381,7 @@ export function pickingFeature(
   // Distinct keys whose centre is inside the lasso polygon — index-backed when
   // available (prefilter by the polygon's bounds, then centre-in-polygon). A
   // constant-size mark's centre is its drawn box's (a label's sits off its
-  // record box's centre under zoom, VW-47).
+  // record box's centre under zoom).
   function lassoKeysIn(poly: Pt[]): string[] {
     if (poly.length < 3) return [];
     const eids = candidates(polyBounds(poly));
@@ -399,7 +399,7 @@ export function pickingFeature(
     return out;
   }
 
-  // The brushed keys a brush or lasso may select (VW-19): a connected mark (line,
+  // The brushed keys a brush or lasso may select: a connected mark (line,
   // area, multi-segment series) only when the region covers all of it.
   function brushSelectable(keys: string[], region: Bbox | Pt[]): string[] {
     const inside = Array.isArray(region)

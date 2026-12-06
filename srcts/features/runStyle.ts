@@ -1,16 +1,17 @@
-// Per-key state on the flagged runs of the mixed tier (VW-33, VW-37).
+// Per-key state on the flagged runs of the mixed tier.
 //
-// A run's PNG (VW-30) bakes its marks' look in, so a condition(), a filter or
-// cross-filter, dimming or a legend hide/mute could not reach a flagged mark
-// (a keyed text label, a masked shape) in the overview, mid and detail tiers
-// or in an export. With the run's SVG alongside its PNG (`payload$flagged$svg`,
-// the same vellum layer as vector nodes with their `data-key`s), the marks
-// some active state touches are re-rendered here, server-free: the state is
-// applied to a copy of the run's SVG as SVG mode applies it to its nodes
-// (hidden: removed; a condition colour: inline fill/stroke; dim and mute: the
-// node's opacity), and the copy is rasterised by the browser as an image.
+// A run's PNG bakes its marks' look in, so a condition(), a filter or
+// cross-filter, dimming or a legend hide/mute cannot reach a flagged mark (a
+// keyed text label, a masked shape) in the overview, mid and detail tiers or in
+// an export from the PNG alone. With the run's SVG alongside its PNG
+// (`payload$flagged$svg`, the same vellum layer as vector nodes with their
+// `data-key`s), the marks some active state touches are re-rendered here,
+// server-free: the state is applied to a copy of the run's SVG as SVG mode
+// applies it to its nodes (hidden: removed; a condition colour: inline
+// fill/stroke; dim and mute: the node's opacity), and the copy is rasterised by
+// the browser as an image.
 //
-// Only the touched marks' boxes take that image (VW-37): a run with state is
+// Only the touched marks' boxes take that image: a run with state is
 // drawn as its PNG with those boxes cleared (`runPatch()`'s `cut`), plus the
 // re-rendered run drawn inside them (`fill`). Every other mark of the run
 // keeps vellum's pixels. A mark whose box overlaps a touched one's comes from
@@ -23,12 +24,12 @@
 // The image loads asynchronously (a few ms); until it has, the run keeps the
 // patch it showed before, then the tier redraws.
 //
-// Constant-size flagged marks under axis zoom (VW-35). SVG mode keeps keyed
-// text and point glyphs at their pixel size under axis zoom (VW-26), while a
-// run's raster scaled with the panel. `runSplit()` takes a run apart for a
+// Constant-size flagged marks under axis zoom. SVG mode keeps keyed
+// text and point glyphs at their pixel size under axis zoom, while a
+// run's raster scales with the panel. `runSplit()` takes a run apart for a
 // zoomed panel: each flagged text or glyph mark is drawn on its own at its
 // anchor at constant size (the painter maps the anchor through T and keeps
-// the mark's offsets unscaled), and the rest of the run scales as before.
+// the mark's offsets unscaled), and the rest of the run scales with the panel.
 // A mark's pixels come from its slice of the run's PNG when no other mark of
 // the run reaches into its box and no state restyles it: vellum's own
 // pixels, at the PNG's resolution, with no rasterising here. Otherwise (a
@@ -48,7 +49,7 @@ import type { WidgetFns, WidgetState } from "../state";
 
 interface Styled { img: HTMLImageElement; href: string; ready: boolean; failed?: boolean }
 
-// One constant-size flagged mark of a split run (VW-35): its key id, panel,
+// One constant-size flagged mark of a split run: its key id, panel,
 // padded box and anchor (scene px), and where its pixels are: a cell at
 // (sx, sy) of a frame fw x fh scene px (the run's PNG, or the atlas) held at
 // ks px per scene px, the cell the size of the box. `src` is null when the mark is hidden.
@@ -56,7 +57,7 @@ export interface ConstMark {
   k: number; p: number; x0: number; y0: number; x1: number; y1: number; ax: number; ay: number;
   src: CanvasImageSource | null; href: string; atlas: boolean; fw: number; fh: number; sx: number; sy: number; ks: number;
 }
-// A run taken apart for a zoomed panel (VW-35). `rest` (null: nothing else
+// A run taken apart for a zoomed panel. `rest` (null: nothing else
 // in the run) is the run without its constant marks: the PNG with their
 // boxes (and those of state-touched marks) cut, and the run's SVG without
 // the constant marks, styled, drawn inside the cut.
@@ -67,7 +68,7 @@ export interface RunSplit {
 
 // A run's PNG with the `cut` boxes (scene px, x0 y0 x1 y1 each) cleared,
 // and `fill` (the run's SVG with the state applied, rasterised; null when
-// nothing in the boxes is left to draw) drawn inside them (VW-37).
+// nothing in the boxes is left to draw) drawn inside them.
 export interface RunPatch { cut: number[]; fill: { img: CanvasImageSource; href: string } | null }
 
 // Per run (0-based): its keys with their panel, padded box, whether the mark
@@ -109,7 +110,7 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
     svgs = ws.runSvg;
     keyIdx = new Map();
     // First index of each key: the one the records use when the table is
-    // the element table's keys (VR-22), which may repeat a key.
+    // the element table's keys, which may repeat a key.
     for (let i = 0; i < dl.keys.length; i++) if (!keyIdx.has(dl.keys[i])) keyIdx.set(dl.keys[i], i);
     const sets: Record<number, boolean>[] = [];
     for (let r = 0; r < dl.nRuns; r++) sets.push({});
@@ -224,7 +225,7 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
 
   // Grow the boxes of the marks `seed` (indices into run r's Geo) by every
   // mark of the run (among `among`) whose box meets one already in, until
-  // none is added: the region whose marks a patch re-renders (VW-37).
+  // none is added: the region whose marks a patch re-renders.
   function closure(g: Geo, seed: number[], among: (j: number) => boolean): number[] {
     const inn: boolean[] = [];
     const out: number[] = [];
@@ -310,19 +311,19 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
       if (hit.parts.every((p) => !p || p.ready) && cur[r] !== hit.patch) { cur[r] = hit.patch; changed = true; }
     }
     // The canvas tiers redraw from the caller; the detail tier is rebuilt
-    // here (as for a split run, VW-35, for any new state).
+    // here (as for a split run, for any new state).
     if ((changed || (sigChanged && splitInDetail)) && ws.markTier === "detail") refresh();
     return changed;
   }
 
-  // --- constant-size flagged marks under axis zoom (VW-35) ---
+  // --- constant-size flagged marks under axis zoom ---
 
   // Whether the detail tier drew a split run (its nodes then follow the
   // state by a rebuild, not by swapping an image).
   let splitInDetail = false;
 
   // A text mark's anchor: its (x, y) through its whole transform list (a
-  // rotated label is `matrix(...) rotate(a x y)`, VW-41).
+  // rotated label is `matrix(...) rotate(a x y)`).
   function anchorOf(n: Element): { x: number; y: number } | null {
     const t = n.tagName.toLowerCase() === "text" ? n : n.querySelector("text");
     if (!t) return null;
@@ -523,7 +524,7 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
     let rest: RunSplit["rest"] = null;
     if (restAny) {
       // The rest is the PNG with the constant marks' boxes cut. Its marks
-      // inside them, and those a state touches (VW-37), with every mark
+      // inside them, and those a state touches, with every mark
       // whose box meets theirs, are drawn from the SVG without the constant
       // marks, inside their boxes too.
       rest = { cut: cut.slice(), fill: null };
@@ -576,9 +577,9 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
   function markSplitInDetail(on: boolean): void { splitInDetail = on; }
 
   // The anchor (scene px) a flagged constant-size mark keeps its size about,
-  // as the split draws it (VW-35): a text label's anchor from its run's SVG,
+  // as the split draws it: a text label's anchor from its run's SVG,
   // a glyph's box centre. null when `key` is no constant mark of a run. The
-  // hit box and the hover/selection ring use it (VW-42).
+  // hit box and the hover/selection ring use it.
   let keyRun: Map<number, number> | null = null;
   let keyRunDl: unknown = null;
   function constAnchor(key: string): { x: number; y: number } | null {
@@ -606,7 +607,7 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
   return { restyleRuns, runPatch, runStyled, runSplit, markSplitInDetail, constAnchor };
 }
 
-// The run SVGs of a flagged payload (VW-33), or null when absent or the
+// The run SVGs of a flagged payload, or null when absent or the
 // count doesn't match the runs.
 export function runSvgsOf(svg: string[] | string | null | undefined, n: number): string[] | null {
   if (svg == null) return null;

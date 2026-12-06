@@ -9,7 +9,7 @@ export const VELLUMWIDGET_CSS = `
 /* The svg scales to the width (max-width + height: auto), so a root narrower
    than the scene would keep the height htmlwidgets stamped from the scene and
    leave a blank band under the plot. A widget sized from its scene (no explicit
-   height) takes its content's height instead (VW-69); !important beats the
+   height) takes its content's height instead; !important beats the
    inline style htmlwidgets writes. */
 /* vertical-align: no descender gap under the inline-block stage. */
 .vellumwidget-root.vellumwidget-fit { height: auto !important; }
@@ -28,7 +28,7 @@ export const VELLUMWIDGET_CSS = `
 .vellumwidget-root [data-key] { cursor: pointer; }
 /* A mark_label()'s text is drawn unkeyed over its keyed box ("layer-<n>-label-g<k>"
    groups): let the pointer through to the box, so a click on the text reaches
-   the label (or, for a tip-less one, the mark beneath it, VW-97). */
+   the label (or, for a tip-less one, the mark beneath it). */
 .vellumwidget-root [data-vellum-id^="layer-"][data-vellum-id*="-label-g"] text:not([data-key]) { pointer-events: none; }
 [data-key].vellumwidget-filtered { display: none; }
 /* Legend click-to-hide / -mute (independent of the crosstalk cross-filter above,
@@ -38,7 +38,7 @@ export const VELLUMWIDGET_CSS = `
 [data-key].vellumwidget-legend-hidden { display: none; }
 [data-key].vellumwidget-legend-muted { opacity: 0.12; }
 [data-key].vellumwidget-legend.vellumwidget-legend-off { opacity: 0.4; }
-/* A swatch whose whole series a cross-filter hides (VW-67): dimmed, and inert. */
+/* A swatch whose whole series a cross-filter hides: dimmed, and inert. */
 [data-key].vellumwidget-legend.vellumwidget-legend-empty { opacity: 0.4; cursor: default; }
 .vellumwidget-hovering [data-key]:not(.vellumwidget-legend) { opacity: var(--vellumwidget-dim-opacity, 0.28); }
 .vellumwidget-hovering [data-key].vellumwidget-hl { opacity: 1; }
@@ -56,17 +56,17 @@ export const VELLUMWIDGET_CSS = `
   position: absolute; inset: 0; width: 100%; height: 100%;
   pointer-events: none; z-index: 2; display: none;
 }
-/* Blend runs (VW-32): a run with a blend mode is a canvas of its own stacked
+/* Blend runs: a run with a blend mode is a canvas of its own stacked
    over the marks canvas (inline mix-blend-mode), the marks after it on the
    next one up. While any is shown the stage isolates the blending, so it
    mixes with the widget's own furniture and marks, not the page. The WebGL
-   marks layer (F-25) sits where the marks canvas does, in its place. */
+   marks layer sits where the marks canvas does, in its place. */
 .vellumwidget-canvas-layer, .vellumwidget-gl {
   position: absolute; inset: 0; width: 100%; height: 100%;
   pointer-events: none; z-index: 2; display: none;
 }
 .vellumwidget-root .vellumwidget-stage.vellumwidget-blend-iso { isolation: isolate; }
-/* Paint-order split (VW-21): the furniture drawn after the marks (a reference
+/* Paint-order split: the furniture drawn after the marks (a reference
    line or annotation added after the points), over the marks canvas and under
    the re-ticked labels and rings. Never a pointer target, so picking still
    reaches the marks beneath. */
@@ -127,7 +127,7 @@ export const VELLUMWIDGET_CSS = `
   stroke: var(--vellumwidget-hl-stroke); stroke-width: var(--vellumwidget-hl-width, 2px); paint-order: normal;
 }
 /* Selection / crosshair ink (--vellumwidget-ink*) is set on the root from the
-   plot's own background, not the OS colour scheme (VW-20). */
+   plot's own background, not the OS colour scheme. */
 [data-key].vellumwidget-selected {
   stroke: var(--vellumwidget-selected-stroke, var(--vellumwidget-ink, #111827));
   stroke-width: var(--vellumwidget-selected-width, 1.4px); paint-order: normal;
@@ -207,8 +207,8 @@ export const VELLUMWIDGET_CSS = `
 }
 .vellumwidget-toolbar button:hover { background: rgba(0,0,0,0.08); }
 .vellumwidget-toolbar button.vellumwidget-active { background: rgba(37,99,235,0.18); }
-/* Animation playback controls (VW-55): a small bar in a row of its own below
-   the plot (VW-60: over the plot it covered a long x title), 30px tall in all
+/* Animation playback controls: a small bar in a row of its own below the
+   plot (over the plot it would cover a long x title), 30px tall in all
    (the widget's default height reserves it). The button and the scrubber are
    always shown. */
 .vellumwidget-anim {
@@ -250,7 +250,7 @@ export function cssEscape(value: string): string {
   return value.replace(/["\\\]\[#.:;,()>~+*^$|=@!%&{}\/\s]/g, "\\$&");
 }
 
-// ---- export: state classes as inline styles (VW-28) ----
+// ---- export: state classes as inline styles ----
 
 // The classes the stylesheet above uses to show widget state on keyed nodes
 // (condition dimming, colour-filter fade, legend hide/mute, cross-filter hide,
@@ -291,7 +291,7 @@ export function inlineStateStyles(live: Element, clone: Element): void {
       let op = "";
       if (cl.contains("vellumwidget-legend-off") && cl.contains("vellumwidget-legend")) op = "0.4";
       else if (cl.contains("vellumwidget-colorfiltered")) op = cssVar(cs, "--vellumwidget-colorfilter-opacity", "0.12");
-      // an alpha condition sets its own opacity on the node (VW-52)
+      // an alpha condition sets its own opacity on the node
       else if (cl.contains("vellumwidget-cond-dim")) op = n.style.getPropertyValue("--vellumwidget-dim-opacity").trim() || cssVar(cs, "--vellumwidget-dim-opacity", "0.28");
       else if (cl.contains("vellumwidget-legend-muted")) op = "0.12";
       if (op) c.style.opacity = op;

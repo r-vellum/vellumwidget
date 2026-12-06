@@ -53,8 +53,8 @@ export function intervalFeature(
   // scene rect; `base` is the same rect in the fixed base frame under
   // multi-panel axis zoom, see brushPanels()). The part of the brush inside
   // each panel it covers is resolved through that panel's scales to a data
-  // range per encoding (VW-83: before, the panel under the brush centre took
-  // the whole rect).
+  // range per encoding, so a brush across panels never lends one panel's
+  // scales to the whole rect.
   // - One panel owns the brush (see brushPanels()): its range selects by data
   //   value across every panel, as a linked brush always has.
   // - Several panels share it: each panel's range selects only the marks drawn
@@ -64,7 +64,7 @@ export function intervalFeature(
   // members plus the fields the `_brush` event carries, or null when no
   // selection applies.
   // - A brush wholly outside the registered panels (the gap between facets)
-  //   that holds no mark drawn outside them either is a clear (VW-86):
+  //   that holds no mark drawn outside them either is a clear:
   //   nothing changes here and `cleared` is set, for the caller to clear the
   //   selection as an empty-space click does.
   function applyIntervalBrush(rect: Bbox, base?: Bbox | null): { keys: string[]; band: Bbox; fields: Record<string, unknown>; cleared?: boolean } | null {
@@ -89,7 +89,7 @@ export function intervalFeature(
     // registered panels around it, only the marks drawn outside every panel
     // count (a polar cell beside cartesian ones): the scene rect lies in the
     // brushed panel's frame under multi-panel axis zoom, and would pick up
-    // another frame's marks (VW-86). In the base frame, the marks outside
+    // another frame's marks. In the base frame, the marks outside
     // the panels sit where they are drawn.
     let gapKeys: string[] | null = null;
     if (!bp.hits.length) {
@@ -208,7 +208,7 @@ export function intervalFeature(
   // coords line up, except under multi-panel axis zoom: there the overlay holds
   // the base view and each panel has its own T_i, so map the band through the
   // brushed panel's transform and clip it to that panel's frame. A band shared
-  // by several panels (VW-83, `ws.intervalParts`) is drawn as one rect per
+  // by several panels (`ws.intervalParts`) is drawn as one rect per
   // panel, each through its own transform.
   function placeIntervalBand(): void {
     const sb = ws.intervalBand;
