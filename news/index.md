@@ -14,6 +14,21 @@
 
 ### Bug fixes
 
+- In a partial axis zoom (a panel skipped, VW-92), an axis whose tick
+  labels all thinned away is matched to its panel by where its marks
+  sit, not by its labels, so its static marks hide with the zoomed
+  panel’s other axes instead of staying on top of the re-ticked axis
+  (VW-106). The nearest panel of all decides, a skipped one included, so
+  a skipped panel’s axis is never taken for a zoomed one’s.
+
+- Axis-aware zoom keeps tick marks on their own edges now that
+  vellumplot draws secondary-axis ticks (VP-362): the primary axes’
+  re-ticks stay on the bottom and left edges (one as long as theirs on
+  the top or right edge could take their place, and re-tick the primary
+  breaks there), and the secondary ticks are re-drawn at the re-ticked
+  secondary breaks, or, with no secondary labels to follow, kept where
+  drawn while the view is unzoomed.
+
 - Axis-aware zoom skips a pannable panel the scene model does not
   describe, and a described panel the scene does not draw or that has no
   area, instead of turning axis zoom off for the whole widget (VW-92).
