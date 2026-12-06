@@ -1,4 +1,5 @@
-// WebGL2 drawing of the display list's mid tier (F-25 phase A, F-29 phase B).
+// WebGL2 drawing of the display list's mid tier: points and rects as
+// instances, paths as a triangle mesh.
 //
 // The canvas mid tier (raster.ts drawList/paintList) redraws every record on
 // the CPU: about 1.3 s for a million points, so above LIVE_DRAW_MAX marks in
@@ -9,7 +10,7 @@
 //
 // Points (every marker shape) and rects with a solid fill and stroke are
 // instanced quads with the shape as a signed distance in the fragment shader.
-// Paths (phase B, glmesh.ts) are a triangle mesh: fills triangulated once,
+// Paths (glmesh.ts) are a triangle mesh: fills triangulated once,
 // strokes as screen-space quads with miter joins and the paint's caps. Both
 // go through each panel's affine and clip (axis zoom) and the record's own
 // clip rect, drawn as alternating batches in paint order. A list holding
@@ -28,7 +29,7 @@
 // and stroke colour on the CPU, with the canvas's rules: hidden keys are not
 // drawn, dimmed or muted ones are drawn at that alpha, a condition colour
 // replaces fill and stroke keeping the paint's alpha. Selected marks are raised
-// (VW-53) by building the instances in the raise order.
+// by building the instances in the raise order.
 //
 // Picking, the selection rings, the detail tier and the overview image are
 // untouched: this module only paints.
@@ -489,7 +490,7 @@ export interface GLPainter {
 // Why the last createGLPainter() returned null (for glState / debugging).
 export let glLastError = "";
 
-// The mesh program (paths, F-29): fill vertices as they are, stroke corners
+// The mesh program (paths): fill vertices as they are, stroke corners
 // pushed out in canvas px (glmesh.ts describes the vertex layout).
 const MESH_VS = `#version 300 es
 precision highp float;

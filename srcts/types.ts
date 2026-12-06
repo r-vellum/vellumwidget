@@ -36,9 +36,9 @@ export interface ElemMeta extends Partial<Bbox> {
   legend_for?: string; // a legend swatch: the series it highlights/selects
   filter_value?: number; // value on a continuous colour scale (for the colorbar filter)
   cond?: string[]; // conditional-encoding tags ("<sel>:<aes>") this element participates in
-  // VW-46: a per-row `if_false` colour per tag (a CSS colour), which replaces
+  // A per-row `if_false` colour per tag (a CSS colour), which replaces
   // the condition's constant `if_false` / theme dim for this element.
-  cond_value?: Record<string, string>; // per tag: a colour, or an opacity (alpha, VW-56)
+  cond_value?: Record<string, string>; // per tag: a colour, or an opacity (alpha)
   filt?: string[]; // filter selection names whose filter_by() targets this element's view
   join?: string; // cross-view identity (a composition cell's original id, keys being per-cell unique)
   source?: string; // graph edge: key of the endpoint node it starts at
@@ -52,11 +52,11 @@ export interface ElemMeta extends Partial<Bbox> {
   iy?: number;
   iyh?: number;
   iyd?: string;
-  // X-15: the keys of the rows a multi-row mark (a line, path or polygon
+  // The keys of the rows a multi-row mark (a line, path or polygon
   // series) draws; its own `key` is its first row's. A cross-filter keeps it
   // while any of them is shown, and a linked selection reaches it through them.
   row_keys?: string[];
-  // X-15: their cross-view identities, in a composition or facet (the rows'
+  // Their cross-view identities, in a composition or facet (the rows'
   // `join`s), which a filter_by() in another view matches.
   row_joins?: string[];
 }
@@ -105,14 +105,14 @@ export interface CondDef {
   aes: string; // "color" | "fill" | ...
   // A constant style for non-members, or null = theme dim. A colour for a
   // colour aesthetic, a number for alpha/size, a shape name for shape: the
-  // runtime routes it by `aes` (condLook(), VW-52).
+  // runtime routes it by `aes` (condLook()).
   if_false?: string | number | null;
   empty?: boolean;
   // The element tag this condition styles; absent from an older vellumplot,
-  // whose tags are "<sel>:<aes>" (VP-72).
+  // whose tags are "<sel>:<aes>".
   tag?: string;
 }
-// How an active condition styles a non-member (VW-52), routed by its
+// How an active condition styles a non-member, routed by its
 // aesthetic: "dim" the theme dim, "color" a fill/stroke colour, "alpha" an
 // opacity, "none" no change (an if_false the widget can't apply, such as a
 // size or a shape).
@@ -122,7 +122,7 @@ export interface CondLook {
   alpha?: number;
 }
 
-// The look of a condition's constant if_false for its aesthetic (VW-52). A
+// The look of a condition's constant if_false for its aesthetic. A
 // colour aesthetic takes a colour string; alpha takes a number in [0, 1] as
 // the non-members' opacity; anything else (size, shape, linewidth, a value of
 // the wrong type) is not applied, so it is never painted as a colour. Size is
@@ -183,24 +183,24 @@ export interface Options {
   // (single click) / isolate it (double click). "mute": same, but dim rather than
   // remove. Hover always highlights the series regardless of this policy.
   legendClick?: "select" | "hide" | "mute";
-  // VW-89: how long (ms) a swatch's single click waits for a second click
+  // How long (ms) a swatch's single click waits for a second click
   // before it toggles the series (default 300, the double-click window); 0
   // toggles at once. Not an as_widget() argument: the runtime's own default.
   legendDblclickMs?: number;
   navigator?: boolean; // show an overview x-range navigator strip below the plot
   navigatorHeight?: number; // strip height in px (default 56)
   axisZoom?: boolean; // axis-aware zoom: scale the data region + re-tick the axes, keeping the frame fixed (linear cartesian panels; SVG only)
-  webgl?: "auto" | "always" | "never"; // raster mid tier: draw the display list with WebGL2 (F-25)
+  webgl?: "auto" | "always" | "never"; // raster mid tier: draw the display list with WebGL2
   detailMarks?: number; // raster detail tier: materialise SVG nodes below this many visible marks (0 = off)
-  maxZoom?: number; // the most a view zooms in, per axis, over the original (VW-44; default 100, DEFAULT_MAX_ZOOM)
+  maxZoom?: number; // the most a view zooms in, per axis, over the original (default 100, DEFAULT_MAX_ZOOM)
   zoomMarks?: "fixed" | "scale"; // under axis_zoom, keep glyph marks a constant pixel size ("fixed", default) or let them scale ("scale")
   tooltipDelay?: number; // ms to wait before showing the tooltip on hover (default 0)
   tooltipFollow?: boolean; // true (default): tip tracks the cursor; false: anchor above the mark
   tooltipSticky?: boolean; // true: tip accepts pointer events + lingers so links are clickable
-  fitHeight?: boolean; // size the root's height from its content (the svg scales to the width), not the stamped height (VW-69)
-  animated?: boolean; // an anim_save() animated SVG: play/pause + scrubber controls, no interaction index (VW-55)
-  autoplay?: boolean; // animated: start playing (default true), else start paused on the first frame (VW-61)
-  loop?: boolean; // animated: loop forever (default true), else stop on the last frame (VW-61)
+  fitHeight?: boolean; // size the root's height from its content (the svg scales to the width), not the stamped height
+  animated?: boolean; // an anim_save() animated SVG: play/pause + scrubber controls, no interaction index
+  autoplay?: boolean; // animated: start playing (default true), else start paused on the first frame
+  loop?: boolean; // animated: loop forever (default true), else stop on the last frame
   raster?: boolean; // the marks are a single base image; interaction is index-driven (no per-element DOM nodes)
   a11y: boolean; // screen-reader + keyboard accessibility (focusable marks, live region, data table)
   alt?: string | null; // accessible label for the whole chart (falls back to the SVG's <title>/<desc>)
@@ -239,7 +239,7 @@ export interface ColumnElements {
   y0?: (number | null)[] | number;
   x1?: (number | null)[] | number;
   y1?: (number | null)[] | number;
-  // VW-43: the four bbox columns as integers on the 1/100 px grid (see
+  // The four bbox columns as integers on the 1/100 px grid (see
   // `decodeBbox()`), in place of x0..y1.
   bbox?: { n: number; lo: number[]; x0: unknown; y0: unknown; w: unknown; h: unknown; na?: number[] | number;
     ex?: { at: number[] | number; x0: number[] | number; y0: number[] | number; x1: number[] | number; y1: number[] | number } };
@@ -251,7 +251,7 @@ export interface ColumnElements {
   legend?: (string[] | string | null)[] | string[] | string;
   filter_value?: (number | null)[] | number;
   cond?: (string[] | string | null)[] | string[] | string;
-  // VW-46: tag -> one CSS colour per element (`null` where none), each a
+  // Tag -> one CSS colour per element (`null` where none), each a
   // column in any of the compact encodings.
   cond_value?: Record<string, unknown>;
   filt?: (string[] | string | null)[] | string[] | string;
@@ -264,9 +264,9 @@ export interface ColumnElements {
   iy?: (number | null)[] | number;
   iyh?: (number | null)[] | number;
   iyd?: (string | null)[] | string;
-  // X-15: sparse `{at, v}`, each entry runs of row keys (see decodeRowKeys).
+  // Sparse `{at, v}`, each entry runs of row keys (see decodeRowKeys).
   row_keys?: unknown;
-  row_joins?: unknown; // X-15: the same encoding, the rows' joins
+  row_joins?: unknown; // the same encoding, the rows' joins
 }
 
 // Per-axis scale descriptor (from vellumplot's `scales` panel meta): the data and
@@ -286,7 +286,7 @@ export interface AxisScale {
   labels?: string[] | string; // their formatted strings (htmlwidgets may unbox length-1)
   // Which gridlines the static panel drew along this axis (its theme's
   // panel.grid.major.* / panel.grid.minor.*), so the re-ticker draws the same
-  // set (VW-66). Absent from an older vellumplot: the widget then goes by the
+  // set. Absent from an older vellumplot: the widget then goes by the
   // static gridlines it finds in the panel.
   grid?: { major?: boolean; minor?: boolean };
 }
@@ -310,23 +310,23 @@ export interface Payload {
   geometry?: GeometryPayload; // true vertices per keyed element, for exact picking
   panels?: PanelInfo[] | PanelInfo; // cartesian data panels (htmlwidgets may unbox a length-1 list)
   colorbar?: ColorbarInfo; // interactive continuous-colour colorbar (optional)
-  marks?: MarksLayer; // split-render mark layer (raster mode, VW-14)
-  displayList?: DLPayload; // marks-only display list (raster mode, VW-15)
-  markColors?: MarkColors | null; // per-element dot colours above max_marks (raster mode, VW-50)
-  above?: string | null; // furniture painted after the marks, as SVG (raster mode, VW-21)
-  flagged?: FlaggedLayer | null; // per-run rasters of the flagged keyed marks (raster mode, VW-30)
+  marks?: MarksLayer; // split-render mark layer (raster mode)
+  displayList?: DLPayload; // marks-only display list (raster mode)
+  markColors?: MarkColors | null; // per-element dot colours above max_marks (raster mode)
+  above?: string | null; // furniture painted after the marks, as SVG (raster mode)
+  flagged?: FlaggedLayer | null; // per-run rasters of the flagged keyed marks (raster mode)
   interactions?: InteractionSpec; // declarative interactivity (from the plot spec)
   provenance?: Provenance; // click-to-source rows per element (from inspect_source())
   options: Options;
 }
 
 // Above `max_marks` (no display list), each element's mark colour for the
-// fallback dots (VW-50): `#rrggbbaa` palette strings and, per element row, a
+// fallback dots: `#rrggbbaa` palette strings and, per element row, a
 // 1-based palette index (0: unknown, sample the mark image's pixel instead).
-// `shape` (VW-58), present when some point is not a circle: per element row
+// `shape`, present when some point is not a circle: per element row
 // 1 + vellum's marker code (0 circle, 1 square, 2 triangle, 3 diamond, 4 plus,
 // 5 cross, 6 triangle down, 7 star), 0 for a row that is no point (a dot).
-// `hollow` (VW-63), present when some mark is stroke-only: per element row 1
+// `hollow`, present when some mark is stroke-only: per element row 1
 // for a transparent-fill mark (its dot is stroked, not filled), else 0.
 export interface MarkColors {
   pal: string[] | string;
@@ -340,11 +340,11 @@ export interface MarkColors {
 // inside each listed panel's pan group (or over the whole scene when `panels` is
 // absent) under SVG furniture. See `.raster_marks()` on the R side.
 // The flagged keyed marks (vellum's `layer = "keyed_flagged"`), one raster per
-// run of the display list, in the scene px frame `width` x `height` (VW-30),
-// and with a vellum/vellumwidget that ship them, each run as SVG (VW-33).
+// run of the display list, in the scene px frame `width` x `height`,
+// and with a vellum/vellumwidget that ship them, each run as SVG.
 export interface FlaggedLayer {
   runs: string[] | string;
-  svg?: string[] | string | null; // each run as SVG, for restyling (VW-33)
+  svg?: string[] | string | null; // each run as SVG, for restyling
   width: number;
   height: number;
 }
@@ -392,7 +392,7 @@ export interface AxisAnchor {
   pos: number; anchor: string; baseline: string; gap: number; rot?: number;
   // A y axis: the widest static tick label (device px), the room its title was
   // laid out around, and the title beside it, moved out when re-ticked labels
-  // grow wider (VW-51).
+  // grow wider.
   w0?: number;
   title?: AxisTitle | null;
 }
@@ -426,7 +426,7 @@ export interface SecAxisMap {
 export interface AzPanel {
   p: PanelInfo;
   pan: SVGGElement;
-  // The same panel's pan group in the above-marks layer (VW-21), moved by T too.
+  // The same panel's pan group in the above-marks layer, moved by T too.
   mirror: SVGGElement | null;
   outer: SVGGElement;
   grid: SVGGElement | null;
@@ -452,7 +452,7 @@ export interface AzPanel {
   x2At: number[];
   y2At: number[];
   // The static gridlines this panel drew, per axis and kind (null: none),
-  // re-drawn at the re-ticked breaks with the same stroke (VW-66).
+  // re-drawn at the re-ticked breaks with the same stroke.
   gridStyle: PanelGridStyle;
 }
 

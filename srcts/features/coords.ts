@@ -89,7 +89,7 @@ export function coordsFeature(
   // T_i for a panel at the current view.
   // A panel bound to an interval selection (bind_scale()) shows the selection's
   // range on its bound axis instead (ws.fx.boundT).
-  // With per-cell zoom (VW-18) a panel follows its own cell's view (ws.fx.viewFor).
+  // With per-cell zoom a panel follows its own cell's view (ws.fx.viewFor).
   function azT(a: AzPanel): PanTransform {
     return ws.fx.boundT(a, conjugatePan(viewToPan(ws.fx.viewFor(a) || ws.vb0!, ws.vb0!), a.ax, a.bx, a.ay, a.by));
   }
@@ -123,7 +123,7 @@ export function coordsFeature(
   // exact under any viewBox / width-attr / CSS-scale / zoom combination, because
   // the DOM rects already reflect the current transform, axis_zoom's included.
   //
-  // The fit is made per data panel, from that panel's own marks (VW-3): under
+  // The fit is made per data panel, from that panel's own marks: under
   // axis zoom each facet carries its own transform and the legend none, so one
   // global fit across marks and swatches is wrong once zoomed. Legend swatches
   // and inert (hidden/filtered) marks never take part. The fits are measured in
@@ -258,7 +258,7 @@ export function coordsFeature(
   // Client px -> the fixed base frame, where every panel keeps its own rect
   // whatever its zoom. Only differs from the scene under multi-panel axis zoom
   // (null otherwise): there a brush's two corners can sit in panels with
-  // different transforms, so its scene rect means nothing across them (VW-83).
+  // different transforms, so its scene rect means nothing across them.
   function clientToBase(clientX: number, clientY: number): { x: number; y: number } | null {
     if (!azMulti()) return null;
     const k = calibPick(clientX, clientY);
@@ -318,12 +318,12 @@ export function coordsFeature(
   }
 
   // The panels a device-px rect covers, in drawing order, each with the part of
-  // the rect inside it (VW-83), and the index in `hits` of the one panel the rect
+  // the rect inside it, and the index in `hits` of the one panel the rect
   // belongs to, or -1 when several share it. A single-panel scene keeps the
   // whole rect, even past the panel edge (the original contract, as `_zoom`).
   // With several panels the owner is the topmost panel holding the whole rect,
   // else the only panel the rect touches. An owner hides the panels drawn
-  // before it (a brush inside an inset never reaches the base under it, VW-82).
+  // before it (a brush inside an inset never reaches the base under it).
   // Overlap is open on each axis, but closed on an axis where the rect has no
   // extent (a zero-height drag still crosses the panels it runs through).
   //
@@ -386,8 +386,8 @@ export function coordsFeature(
     return p ? p.name : null;
   }
 
-  // The panel itself (VW-101): its name can repeat (VL-23 keeps every panel
-  // of a repeated viewport name), so a lookup by name could pick another.
+  // The panel itself: its name can repeat (vellum's scene_model() keeps
+  // every panel of a repeated viewport name), so a lookup by name could pick another.
   function elemPanelInfo(e: ElemMeta): PanelInfo | null {
     if (!hasBbox(e)) return null;
     const x = (e.x0! + e.x1!) / 2, y = (e.y0! + e.y1!) / 2;

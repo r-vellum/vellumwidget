@@ -15,11 +15,11 @@ export function pointerFeature(
   WidgetFns,
   "clearLasso" | "onHoverMove" | "onHoverLeave" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
 > {
-  // The key the hover, click and brush inputs report for a mark (VW-80): in a
+  // The key the hover, click and brush inputs report for a mark: in a
   // composition its join (the data_id without the cell's key prefix, as
-  // `_selected`, crosstalk and the bus send it, VW-74), else the key as people
-  // see it (a line series as its first row, X-15). A lone plot's joins (facet
-  // keys, graph nodes, flow branches) stay internal, so it reports as before.
+  // `_selected`, crosstalk and the bus send it), else the key as people
+  // see it (a line series as its first row). A lone plot's joins (facet
+  // keys, graph nodes, flow branches) stay internal, so it reports its keys.
   function inputKey(k: string): string;
   function inputKey(k: string | null): string | null;
   function inputKey(k: string | null): string | null {
@@ -28,8 +28,8 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
-  // A label with no tooltip and no `data_id`, only vellumplot's made-up key
-  // (VW-93, VW-96). A label with a `data_id` is a mark like any other.
+  // A label with no tooltip and no `data_id`, only vellumplot's made-up key.
+  // A label with a `data_id` is a mark like any other.
   function tiplessText(k: string): boolean {
     return isTiplessLabel(ws.meta[k], k);
   }
@@ -37,7 +37,7 @@ export function pointerFeature(
   // The mark a tip-less label at client (x, y) passes the pointer through to:
   // the topmost other mark whose shape holds the point (a bar under its value
   // label), or the label itself over nothing. Hover and click both go
-  // through it (VW-93, VW-97).
+  // through it.
   function passThrough(k: string, clientX: number, clientY: number): string {
     if (!tiplessText(k)) return k;
     const u = ws.fx.clientToScene(clientX, clientY);
@@ -47,7 +47,7 @@ export function pointerFeature(
 
   // The same for the keyboard: a focused tip-less label acts on the mark
   // under its centre, so Enter selects the bar a click on its value label
-  // selects (VW-97); over nothing, the label itself.
+  // selects; over nothing, the label itself.
   function keyThrough(k: string): string {
     if (!tiplessText(k)) return k;
     const m = ws.meta[k];
@@ -57,7 +57,7 @@ export function pointerFeature(
   }
 
   // A legend swatch ("legend:<aes>:<value>", or any element carrying
-  // `legend_for`) is not data: its key never leaves the widget (VW-73).
+  // `legend_for`) is not data: its key never leaves the widget.
   function isSwatchKey(k: string): boolean {
     const m = ws.meta[k];
     return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
@@ -65,20 +65,18 @@ export function pointerFeature(
 
   // A brush's `keys`: each brushed mark's key as `_click` reports it
   // (`inputKey()`: in a composition its join, elsewhere the key as people see
-  // it, a line series as its first row), once, without legend swatches. Before
-  // (VW-82), a plot outside a composition reported raw series keys
-  // ("r1\u241fs1") and swatch keys ("legend:color:a"), and a composition
-  // reported swatch keys too.
+  // it, a line series as its first row), once, without legend swatches: never a raw series key
+  // ("r1\u241fs1") or a swatch key ("legend:color:a").
   // The lasso path in the fixed base frame, kept beside the scene path under
   // multi-panel axis zoom (clientToBase() is null otherwise), so the lasso's
-  // per-panel ranges follow each panel's zoom as a brush's do (VW-83).
+  // per-panel ranges follow each panel's zoom as a brush's do.
   function pushLassoBase(cx: number, cy: number): void {
     const b = ws.fx.clientToBase(cx, cy);
     if (b) ws.lassoBase.push(b);
   }
 
   // The marks under a plain brush. A brush owned by a panel (an inset) skips
-  // the marks of the panels drawn under it (VW-82, VW-83). Under multi-panel
+  // the marks of the panels drawn under it. Under multi-panel
   // axis zoom a brush across panels is hit-tested panel by panel, each part in
   // its own scene coords.
   function plainBrushKeys(rect: Bbox, base: Bbox | null): string[] {
@@ -178,8 +176,8 @@ export function pointerFeature(
     // it so a hidden datum is never silently hovered/tooltipped.
     if (k != null && ws.fx.inert(k)) k = null;
     // A text label with no tooltip of its own passes the hover through to the
-    // mark it is drawn over (a bar under its value label), whose tooltip it
-    // used to hide behind its own key (VW-93). Over nothing, it is hovered,
+    // mark it is drawn over (a bar under its value label), so the label doesn't hide
+    // that mark's tooltip behind its own key. Over nothing, it is hovered,
     // with no tooltip.
     if (k != null) k = passThrough(k, clientX, clientY);
     if (k == null) {
@@ -266,7 +264,7 @@ export function pointerFeature(
 
   // The pointer left the svg: drop any pending per-frame lookup (a tip-less
   // label's pass-through or the open-space scan), which would otherwise run
-  // after the leave and hover a mark again for a frame (VW-99), then clear.
+  // after the leave and hover a mark again for a frame, then clear.
   function onHoverLeave(): void {
     if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
     ws.hoverRAF = 0;
@@ -287,7 +285,7 @@ export function pointerFeature(
       const d = Math.hypot(pts[0].cx - pts[1].cx, pts[0].cy - pts[1].cy);
       if (d > 0) {
         const u = ws.fx.toAnchor((pts[0].cx + pts[1].cx) / 2, (pts[0].cy + pts[1].cy) / 2);
-        // Capped (VW-44): spreading the fingers further at the limit holds the
+        // Capped at the maximum zoom: spreading the fingers further at the limit holds the
         // view still; the distance still updates, so pinching in works at once.
         const next = zoomViewBoxCapped(ws.vb, ws.vb0, d / ws.pinchDist, u.x, u.y, ws.opts.maxZoom);
         ws.pinchDist = d;
@@ -354,7 +352,7 @@ export function pointerFeature(
     }
     // Pin the press's panel so a pan that drifts across a facet keeps one frame.
     if (ws.axisZoomActive) { const pu = ws.fx.toUser(ev.clientX, ev.clientY); ws.anchorPanel = ws.fx.azNearest(pu.x, pu.y); }
-    // With per-cell zoom the press's cell takes the gesture (VW-18).
+    // With per-cell zoom the press's cell takes the gesture.
     if (ws.anchorPanel) ws.fx.focusCell(ws.anchorPanel.p.cell);
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
     ws.down = { cx: ev.clientX, cy: ev.clientY, ux: u.x, uy: u.y };
@@ -389,7 +387,7 @@ export function pointerFeature(
       };
       // Under multi-panel axis zoom the corners can sit in panels with
       // different transforms: the same rect in the fixed base frame lets each
-      // panel take its own part (VW-83).
+      // panel take its own part.
       const b1 = ws.fx.clientToBase(ws.down.cx, ws.down.cy);
       const b2 = ws.fx.clientToBase(ev.clientX, ev.clientY);
       const base: Bbox | null = b1 && b2 ? {
@@ -401,14 +399,14 @@ export function pointerFeature(
       const iv = ws.fx.applyIntervalBrush(rect, base);
       if (iv && iv.cleared) {
         // A brush in the gap between panels clears, as an empty-space click
-        // does (VW-86); `_brush` turns NULL with the interval.
+        // does; `_brush` turns NULL with the interval.
         ws.fx.clearSelection();
         ws.lastBrush = null;
       } else {
         ws.lastBrush = iv ? iv.band : rect;
         const hitKeys = iv ? iv.keys : ws.fx.dropInert(plainBrushKeys(rect, base)); // never (re-)select hidden/filtered marks
         // A partly brushed line/area is a member (conditions, filters, `_brush`)
-        // but is not selected: the selected style would restroke it (VW-19).
+        // but is not selected: the selected style would restroke it.
         if (ws.opts.select) ws.fx.setSelection(ws.fx.brushSelectable(hitKeys, iv ? iv.band : rect)); // also pushes _selected
         else if (iv) ws.fx.reevaluateInteractions(); // conditions/filters still react
         // The brushed region + keys, as a discrete gesture event; data-space bounds
@@ -462,8 +460,8 @@ export function pointerFeature(
       k = ws.fx.nearestKeyAt(u.x, u.y, rad);
       if (k != null && ws.fx.inert(k)) k = null; // don't click-snap to a hidden/filtered mark
     }
-    // A tip-less label selects the mark it is drawn over, as it hovers it
-    // (VW-97); over nothing it is clicked itself.
+    // A tip-less label selects the mark it is drawn over, as it hovers it;
+    // over nothing it is clicked itself.
     let target: EventTarget | null = ev.target;
     if (k != null) {
       const via = passThrough(k, ev.clientX, ev.clientY);
@@ -473,14 +471,14 @@ export function pointerFeature(
         k = via;
       }
     }
-    // A legend swatch whose whole series is filtered out does nothing (VW-67).
+    // A legend swatch whose whole series is filtered out does nothing.
     if (k != null && ws.emptySwatchSet[k]) return;
     // A click is a discrete event (fires every time, even on the same mark);
     // `key` is null for an empty-space click.
-    // `key` is the mark's data id (its join in a composition, VW-80); a
+    // `key` is the mark's data id (its join in a composition); a
     // composition adds `element`, the mark's own key, to tell the cells apart.
-    // A lone plot hosting a plot-as-mark reports joins too, but no element
-    // (VW-91).
+    // A lone plot hosting a plot-as-mark reports joins too, but no
+    // element.
     ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
     // Click-to-source: surface the data rows behind the clicked grob (keyed by
     // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
@@ -488,7 +486,7 @@ export function pointerFeature(
     // (no per-element node to read the id from).
     if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(target);
     // A legend swatch under the hide/mute policy toggles its series instead of
-    // selecting it, once the double-click window has passed (VW-89). The
+    // selecting it, once the double-click window has passed. The
     // second click of a double-click (detail >= 2) is left for onDblClick to
     // turn into an isolate.
     const series = ws.fx.swatchSeries(k);
@@ -513,10 +511,10 @@ export function pointerFeature(
   function onWheel(ev: WheelEvent): void {
     if (!ws.opts.zoom || !ws.vb) return;
     ev.preventDefault();
-    ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell (VW-18)
+    ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
     const factor = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
-    // Capped (VW-44): the last step lands on the limit with the point under the
+    // Capped at the maximum zoom: the last step lands on the limit with the point under the
     // cursor fixed; past it the wheel is a no-op, so the view doesn't creep.
     const next = zoomViewBoxCapped(ws.vb, ws.vb0, factor, u.x, u.y, ws.opts.maxZoom);
     if (next === ws.vb) return;
@@ -552,7 +550,7 @@ export function pointerFeature(
         return;
       }
       if (ev.key === "Enter" || ev.key === " " || ev.key === "Spacebar") {
-        if (ws.emptySwatchSet[k]) { ev.preventDefault(); return; } // VW-67: nothing left to act on
+        if (ws.emptySwatchSet[k]) { ev.preventDefault(); return; } // a swatch whose whole series is filtered out: nothing to act on
         const series = ws.fx.swatchSeries(k);
         if (series != null && ws.fx.legendPolicy() !== "select") {
           ws.fx.legendToggle(series);
@@ -585,7 +583,7 @@ export function pointerFeature(
       case "ArrowDown": ws.vb.y += dy; break;
       case "+": case "=": {
         const next = zoomViewBoxCapped(ws.vb, ws.vb0, 1.2, cx, cy, ws.opts.maxZoom);
-        if (next === ws.vb) { ev.preventDefault(); return; } // at the limit (VW-44)
+        if (next === ws.vb) { ev.preventDefault(); return; } // at the maximum zoom
         ws.vb = next;
         break;
       }

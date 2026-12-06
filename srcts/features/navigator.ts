@@ -4,7 +4,7 @@ import { SVGNS } from "./constants";
 import type { WidgetFns, WidgetState } from "../state";
 import { fmtViewBox } from "../viewbox";
 
-// The thinnest stroke the mini-map draws, in screen px (VW-31).
+// The thinnest stroke the mini-map draws, in screen px.
 export const NAV_MIN_STROKE = 1;
 
 // Nearest value of a presentation attribute (or inline style) on `el` or an
@@ -101,7 +101,7 @@ export function navigatorFeature(
     clone.setAttribute("preserveAspectRatio", "none");
     clone.removeAttribute("width");
     clone.removeAttribute("height");
-    // The furniture vellum painted after the marks (VW-21) lives in its own
+    // The furniture vellum painted after the marks lives in its own
     // overlay svg in the same frame; fold it in last, over the mark image, as
     // it stacks on screen. Its ids are dropped below with the rest.
     if (ws.aboveEl) {

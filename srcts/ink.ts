@@ -1,4 +1,4 @@
-// Feedback ink from the plot's own background (VW-20): the selection ring, the
+// Feedback ink from the plot's own background: the selection ring, the
 // crosshair and the colorbar wash contrast with the panel / plot background the
 // scene was drawn on, not with the OS colour scheme (a white plot stays a white
 // plot when the page is viewed in dark mode, and theme_dark is dark in light mode).
@@ -57,7 +57,7 @@ export function opaqueFill(n: Element | null): number[] | null {
 // un-roled shape vellumplot draws first in each pan group (moved just before it
 // under axis zoom, tagged data-vw-panel-bg); the plot background is the
 // plot-background group's shape -- a lone plot's "plot-background", else the
-// first composition cell's "cell-<k>-plot-background" (VP-222; never an
+// first composition cell's "cell-<k>-plot-background" (never an
 // inset's "cell-<k>-inset-<j>-plot-background", which an inset drawn behind
 // the plot would otherwise supply first) -- else the device rect at the top of
 // the svg.

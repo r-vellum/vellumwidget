@@ -51,13 +51,13 @@ export function download(blob: Blob, name: string): void {
 // Whether `k` is a key vellumplot made up for a mark with no `data_id`
 // ("p1-1:l2:3": panel, layer, row; a composition cell prefixes it, as in
 // "cell-2:p1-1:l1:4"), not one the plot declared. Such a key means nothing
-// to a reader (VW-93).
+// to a reader.
 export function isAutoKey(k: string): boolean {
   return /(^|:)p\d+-\d+:l\d+:\d+$/.test(k);
 }
 
 // A label with no tooltip and no `data_id`, only vellumplot's made-up key: a
-// text mark (VW-93) or a `mark_label()` box (keyed on its round rect, VW-96).
+// text mark or a `mark_label()` box (keyed on its round rect).
 // It means nothing as a key: hover and click pass through it to the mark
 // beneath, it shows no tooltip of its own, and a screen reader reads its text.
 export function isTiplessLabel(m: ElemMeta | null | undefined, k: string): boolean {
@@ -66,10 +66,10 @@ export function isTiplessLabel(m: ElemMeta | null | undefined, k: string): boole
 
 export const DRAG_THRESHOLD = 3; // px before a mousedown becomes a drag (vs a click)
 
-// A key as people see it (X-15): vellumplot keys a multi-row mark (a line
+// A key as people see it: vellumplot keys a multi-row mark (a line
 // series) "<first row key>\u241fs<layer>", apart from its rows; a tooltip
 // fallback, a screen-reader label and the hover / click inputs show its first
-// row's key, as they did before series keys.
+// row's key.
 export function shownKey(k: string): string;
 export function shownKey(k: string | null): string | null;
 export function shownKey(k: string | null): string | null {

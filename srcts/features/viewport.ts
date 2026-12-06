@@ -16,7 +16,7 @@ export function viewportFeature(
   // Report the current view to Shiny as `input$<id>_zoom` (a deduped state input):
   // the current viewBox in device-px (`x`/`y`/`w`/`h`) + a `zoomed` flag; when the
   // scene carries cartesian panel scale descriptors, `panels` gives each panel's
-  // visible data range keyed by panel id (VW-10a: facets zoom per panel), and a
+  // visible data range keyed by panel id (facets zoom per panel), and a
   // single-panel scene keeps the older `data` field (`data.x`/`data.y`/`data.panel`).
   type DataRange = { x?: number[]; y?: number[]; panel: string };
   function panelRange(i: number): DataRange | null {
@@ -55,7 +55,7 @@ export function viewportFeature(
       data?: DataRange; panels?: Record<string, DataRange | null>; bound?: Record<string, string>;
     } = {
       x: ws.vb.x, y: ws.vb.y, w: ws.vb.w, h: ws.vb.h,
-      // Per-cell zoom (VW-18): `x`..`h` are the active cell's view; zoomed if any cell is.
+      // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any cell is.
       zoomed: ws.vb0 ? isZoomedIn(ws.vb, ws.vb0) || ws.fx.anyCellZoomed() : false
     };
     // Panels zoomed by a bind_scale(), each with the selection driving it.
@@ -92,7 +92,7 @@ export function viewportFeature(
       w: v.w * ws.vb0.w, h: v.h * ws.vb0.h
     };
     if (!(next.w > 0) || !(next.h > 0)) return;
-    // A peer may allow more zoom than we do: hold its view to our cap (VW-44),
+    // A peer may allow more zoom than we do: hold its view to our cap,
     // before the no-op test so a repeat of the same view stays a no-op.
     next = clampViewBox(next, ws.vb0, ws.opts.maxZoom);
     // No-op if unchanged (avoids redundant work and ping-pong on equal views).
@@ -127,7 +127,7 @@ export function viewportFeature(
     // x-only range zoom: keep the full y-extent on screen (never crop the y-axis),
     // so every zoom/pan path (nav, wheel, pinch, keyboard, linked) is 1-D in x.
     if (ws.xZoom && ws.vb && ws.vb0) { ws.vb.y = ws.vb0.y; ws.vb.h = ws.vb0.h; }
-    // The maximum zoom (VW-44), whichever path set the view: the wheel, pinch
+    // The maximum zoom, whichever path set the view: the wheel, pinch
     // and keys already stop at it about their anchor, so this only widens a
     // view set whole (box zoom, zoom-to, setView, a stored cell view) about its
     // centre. Axis-aware zoom (T) and viewBox zoom both derive from `vb`.
@@ -143,7 +143,7 @@ export function viewportFeature(
     } else if (ws.svgEl && ws.vb) {
       ws.svgEl.setAttribute("viewBox", fmtViewBox(ws.vb));
     }
-    // The above-marks layer shares the base svg's frame (VW-21).
+    // The above-marks layer shares the base svg's frame.
     if (ws.aboveEl && ws.svgEl) ws.aboveEl.setAttribute("viewBox", ws.svgEl.getAttribute("viewBox") || "");
     // Overlays that sit over the panel marks track the view (their device-px
     // content zooms with the marks); the colorbar overlay tracks the FIXED base
@@ -154,20 +154,20 @@ export function viewportFeature(
     if (ws.dimLayer && overlayVb) ws.dimLayer.setAttribute("viewBox", fmtViewBox(overlayVb));
     if (ws.crosshairLayer && overlayVb) ws.crosshairLayer.setAttribute("viewBox", fmtViewBox(overlayVb));
     ws.fx.placeIntervalBand(); // an active interval band follows the per-panel zoom
-    // A hover clone in the large-scene overlay carries its panel's T as of
-    // its creation: re-clone it for the new view (VW-54).
+    // A hover clone in the large-scene overlay carries its panel's T from
+    // when it was made: re-clone it for the new view.
     if (ws.largeDim) ws.fx.refreshHighlightOverlay();
     // Raster selection rings follow the view: placed per panel (azOverlayWrap)
     // when several panels zoom independently, sized to a constant-size mark
-    // as drawn at this zoom (VW-42) and clipped to the panel at its current
-    // T (VW-48): re-draw them for the new transforms under any axis zoom.
+    // as drawn at this zoom and clipped to the panel at its current
+    // T: re-draw them for the new transforms under any axis zoom.
     if (ws.rasterMode && ws.axisZoomActive) ws.fx.drawSelFeedback();
     if (ws.colorbarLayer && (ws.vb || ws.vb0)) {
       ws.colorbarLayer.setAttribute("viewBox", fmtViewBox(ws.axisZoomActive && ws.vb0 ? ws.vb0 : ws.vb!));
     }
     // Redraw the crisp point layer for the new view (no-op unless raster + zoomed in).
     ws.fx.drawPoints();
-    ws.fx.scheduleTier(); // the raster detail tier is decided once the view settles (VW-16)
+    ws.fx.scheduleTier(); // the raster detail tier is decided once the view settles
     ws.fx.updateNav(); // keep the navigator window in sync with the view
     // Report on settle: a continuous pan/pinch reports once on release (from
     // onDragUp), not per frame; discrete zooms (wheel, keys, reset, zoom-to) land
@@ -177,7 +177,7 @@ export function viewportFeature(
 
   function resetZoom(): void {
     if (ws.vb0) {
-      ws.cellViews = {}; // every cell returns to the full view (VW-18)
+      ws.cellViews = {}; // every cell returns to the full view
       ws.vb = { x: ws.vb0.x, y: ws.vb0.y, w: ws.vb0.w, h: ws.vb0.h };
       applyViewBox();
     }
@@ -190,7 +190,7 @@ export function viewportFeature(
     if (ws.fx.azMulti()) {
       const a = ws.fx.azNearest((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2);
       if (a) {
-        ws.fx.focusCell(a.p.cell); // zoom the region's own cell (VW-18)
+        ws.fx.focusCell(a.p.cell); // zoom the region's own cell
         rect = {
           x0: (rect.x0 - a.bx) / a.ax, x1: (rect.x1 - a.bx) / a.ax,
           y0: (rect.y0 - a.by) / a.ay, y1: (rect.y1 - a.by) / a.ay
@@ -202,7 +202,7 @@ export function viewportFeature(
     const px = w * pad;
     const py = h * pad;
     // A tiny region (one point, a sliver of a brush) frames at most the maximum
-    // zoom, centred on it (VW-44).
+    // zoom, centred on it.
     ws.vb = clampViewBox({ x: rect.x0 - px, y: rect.y0 - py, w: w + 2 * px, h: h + 2 * py }, ws.vb0, ws.opts.maxZoom);
     applyViewBox();
   }

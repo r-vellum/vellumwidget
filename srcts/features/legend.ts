@@ -64,7 +64,7 @@ export function legendFeature(
 
   // A pointer click on a swatch (the first click of a possible double-click).
   // The toggle waits out the double-click window, so a double-click isolates
-  // the series without first hiding it (VW-89). legendOff as this click found
+  // the series without first hiding it. legendOff as this click found
   // it is kept: when the toggle has already run (a 0 ms window, or a slow
   // second click the browser still reads as a double-click), the double-click
   // undoes it before isolating. A click on another series first flushes the

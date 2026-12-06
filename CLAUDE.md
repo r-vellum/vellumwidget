@@ -243,3 +243,9 @@ ship floats.
   `tests/js/harness.js`. Don't redefine a helper locally.
 - Renaming a test file or description renames its `_snaps/` file or entry;
   move snapshots with their tests and keep their content unchanged.
+
+## Source comments
+
+- Comments in `R/` and `srcts/` explain why the code does what it does; they
+  do not cite tracker ids (VW-, VP-, X-, ...), sprints or review rounds, or
+  narrate history. Ids belong in NEWS.md and commit messages.

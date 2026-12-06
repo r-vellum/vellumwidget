@@ -46,7 +46,7 @@ the plot's, so no blank band is left under it.}
 
 \item{toolbar}{Show the on-hover toolbar (default \code{TRUE}). Hover tooltip,
 highlight, click-select, brush, lasso, pan/zoom, and axis-aware zoom are
-\strong{on by default} (interactive-by-default) and no longer have per-widget
+\strong{on by default} (interactive-by-default) and have no per-widget
 toggles; per-mark hover/select styling and selection-driven behaviour are
 declared in the plot spec instead (see \code{vellumplot::condition()} /
 \code{vellumplot::select_point()}).}

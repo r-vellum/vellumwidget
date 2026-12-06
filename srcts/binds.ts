@@ -1,4 +1,4 @@
-// Scale binds (vellumplot::bind_scale(), F-15): pure helpers that turn an
+// Scale binds (vellumplot::bind_scale()): pure helpers that turn an
 // interval selection's data range into a target panel's visible native domain,
 // and that domain into the panel's pan transform. No widget state.
 
@@ -50,7 +50,7 @@ export function channelToNative(ch: IntervalChannel, src: AxisScale | undefined,
 // bound view draws it at px0 + (n - d0) * k' instead, with k' spanning the panel
 // over the bound domain. Orientation is kept: a reversed axis (decreasing native
 // domain) stays reversed. The vertical axis is the same with py, top-down.
-// `maxZoom` (VW-44): a bound domain narrower than the panel's native span over
+// `maxZoom`: a bound domain narrower than the panel's native span over
 // `maxZoom` is widened to it about its centre, so a sliver of a brush zooms
 // the bound panel no further than the wheel could.
 export function boundPan(p: PanelInfo, t: PanTransform, b: BoundDomain, maxZoom?: number): PanTransform {

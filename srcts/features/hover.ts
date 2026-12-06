@@ -43,9 +43,9 @@ export function hoverFeature(
   }
 
   // A constant-size glyph or label counter-scales by its pan group's
-  // --vw-ix / --vw-iy (VW-26), which a clone in the overlay, outside every
+  // --vw-ix / --vw-iy, which a clone in the overlay, outside every
   // pan group, does not inherit: it would fall back to 1 and grow with the
-  // zoom. Give the clone its own panel's values (VW-47).
+  // zoom. Give the clone its own panel's values.
   function pinScaleVars(node: Element, key: string): void {
     if (!ws.axisZoomActive || ws.opts.zoomMarks === "scale") return;
     const m = ws.meta[key];
@@ -76,7 +76,7 @@ export function hoverFeature(
   // The view moved while the overlay shows (wheel zoom during a hover): each
   // clone's counter-scale (pinScaleVars) and multi-panel wrapper
   // (azOverlayWrap) were taken from the panel's T when it was made, so
-  // re-clone the same keys for the new T (VW-54). O(hovered).
+  // re-clone the same keys for the new T. O(hovered).
   function refreshHighlightOverlay(): void {
     if (!overlayKeys.length || !ws.dimLayer || !ws.dimLayer.firstChild) return;
     showHighlightOverlay(overlayKeys);
@@ -218,7 +218,7 @@ export function hoverFeature(
 
   // A mark's tooltip text: its own tooltip, or else its key as people see it.
   // A label (text mark or `mark_label()` box) keyed only by vellumplot's
-  // made-up key has no key fallback (VW-93, VW-96): a value label showed
+  // made-up key has no key fallback: a value label would show
   // "p1-1:l2:3". One with a `data_id` shows it.
   function tipText(k: string): string | null {
     const m = ws.meta[k];

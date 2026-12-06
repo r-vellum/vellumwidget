@@ -8,7 +8,7 @@
 /* The svg scales to the width (max-width + height: auto), so a root narrower
    than the scene would keep the height htmlwidgets stamped from the scene and
    leave a blank band under the plot. A widget sized from its scene (no explicit
-   height) takes its content's height instead (VW-69); !important beats the
+   height) takes its content's height instead; !important beats the
    inline style htmlwidgets writes. */
 /* vertical-align: no descender gap under the inline-block stage. */
 .vellumwidget-root.vellumwidget-fit { height: auto !important; }
@@ -27,7 +27,7 @@
 .vellumwidget-root [data-key] { cursor: pointer; }
 /* A mark_label()'s text is drawn unkeyed over its keyed box ("layer-<n>-label-g<k>"
    groups): let the pointer through to the box, so a click on the text reaches
-   the label (or, for a tip-less one, the mark beneath it, VW-97). */
+   the label (or, for a tip-less one, the mark beneath it). */
 .vellumwidget-root [data-vellum-id^="layer-"][data-vellum-id*="-label-g"] text:not([data-key]) { pointer-events: none; }
 [data-key].vellumwidget-filtered { display: none; }
 /* Legend click-to-hide / -mute (independent of the crosstalk cross-filter above,
@@ -37,7 +37,7 @@
 [data-key].vellumwidget-legend-hidden { display: none; }
 [data-key].vellumwidget-legend-muted { opacity: 0.12; }
 [data-key].vellumwidget-legend.vellumwidget-legend-off { opacity: 0.4; }
-/* A swatch whose whole series a cross-filter hides (VW-67): dimmed, and inert. */
+/* A swatch whose whole series a cross-filter hides: dimmed, and inert. */
 [data-key].vellumwidget-legend.vellumwidget-legend-empty { opacity: 0.4; cursor: default; }
 .vellumwidget-hovering [data-key]:not(.vellumwidget-legend) { opacity: var(--vellumwidget-dim-opacity, 0.28); }
 .vellumwidget-hovering [data-key].vellumwidget-hl { opacity: 1; }
@@ -55,17 +55,17 @@
   position: absolute; inset: 0; width: 100%; height: 100%;
   pointer-events: none; z-index: 2; display: none;
 }
-/* Blend runs (VW-32): a run with a blend mode is a canvas of its own stacked
+/* Blend runs: a run with a blend mode is a canvas of its own stacked
    over the marks canvas (inline mix-blend-mode), the marks after it on the
    next one up. While any is shown the stage isolates the blending, so it
    mixes with the widget's own furniture and marks, not the page. The WebGL
-   marks layer (F-25) sits where the marks canvas does, in its place. */
+   marks layer sits where the marks canvas does, in its place. */
 .vellumwidget-canvas-layer, .vellumwidget-gl {
   position: absolute; inset: 0; width: 100%; height: 100%;
   pointer-events: none; z-index: 2; display: none;
 }
 .vellumwidget-root .vellumwidget-stage.vellumwidget-blend-iso { isolation: isolate; }
-/* Paint-order split (VW-21): the furniture drawn after the marks (a reference
+/* Paint-order split: the furniture drawn after the marks (a reference
    line or annotation added after the points), over the marks canvas and under
    the re-ticked labels and rings. Never a pointer target, so picking still
    reaches the marks beneath. */
@@ -126,7 +126,7 @@
   stroke: var(--vellumwidget-hl-stroke); stroke-width: var(--vellumwidget-hl-width, 2px); paint-order: normal;
 }
 /* Selection / crosshair ink (--vellumwidget-ink*) is set on the root from the
-   plot's own background, not the OS colour scheme (VW-20). */
+   plot's own background, not the OS colour scheme. */
 [data-key].vellumwidget-selected {
   stroke: var(--vellumwidget-selected-stroke, var(--vellumwidget-ink, #111827));
   stroke-width: var(--vellumwidget-selected-width, 1.4px); paint-order: normal;
@@ -206,8 +206,8 @@
 }
 .vellumwidget-toolbar button:hover { background: rgba(0,0,0,0.08); }
 .vellumwidget-toolbar button.vellumwidget-active { background: rgba(37,99,235,0.18); }
-/* Animation playback controls (VW-55): a small bar in a row of its own below
-   the plot (VW-60: over the plot it covered a long x title), 30px tall in all
+/* Animation playback controls: a small bar in a row of its own below the
+   plot (over the plot it would cover a long x title), 30px tall in all
    (the widget's default height reserves it). The button and the scrubber are
    always shown. */
 .vellumwidget-anim {
@@ -10920,8 +10920,8 @@ void main() {
     function renderValue(x) {
       ws.opts = Object.assign(
         // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
-        // zoom are on unless the payload overrides them. (as_widget() no longer
-        // exposes these as flags; the defaults live here.)
+        // zoom are on unless the payload overrides them. (as_widget() does not
+        // expose these as flags; the defaults live here.)
         { tooltip: true, hover: true, select: true, brush: true, lasso: true, zoom: true, toolbar: true, nearest: true, a11y: true, selectMode: "multiple", hoverMode: "closest", crosshair: false, navigator: false, axisZoom: true, zoomMarks: "fixed", maxZoom: DEFAULT_MAX_ZOOM },
         x.options || {}
       );
@@ -11794,7 +11794,7 @@ void main() {
         y: ws.vb.y,
         w: ws.vb.w,
         h: ws.vb.h,
-        // Per-cell zoom (VW-18): `x`..`h` are the active cell's view; zoomed if any cell is.
+        // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any cell is.
         zoomed: ws.vb0 ? isZoomedIn(ws.vb, ws.vb0) || ws.fx.anyCellZoomed() : false
       };
       if (ws.axisZoomActive && Object.keys(ws.scaleBinds).length) payload.bound = Object.assign({}, ws.scaleBoundBy);
@@ -12134,7 +12134,7 @@ void main() {
           indexSize: function() {
             return ws.spatialIndex ? ws.spatialIndex.numItems : 0;
           },
-          // True-geometry picking (WI-3): whether the payload carried geometry, and
+          // True-geometry picking: whether the payload carried geometry, and
           // the exact distance to one key, so the suite can assert the ranking that
           // the bbox distance would get wrong.
           haveGeometry: function() {
@@ -12155,7 +12155,7 @@ void main() {
           rasterMode: function() {
             return ws.rasterMode;
           },
-          // Animation playback (VW-55): state, play/pause, seek to a frame.
+          // Animation playback: state, play/pause, seek to a frame.
           animState: ws.fx.animState,
           animPlay: ws.fx.animPlay,
           animSeek: ws.fx.animSeek,
@@ -12175,7 +12175,7 @@ void main() {
             return ws.markTier;
           },
           glState: ws.fx.glState,
-          // The GL painter's pure parts (F-25): eligibility, instances, colours.
+          // The GL painter's pure parts: eligibility, instances, colours.
           glUnsupported,
           glInstances,
           glColors,
@@ -12268,7 +12268,7 @@ void main() {
               h: parseFloat(ws.intervalEl.getAttribute("height") || "NaN")
             };
           },
-          // every band rect (several when a band spans axis-zoomed panels, VW-83)
+          // every band rect (several when a band spans axis-zoomed panels)
           intervalBands: function() {
             const els = (ws.intervalEl ? [ws.intervalEl] : []).concat(ws.intervalExtra);
             return els.filter((e) => !!e.parentNode).map((e) => ({

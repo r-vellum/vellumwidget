@@ -44,7 +44,7 @@ export interface GeometryPayload {
   // element is (nonzero, the engine's default) or from an older engine.
   eo?: number[] | number;
   // 1 when the keys the raster display list draws exactly were left out: the
-  // runtime takes their shapes from the list's path records (VW-49).
+  // runtime takes their shapes from the list's path records.
   dl?: number;
 }
 
@@ -175,7 +175,7 @@ export function unionBbox(elems: ElemMeta[], keys: Record<string, boolean>): Bbo
   return out;
 }
 
-// ---- SVG transform lists (VW-41) -------------------------------------------
+// ---- SVG transform lists -------------------------------------------
 //
 // vellum places a rotated label with a transform LIST, `matrix(...) rotate(a
 // cx cy)`. Code that restates a node's transform (as a CSS transform, or to

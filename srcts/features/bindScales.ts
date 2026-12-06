@@ -1,5 +1,5 @@
-// Scale binds (vellumplot::bind_scale() and select_interval(bind = "scales"),
-// F-15): an interval selection drives the zoom of the panels bound to it
+// Scale binds (vellumplot::bind_scale() and select_interval(bind = "scales")):
+// an interval selection drives the zoom of the panels bound to it
 // (overview + detail), and a scales-bound selection is written by its own
 // view's pan/zoom (linked zoom).
 
@@ -25,7 +25,7 @@ export function bindScalesFeature(
   "applyScaleBinds" | "syncScaleSelections" | "boundT"
   | "viewFor" | "focusCell" | "focusCellAt" | "anyCellZoomed"
 > {
-  // --- per-cell zoom (VW-18) ---
+  // --- per-cell zoom ---
   // One shared view zooms every panel together, which is right for facets and an
   // unbound composition but wrong once binds link the cells: a wheel on the
   // overview would also move the detail's unbound axis. So when a composition
@@ -193,7 +193,7 @@ export function bindScalesFeature(
         if (inCells(p, cells) && ws.scaleBoundBy[p.name] !== sel.name) src = p;
       }
       const prev = ws.intervals[sel.name];
-      // Zoomed = the source's own (cell's) view is zoomed in (VW-18).
+      // Zoomed = the source's own (cell's) view is zoomed in.
       const v = src ? viewOfPanel(src) : null;
       const zoomed = !!v && !!ws.vb0 && isZoomedIn(v, ws.vb0);
       const rect = zoomed && src ? visibleRect(src) : null;

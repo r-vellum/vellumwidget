@@ -1,4 +1,4 @@
-// Per-mark style state for the raster tiers that have no mark nodes (VW-22).
+// Per-mark style state for the raster tiers that have no mark nodes.
 //
 // In SVG mode (and the raster detail tier) a condition(), a filter_by(), a
 // cross-filter or a legend click styles each mark's node by class. The
@@ -10,13 +10,13 @@
 //                  bit 2 = hidden (filter_by(), cross-filter, legend "hide")
 //                  bit 4 = legend-muted
 //   ws.msColor[k]  0, or 1 + an index into ws.msPalette (a condition's if_false,
-//                  or the key's own per-row if_false colour, VW-46)
+//                  or the key's own per-row if_false colour)
 //   ws.msAlpha[k]  0, or 1 + an index into ws.msAlphaPal: the opacity a dimmed
-//                  key takes from an alpha condition's if_false (VW-52)
+//                  key takes from an alpha condition's if_false
 //
 // Everything is keyed by integer: the key -> id map and each condition tag's
 // id list are built once per display list, so a pass never looks a key up in
-// the DOM (a per-key DOM lookup froze the page in sprint 15).
+// the DOM (a per-key DOM lookup freezes the page).
 
 import type { WidgetFns, WidgetState } from "../state";
 import type { CondLook } from "../types";
@@ -27,12 +27,12 @@ export const MS_MUTED = 4;
 // The CSS defaults: --vellumwidget-dim-opacity and the legend-muted opacity.
 const DIM_DEFAULT = 0.28;
 export const MUTED_ALPHA = 0.12;
-// msCond codes at or above this are an alpha if_false (VW-52): the low bits
+// msCond codes at or above this are an alpha if_false: the low bits
 // index ws.msAlphaPal. Below it: 0 none, 1 the theme dim, 2+ a palette colour.
 const ALPHA_CODE = 0x80000000;
 
 // The opacity of a key flagged MS_DIM: its alpha condition's if_false, or the
-// theme dim (VW-52).
+// theme dim.
 export function dimAlphaOf(ws: WidgetState, k: number): number {
   const a = ws.msAlpha;
   const i = a ? a[k] : 0;
@@ -62,7 +62,7 @@ export function markStateFeature(
     forDl = dl;
     keyIdx = new Map();
     // First index of each key: the one the records use when the table is
-    // the element table's keys (VR-22), which may repeat a key.
+    // the element table's keys, which may repeat a key.
     for (let i = 0; i < dl.keys.length; i++) if (!keyIdx.has(dl.keys[i])) keyIdx.set(dl.keys[i], i);
     tagIds = {};
     paletteIdx = {};
@@ -103,7 +103,7 @@ export function markStateFeature(
     return p + 2;
   }
 
-  // The state code of a non-member at opacity `a` (VW-52).
+  // The state code of a non-member at opacity `a`.
   function alphaCode(a: number): number {
     const s = String(a);
     let p = alphaIdx[s];
@@ -116,10 +116,10 @@ export function markStateFeature(
   }
 
   // One condition's outcome for its tagged keys: members keep their look;
-  // non-members take `look` (routed by the condition's aesthetic, VW-52: the
+  // non-members take `look` (routed by the condition's aesthetic: the
   // theme dim, a colour, an opacity, or nothing), or their own per-row
-  // value, `own[i]` (aligned with `tagged`), where they have one: a colour
-  // (VW-46), or with `ownAlpha` an opacity in [0, 1] (VW-56).
+  // value, `own[i]` (aligned with `tagged`), where they have one: a colour,
+  // or with `ownAlpha` an opacity in [0, 1].
   // As in SVG mode, the last condition that tags a key decides its style.
   function condStateSet(tag: string, tagged: string[], members: Record<string, boolean>, active: boolean, look: CondLook, own?: (string | null)[] | null, ownAlpha?: boolean): void {
     const cond = ws.msCond;
@@ -181,7 +181,7 @@ export function markStateFeature(
     ws.msDimAlpha = dimAlpha();
     ws.msRev++;
     // The flagged runs bake their marks' look in: re-render the ones this
-    // state touches (VW-33), before the canvas redraws with them.
+    // state touches, before the canvas redraws with them.
     ws.fx.restyleRuns();
     if (ws.fx.ringMode()) ws.fx.drawPoints(true);
   }

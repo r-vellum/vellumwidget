@@ -1,4 +1,4 @@
-// Selected marks above the rest (VW-53): while a selection is active, its
+// Selected marks above the rest: while a selection is active, its
 // marks are drawn above the non-members of their own layer, so a selected
 // point is never partly hidden by a later neighbour; clearing the selection
 // restores the paint order.
@@ -101,7 +101,7 @@ export function raiseFeature(ws: WidgetState): Pick<WidgetFns, "raiseSelected" |
   //
   // Moving a node in the DOM takes keyboard focus off it (the browser's focus
   // fixup sends it to the body), so selecting the focused mark with Enter /
-  // Space lost the keyboard user's place (VW-57). The focused element is put
+  // Space lost the keyboard user's place. The focused element is put
   // back in focus after the moves, with the marks' focus / blur handlers held
   // off meanwhile (`ws.focusHold`), so the roving cursor and the spoken
   // "selected" announcement stand. Focus order never follows the DOM: arrow

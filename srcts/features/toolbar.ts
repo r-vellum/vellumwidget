@@ -59,15 +59,15 @@ export function toolbarFeature(
   }
 
   // The current view as one SVG document. The base svg carries the furniture
-  // and (split render, VW-14) the mark-layer image; under axis zoom the
+  // and (split render) the mark-layer image; under axis zoom the
   // re-ticked axis labels live in their own overlay in the same vb0 frame, so
   // they are folded in, or the export would show a zoomed plot with no tick
   // labels. The canvas-only "marks hidden" state is dropped: the exported image
   // shows the mark layer itself. The furniture painted after the marks
-  // (VW-21) is its own overlay in the same frame, with pan groups carrying the
+  // is its own overlay in the same frame, with pan groups carrying the
   // same transforms, so it is folded in over the marks as it is on screen.
   //
-  // Raster mode with an exact display list (VW-25): the marks are exported as
+  // Raster mode with an exact display list: the marks are exported as
   // currently drawn, not as the mark PNG -- the list is redrawn at export
   // resolution with the per-key state (conditions, dimming, filters) into one
   // image over the current frame, so a zoomed export is sharp and styled. It
@@ -77,7 +77,7 @@ export function toolbarFeature(
   //
   // The page stylesheet does not travel with the document, so the state
   // classes (condition dimming, selection outlines, legend mute/hide, filters)
-  // are written onto the clone as inline styles first (VW-28).
+  // are written onto the clone as inline styles first.
   //
   // `strokeK` (the PNG path's resolution scale): a non-scaling stroke keeps
   // its width in device px, so when the image is rasterised at k x it would
@@ -90,7 +90,7 @@ export function toolbarFeature(
     if (listed) {
       const old = svg.querySelectorAll(".vellumwidget-marks, .vellumwidget-marks-defs, .vellumwidget-detail");
       for (let i = 0; i < old.length; i++) old[i].remove();
-      // The marks, then (blend runs, VW-32) each stacked layer over them with
+      // The marks, then (blend runs) each stacked layer over them with
       // its blend mode, as the canvases are stacked on screen.
       const parts = [{ href: listed.href, blend: "normal" }].concat(listed.layers || []);
       for (let k = 0; k < parts.length; k++) {

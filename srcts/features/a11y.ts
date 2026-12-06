@@ -18,12 +18,12 @@ export function a11yFeature(
 > {
   // --- accessibility (screen reader + keyboard traversal) ---
   // A stable, plain-text label for a mark: its tooltip (tags stripped) or key.
-  // A label keyed only by vellumplot's made-up key reads its own text instead
-  // (VW-95, VW-96): "p1-1:l2:3" means nothing to a listener. Empty when that
+  // A label keyed only by vellumplot's made-up key reads its own text instead:
+  // "p1-1:l2:3" means nothing to a listener. Empty when that
   // text can't be found (an outlined label, or the raster detail tier); such
   // a mark is left out of the traversal and the data table.
   // Any other mark keyed only by that made-up key is described from its
-  // data instead (VW-101): its kind and row, where it sits on each axis and
+  // data instead: its kind and row, where it sits on each axis and
   // the legend series it belongs to ("bar 2, x b, y 0 to 5, fill v").
   function a11yLabel(k: string): string {
     const m = ws.meta[k];
@@ -33,7 +33,7 @@ export function a11yFeature(
     return shownKey(k);
   }
 
-  // The name of an auto-keyed mark as a reader sees it (VW-101): an item
+  // The name of an auto-keyed mark as a reader sees it: an item
   // column or a screen reader never reads "p1-1:l1:2".
   function itemName(k: string): string {
     return isAutoKey(shownKey(k)) ? autoName(k) : shownKey(k);
@@ -219,7 +219,7 @@ export function a11yFeature(
 
   // A mark received DOM focus (Tab or assistive tech): adopt it as the cursor.
   function onMarkFocus(ev: FocusEvent): void {
-    if (ws.focusHold) return; // a raise putting focus back (VW-57)
+    if (ws.focusHold) return; // a raise putting focus back
     const k = keyOf(ev.target);
     if (k == null) return;
     const i = ws.focusables.findIndex((f) => f.key === k);
@@ -228,7 +228,7 @@ export function a11yFeature(
 
   // Focus left a mark: if it did not move to another mark, exit traversal mode.
   function onMarkBlur(ev: FocusEvent): void {
-    if (ws.focusHold) return; // a raise moving the focused node (VW-57)
+    if (ws.focusHold) return; // a raise moving the focused node
     const to = keyOf((ev as unknown as { relatedTarget: EventTarget | null }).relatedTarget);
     if (to == null) {
       ws.focusIdx = -1;
@@ -297,7 +297,7 @@ export function a11yFeature(
       seen[k] = true;
       const desc = a11yLabel(k);
       // A tip-less label is listed by its text, not its made-up key, or not
-      // at all when its text can't be found (VW-95).
+      // at all when its text can't be found.
       const tipless = isTiplessLabel(ws.meta[k], k);
       if (tipless && !desc) continue;
       const tr = document.createElement("tr");
@@ -376,7 +376,7 @@ export function a11yFeature(
       if (!nodes || !nodes.length) continue;
       seen[k] = true;
       const label = a11yLabel(k);
-      if (!label) continue; // a tip-less label whose text can't be found (VW-95)
+      if (!label) continue; // a tip-less label whose text can't be found
       const node = nodes[0];
       node.setAttribute("role", "graphics-symbol");
       node.setAttribute("tabindex", "-1");

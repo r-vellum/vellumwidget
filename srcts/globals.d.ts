@@ -9,7 +9,7 @@ declare const HTMLWidgets: {
 };
 
 // earcut (bundled; ships no types): polygon triangulation for the WebGL
-// painter's fills (F-29).
+// painter's fills.
 declare module "earcut" {
   export default function earcut(data: ArrayLike<number>, holeIndices?: ArrayLike<number>, dim?: number): number[];
 }

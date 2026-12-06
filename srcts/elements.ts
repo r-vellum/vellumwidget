@@ -15,11 +15,11 @@ export interface DLColumn {
   type: "f32" | "u8" | "u16" | "u24" | "u32";
   n: number;
   data?: string;
-  // Quantised coordinates (VR-18): value i is `lo + u[i] * step`, `u` the
+  // Quantised coordinates: value i is `lo + u[i] * step`, `u` the
   // little-endian unsigned integers of the type's width in `data`.
   lo?: number;
   step?: number;
-  bits?: number; // bit-packed `data`: each value in `bits` bits, LSB first (VW-38)
+  bits?: number; // bit-packed `data`: each value in `bits` bits, LSB first
   const?: number;
   seq?: number[];
   rle?: { values: number[] | number; lengths: number[] | number };
@@ -54,7 +54,7 @@ export function dlColumn(c: DLColumn | null | undefined): Float32Array | Uint8Ar
   }
   const bytes = b64bytes(c.data || "");
   if (c.step != null) {
-    // Quantised coordinates (VR-18): integers of 1, 2 or 3 bytes on the grid
+    // Quantised coordinates: integers of 1, 2 or 3 bytes on the grid
     // `lo + u * step`, decoded to floats (computed in f64, stored as f32).
     const w = c.type === "u8" ? 1 : c.type === "u16" ? 2 : 3;
     const lo = Number(c.lo) || 0, step = Number(c.step), a = new Float32Array(n);
@@ -93,8 +93,8 @@ export function dlColumn(c: DLColumn | null | undefined): Float32Array | Uint8Ar
 // A column in the compact wire encoding (raster mode, `.encode_elements()` in R):
 // a sparse `{at, v}` (0-based indices that carry a value, and the values) or a
 // dictionary `{levels, codes}` (each level once, a 0-based code per element,
-// `null` for none). The dictionary's codes may come as runs (`rv`, `rl`) or,
-// VW-38, as a typed column `cb` of code + 1 (0 = none). A string column of
+// `null` for none). The dictionary's codes may come as runs (`rv`, `rl`) or
+// as a typed column `cb` of code + 1 (0 = none). A string column of
 // mostly distinct values that share a few shapes may come as a template
 // column (`TemplateColumn`).
 interface SparseColumn<T> {
@@ -106,9 +106,9 @@ interface DictColumn<T> {
   codes?: (number | null)[] | number | null;
   rv?: number[] | number; // run-length form: run codes (-1 = none) ...
   rl?: number[] | number; // ... and run lengths
-  cb?: DLColumn; // typed form: code + 1 per element, 0 = none (VW-38)
+  cb?: DLColumn; // typed form: code + 1 per element, 0 = none
 }
-// VW-38: each string is a template with integer slots. `tpl` holds each
+// A template column: each string is a template with integer slots. `tpl` holds each
 // template's literal parts (one more than its slots), `tc` the template per
 // element (a typed column, template index + 1, 0 = none), and `tn` one number
 // stream per slot position: `"key"` (the element key's trailing integer, as
@@ -120,17 +120,17 @@ interface TemplateColumn {
   tn: (string | TemplateStream)[] | string | TemplateStream;
 }
 // One number stream of a template: differences (`d`) or values (`v`); with
-// `w` (VW-40), the digit runs had leading zeros: pad each to `w` digits (one
+// `w`, the digit runs had leading zeros: pad each to `w` digits (one
 // width for all, or a typed column of one per value).
-// The differences or values may also come binary (VW-40): `db`/`dx`/`dv` as
+// The differences or values may also come binary: `db`/`dx`/`dv` as
 // for the keys (see `decodeDeltas`), or `vb`, a typed column of the values.
 interface TemplateStream {
   d?: number[] | number; v?: number[] | number; w?: number | DLColumn;
-  key?: number; // the element key's integer, zero-padded to `w` (VW-40)
+  key?: number; // the element key's integer, zero-padded to `w`
   db?: DLColumn; dx?: number[] | number; dv?: number[] | number; vb?: DLColumn;
 }
 
-// Integer differences as JSON (`delta` / `d`) or (VW-40) as a typed column
+// Integer differences as JSON (`delta` / `d`) or as a typed column
 // `db` whose entries at the 0-based positions `dx` are replaced by `dv`.
 function decodeDeltas(db: DLColumn | undefined, dx: unknown, dv: unknown, json: unknown): ArrayLike<number> {
   if (db == null) return asColumn(json as number[] | number);
@@ -260,7 +260,7 @@ export function decodeColumn<T>(v: EncodedColumn<T>, n: number, keys?: string[])
 // integer-suffixed keys as `{delta, at, v, pre?}` -- a running sum of `delta`
 // for the integer suffixes, each after its text prefix from `pre` (runs, one
 // per integer key; "" when absent), with the other keys `v` at their 0-based
-// positions `at`. The differences come as the JSON array `delta` or (VW-40)
+// positions `at`. The differences come as the JSON array `delta` or
 // as a typed column `db` whose entries at the 0-based `dx` are replaced by
 // `dv` (negative jumps and wide gaps).
 export function decodeKeys(v: unknown): string[] {
@@ -268,7 +268,7 @@ export function decodeKeys(v: unknown): string[] {
     const o = v as {
       delta?: number[] | number; at?: number[] | number; v?: string[] | string;
       pre?: EncodedColumn<string>;
-      // VW-40: the differences as a typed column, with exceptions at `dx`.
+      // The differences as a typed column, with exceptions at `dx`.
       db?: DLColumn; dx?: number[] | number; dv?: number[] | number;
     };
     const delta = decodeDeltas(o.db, o.dx, o.dv, o.delta);
@@ -288,7 +288,7 @@ export function decodeKeys(v: unknown): string[] {
   return asColumn(v as string[] | string).map(String);
 }
 
-// The integer bbox (VW-43, `.encode_bbox()` in R): `x0`/`y0` the near corners
+// The integer bbox (`.encode_bbox()` in R): `x0`/`y0` the near corners
 // and `w`/`h` the extents on the 1/100 px grid, each less its minimum in `lo`;
 // rows in `na` (0-based) have no box (`null`); rows in `ex.at` take the plain
 // boxes in `ex`. The arithmetic is R's, so each
@@ -321,7 +321,7 @@ export function decodeBbox(b: NonNullable<ColumnElements["bbox"]>): {
   return { x0, y0, x1, y1 };
 }
 
-// The `row_keys` column (X-15, `.meta_row_keys()` in R): sparse `{at, v}`,
+// The `row_keys` column (`.meta_row_keys()` in R): sparse `{at, v}`,
 // each entry the keys of the rows a multi-row mark (a line, path or polygon
 // series) draws, as tokens -- a key, or a run `[prefix, first, count]` that
 // stands for prefix + first, prefix + (first + 1), ... Returns one key array
@@ -365,7 +365,7 @@ export function normalizeElements(raw: ElemMeta[] | ColumnElements | null | unde
   // Every non-key column may arrive in the compact encoding (see decodeColumn).
   const col = <T>(f: keyof ColumnElements): (T | null)[] | null =>
     decodeColumn<T>((c as unknown as Record<string, EncodedColumn<T>>)[f as string], n, key);
-  // The boxes: one integer `bbox` (VW-43), or four columns, plain or (when a
+  // The boxes: one integer `bbox`, or four columns, plain or (when a
   // display list covers most marks) sparse.
   const bb = c.bbox ? decodeBbox(c.bbox) : null;
   const x0 = bb ? bb.x0 : col<number>("x0") || [];
@@ -381,7 +381,7 @@ export function normalizeElements(raw: ElemMeta[] | ColumnElements | null | unde
   const legend = col<string[] | string>("legend");
   const filterValue = col<number>("filter_value");
   const cond = col<string[] | string>("cond");
-  // VW-46: per-row `if_false` colours, one column per condition tag.
+  // Per-row `if_false` colours, one column per condition tag.
   const condValue: [string, (string | null)[]][] = [];
   if (c.cond_value && typeof c.cond_value === "object") {
     for (const t in c.cond_value) {
