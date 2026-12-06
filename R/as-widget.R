@@ -917,8 +917,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #   (`mark`, a one-series `legend`, `hover_group`, repeated tooltips, ...) ships
 #   each level once and per element its code + 1 (0 for `NA`) as a typed
 #   column (`cb`, see `.uint_column()`; the runtime also reads `codes`, a
-#   JSON array), or, when the codes come in few long runs, `{levels, rv, rl}`: run
-#   codes (-1 for `NA`) and lengths.
+#   JSON array), or, when the codes come in few long runs, `{levels, rv,
+#   rl}`: run codes (-1 for `NA`) and lengths.
 # - **template** `{tpl, tc, tn}`: a string column of mostly distinct
 #   values that share a few shapes once their integers are taken out ("pt 1",
 #   "pt 2", ...), when that is clearly smaller; see `.encode_template()`.
@@ -1246,11 +1246,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # order, the integers of the elements whose template has that slot, as
 # differences (`d`, or binary `db`/`dx`/`dv` as for the keys, see
 # `.encode_deltas()`) or values (`v`, or a typed column `vb`), whichever is
-# shortest, or `"key"` when
-# each is the element key's trailing integer (the "pt N" tooltip of a plot
-# keyed by N; `list(key = 1, w)` when it is zero-padded). A stream whose digit runs are not all canonical (a leading
-# zero) carries their widths: `w`, one width for all, or a typed
-# column of one width per value. The runtime pastes the parts and the
+# shortest, or `"key"` when each is the element key's trailing integer (the
+# "pt N" tooltip of a plot keyed by N; `list(key = 1, w)` when it is
+# zero-padded). A stream whose digit runs are not all canonical (a leading
+# zero) carries their widths: `w`, one width for all, or a typed column of one
+# width per value. The runtime pastes the parts and the
 # zero-padded numbers back together, so the strings come back byte for byte.
 .encode_template <- function(
   v,

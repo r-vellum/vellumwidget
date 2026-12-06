@@ -1,14 +1,15 @@
 // Per-key state on the flagged runs of the mixed tier.
 //
 // A run's PNG bakes its marks' look in, so a condition(), a filter or
-// cross-filter, dimming or a legend hide/mute cannot reach a flagged mark
-// (a keyed text label, a masked shape) in the overview, mid and detail tiers
-// or in an export from the PNG alone. With the run's SVG alongside its PNG (`payload$flagged$svg`,
-// the same vellum layer as vector nodes with their `data-key`s), the marks
-// some active state touches are re-rendered here, server-free: the state is
-// applied to a copy of the run's SVG as SVG mode applies it to its nodes
-// (hidden: removed; a condition colour: inline fill/stroke; dim and mute: the
-// node's opacity), and the copy is rasterised by the browser as an image.
+// cross-filter, dimming or a legend hide/mute cannot reach a flagged mark (a
+// keyed text label, a masked shape) in the overview, mid and detail tiers or in
+// an export from the PNG alone. With the run's SVG alongside its PNG
+// (`payload$flagged$svg`, the same vellum layer as vector nodes with their
+// `data-key`s), the marks some active state touches are re-rendered here,
+// server-free: the state is applied to a copy of the run's SVG as SVG mode
+// applies it to its nodes (hidden: removed; a condition colour: inline
+// fill/stroke; dim and mute: the node's opacity), and the copy is rasterised by
+// the browser as an image.
 //
 // Only the touched marks' boxes take that image: a run with state is
 // drawn as its PNG with those boxes cleared (`runPatch()`'s `cut`), plus the

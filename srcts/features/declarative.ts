@@ -216,7 +216,8 @@ export function declarativeFeature(
     return out;
   }
 
-  // The cross-view identities of the rows a multi-row mark draws (a line series).
+  // The cross-view identities of the rows a multi-row mark (a line, path or
+  // polygon series) draws.
   function rowIds(k: string): string[] | undefined {
     return ws.rowJoinsOf[k] || ws.rowKeysOf[k];
   }

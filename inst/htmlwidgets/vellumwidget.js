@@ -11794,7 +11794,8 @@ void main() {
         y: ws.vb.y,
         w: ws.vb.w,
         h: ws.vb.h,
-        // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any cell is.
+        // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any
+        // cell is.
         zoomed: ws.vb0 ? isZoomedIn(ws.vb, ws.vb0) || ws.fx.anyCellZoomed() : false
       };
       if (ws.axisZoomActive && Object.keys(ws.scaleBinds).length) payload.bound = Object.assign({}, ws.scaleBoundBy);

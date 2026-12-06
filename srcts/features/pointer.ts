@@ -63,10 +63,6 @@ export function pointerFeature(
     return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
   }
 
-  // A brush's `keys`: each brushed mark's key as `_click` reports it
-  // (`inputKey()`: in a composition its join, elsewhere the key as people see
-  // it, a line series as its first row), once, without legend swatches: never a raw series key
-  // ("r1\u241fs1") or a swatch key ("legend:color:a").
   // The lasso path in the fixed base frame, kept beside the scene path under
   // multi-panel axis zoom (clientToBase() is null otherwise), so the lasso's
   // per-panel ranges follow each panel's zoom as a brush's do.
@@ -104,6 +100,10 @@ export function pointerFeature(
     return ks.filter((k) => ok[k]);
   }
 
+  // A brush's `keys`: each brushed mark's key as `_click` reports it
+  // (`inputKey()`: in a composition its join, elsewhere the key as people see
+  // it, a line series as its first row), once, without legend swatches: never
+  // a raw series key ("r1\u241fs1") or a swatch key ("legend:color:a").
   function brushInputKeys(keys: string[]): string[] {
     const out: string[] = [];
     const seen: Record<string, boolean> = {};
@@ -176,9 +176,9 @@ export function pointerFeature(
     // it so a hidden datum is never silently hovered/tooltipped.
     if (k != null && ws.fx.inert(k)) k = null;
     // A text label with no tooltip of its own passes the hover through to the
-    // mark it is drawn over (a bar under its value label), so the label doesn't hide
-    // that mark's tooltip behind its own key. Over nothing, it is hovered,
-    // with no tooltip.
+    // mark it is drawn over (a bar under its value label), so the label
+    // doesn't hide that mark's tooltip behind its own key. Over nothing, it is
+    // hovered, with no tooltip.
     if (k != null) k = passThrough(k, clientX, clientY);
     if (k == null) {
       ws.fx.clearHover(); // emits hover = null
@@ -285,8 +285,9 @@ export function pointerFeature(
       const d = Math.hypot(pts[0].cx - pts[1].cx, pts[0].cy - pts[1].cy);
       if (d > 0) {
         const u = ws.fx.toAnchor((pts[0].cx + pts[1].cx) / 2, (pts[0].cy + pts[1].cy) / 2);
-        // Capped at the maximum zoom: spreading the fingers further at the limit holds the
-        // view still; the distance still updates, so pinching in works at once.
+        // Capped at the maximum zoom: spreading the fingers further at the
+        // limit holds the view still; the distance still updates, so pinching
+        // in works at once.
         const next = zoomViewBoxCapped(ws.vb, ws.vb0, d / ws.pinchDist, u.x, u.y, ws.opts.maxZoom);
         ws.pinchDist = d;
         if (next !== ws.vb) { ws.vb = next; ws.fx.applyViewBox(); }
@@ -514,8 +515,9 @@ export function pointerFeature(
     ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
     const factor = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
-    // Capped at the maximum zoom: the last step lands on the limit with the point under the
-    // cursor fixed; past it the wheel is a no-op, so the view doesn't creep.
+    // Capped at the maximum zoom: the last step lands on the limit with the
+    // point under the cursor fixed; past it the wheel is a no-op, so the view
+    // doesn't creep.
     const next = zoomViewBoxCapped(ws.vb, ws.vb0, factor, u.x, u.y, ws.opts.maxZoom);
     if (next === ws.vb) return;
     ws.vb = next;

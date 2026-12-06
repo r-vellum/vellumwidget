@@ -387,7 +387,8 @@ export function coordsFeature(
   }
 
   // The panel itself: its name can repeat (vellum's scene_model() keeps
-  // every panel of a repeated viewport name), so a lookup by name could pick another.
+  // every panel of a repeated viewport name), so a lookup by name could pick
+  // another.
   function elemPanelInfo(e: ElemMeta): PanelInfo | null {
     if (!hasBbox(e)) return null;
     const x = (e.x0! + e.x1!) / 2, y = (e.y0! + e.y1!) / 2;

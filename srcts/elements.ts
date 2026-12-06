@@ -108,11 +108,11 @@ interface DictColumn<T> {
   rl?: number[] | number; // ... and run lengths
   cb?: DLColumn; // typed form: code + 1 per element, 0 = none
 }
-// A template column: each string is a template with integer slots. `tpl` holds each
-// template's literal parts (one more than its slots), `tc` the template per
-// element (a typed column, template index + 1, 0 = none), and `tn` one number
-// stream per slot position: `"key"` (the element key's trailing integer, as
-// text), `{d}` (a first value and differences) or `{v}` (the values), each
+// A template column: each string is a template with integer slots. `tpl` holds
+// each template's literal parts (one more than its slots), `tc` the template
+// per element (a typed column, template index + 1, 0 = none), and `tn` one
+// number stream per slot position: `"key"` (the element key's trailing integer,
+// as text), `{d}` (a first value and differences) or `{v}` (the values), each
 // listing, in element order, the elements whose template has that slot.
 interface TemplateColumn {
   tpl: (string[] | string)[] | string;

@@ -16,7 +16,7 @@
 //
 // Everything is keyed by integer: the key -> id map and each condition tag's
 // id list are built once per display list, so a pass never looks a key up in
-// the DOM (a per-key DOM lookup freezes the page).
+// the DOM (a per-key DOM lookup would freeze the page on a large scene).
 
 import type { WidgetFns, WidgetState } from "../state";
 import type { CondLook } from "../types";

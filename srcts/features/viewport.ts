@@ -55,7 +55,8 @@ export function viewportFeature(
       data?: DataRange; panels?: Record<string, DataRange | null>; bound?: Record<string, string>;
     } = {
       x: ws.vb.x, y: ws.vb.y, w: ws.vb.w, h: ws.vb.h,
-      // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any cell is.
+      // Per-cell zoom: `x`..`h` are the active cell's view; zoomed if any
+      // cell is.
       zoomed: ws.vb0 ? isZoomedIn(ws.vb, ws.vb0) || ws.fx.anyCellZoomed() : false
     };
     // Panels zoomed by a bind_scale(), each with the selection driving it.
