@@ -217,7 +217,7 @@
 <p>The JS runtime is TypeScript in <code>srcts/</code>, bundled by esbuild into the committed <code>inst/htmlwidgets/vellumwidget.js</code> (so the R package installs with no Node):</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="ex">npm</span> install            <span class="co"># esbuild + typescript (+ jsdom for tests)</span></span>
 <span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="ex">npm</span> run build          <span class="co"># srcts/index.ts -&gt; inst/htmlwidgets/vellumwidget.js</span></span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="ex">node</span> tests/js/behavior.test.js   <span class="co"># headless DOM behaviour suite</span></span></code></pre></div>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="ex">npm</span> test               <span class="co"># headless DOM suites (tests/js/*.test.js)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-vellum-ecosystem">The vellum ecosystem<a class="anchor" aria-label="anchor" href="#the-vellum-ecosystem"></a>

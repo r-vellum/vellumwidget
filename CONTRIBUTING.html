@@ -54,7 +54,7 @@
 <h2 id="build-and-test">Build and test<a class="anchor" aria-label="anchor" href="#build-and-test"></a></h2>
 <p>The runtime is TypeScript in <code>srcts/</code>, bundled into the committed <code>inst/htmlwidgets/vellumwidget.js</code> with <code>npm run build</code> (<code>node esbuild.js</code>). Commit the rebuilt bundle with every source change: the <code>js-runtime</code> CI job rebuilds it and fails when the committed copy is stale. Before a PR, run</p>
 <ul><li>
-<code>npx tsc --noEmit</code> and <code>node tests/js/behavior.test.js</code> (jsdom), and</li>
+<code>npx tsc --noEmit</code> and <code>npm test</code> (the jsdom suites in <code>tests/js/</code>), and</li>
 <li>
 <code>devtools::test()</code> for the R side.</li>
 </ul></div>

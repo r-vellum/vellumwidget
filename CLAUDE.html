@@ -88,10 +88,18 @@
 <h2 id="build-and-test">Build and test<a class="anchor" aria-label="anchor" href="#build-and-test"></a></h2>
 <ul><li>The runtime is TypeScript in <code>srcts/</code>. <code>srcts/index.ts</code> is the entry point (registers the widget). Pure helpers live in sibling modules (<code>geometry</code>, <code>spatial</code>, <code>scales</code>, <code>viewbox</code>, <code>ticks</code>, <code>css</code>, <code>tooltip</code>, <code>dom</code>, <code>linking</code>, <code>shiny</code>, <code>types</code>). Per-widget state is one <code>WidgetState</code> object (<code>srcts/state.ts</code>); the feature code lives in <code>srcts/features/*.ts</code>, each a <code>xxxFeature(ws)</code> factory. A function another module calls is listed in <code>WidgetFns</code> and reached as <code>ws.fx.name</code>. Build it with <code>node esbuild.js</code> (<code>npm run build</code>) into <code>inst/htmlwidgets/vellumwidget.js</code>.</li>
 <li>
-<strong>Always commit the rebuilt bundle with the source change.</strong> The <code>js-runtime</code> CI job rebuilds it and fails if the committed copy is stale. It also runs <code>npx tsc --noEmit</code> and <code>node tests/js/behavior.test.js</code> (jsdom).</li>
+<strong>Always commit the rebuilt bundle with the source change.</strong> The <code>js-runtime</code> CI job rebuilds it and fails if the committed copy is stale. It also runs <code>npx tsc --noEmit</code> and the jsdom suites (<code>npm test</code>, which runs <code>tests/js/run.js</code>).</li>
 <li>In a git worktree, <strong>copy</strong> <code>node_modules</code> from the main checkout (<code>cp -R</code>); never symlink it.</li>
 <li>R-CMD-check installs vellum and vellumplot from their <code>main</code>. A PR that needs an unmerged vellum branch names it with a <code>vellum-ref: &lt;branch&gt;</code> line in the PR description (<code>vellumplot-ref:</code> likewise); the workflow installs that ref over the main-built dependencies, in the job only (X-9, <code>.github/CONTRIBUTING.md</code>). Edit the description, then re-run the job; drop the line once vellum’s PR is merged.</li>
 <li>Run R tests with <code>devtools::test()</code>. Never run <code><a href="https://testthat.r-lib.org/reference/test_dir.html" class="external-link">testthat::test_dir()</a></code> against an installed build: it deletes snapshot files.</li>
+</ul></div>
+<div class="section level2">
+<h2 id="tests">Tests<a class="anchor" aria-label="anchor" href="#tests"></a></h2>
+<ul><li>
+<code>tests/testthat/test-&lt;file&gt;.R</code> tests <code>R/&lt;file&gt;.R</code>; a file past ~1,500 lines splits as <code>test-&lt;file&gt;-&lt;topic&gt;.R</code> (e.g. <code>test-as-widget-raster.R</code>). The browser suite is <code>test-browser-&lt;topic&gt;.R</code>. JS suites are <code>tests/js/&lt;module&gt;.test.js</code>, one per <code>srcts/</code> module or feature, run by <code>npm test</code>.</li>
+<li>Name every <code>test_that()</code> / <code>ok()</code> and write every comment after the behaviour it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, …); a GitHub issue link (<code>#123</code>) may stay where it explains why a test exists.</li>
+<li>Shared R setup lives in <code>tests/testthat/helper-*.R</code>; shared JS setup (jsdom, the bundle, <code>mount()</code>, <code>fireOn()</code>, the crosstalk stand-in) in <code>tests/js/harness.js</code>. Don’t redefine a helper locally.</li>
+<li>Renaming a test file or description renames its <code>_snaps/</code> file or entry; move snapshots with their tests and keep their content unchanged.</li>
 </ul></div>
 </div>
 
