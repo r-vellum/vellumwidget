@@ -695,6 +695,16 @@
     if (raw == null) return [];
     return Array.isArray(raw) ? raw : [raw];
   }
+  function normalizePanelRects(raw) {
+    if (raw == null) return [];
+    const name = asColumn(raw.name), px0 = asColumn(raw.px0), py0 = asColumn(raw.py0), px1 = asColumn(raw.px1), py1 = asColumn(raw.py1);
+    const out = [];
+    for (let i = 0; i < name.length; i++) {
+      const r = { name: String(name[i]), px0: Number(px0[i]), py0: Number(py0[i]), px1: Number(px1[i]), py1: Number(py1[i]) };
+      if (isFinite(r.px0) && isFinite(r.py0) && r.px1 > r.px0 && r.py1 > r.py0) out.push(r);
+    }
+    return out;
+  }
 
   // srcts/dlist.ts
   var DL_POINT = 0;
@@ -1724,12 +1734,20 @@
     }
     const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d" : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
     const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
+    let fmt = useStatic ? info.fmt : defFmt;
+    if (!useStatic && step.rank <= 2) {
+      const inView = walls.filter(function(w) {
+        return w >= slo - 1e-6 && w <= shi + 1e-6;
+      });
+      const DAY = 864e5;
+      if (inView.length && Math.floor(inView[0] / DAY) !== Math.floor(inView[inView.length - 1] / DAY)) {
+        fmt = step.rank === 0 ? "%b %d %H:%M:%S" : "%b %d %H:%M";
+      }
+    }
     const out = [];
     for (let i = 0; i < walls.length; i++) {
       const w = walls[i];
       if (w < slo - 1e-6 || w > shi + 1e-6) continue;
-      let fmt = useStatic ? info.fmt : defFmt;
-      if (!useStatic && step.rank <= 2 && w % 864e5 === 0) fmt = "%Y-%m-%d";
       let inst = w - off;
       if (tz) {
         inst = w - offAt(w - offAt(w));
@@ -1782,7 +1800,7 @@
     if (ax.time_unit === "day" || ax.time_unit === "second") {
       if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
         const s = statics();
-        if (s.length) return s;
+        if (s.length >= 2) return s;
       }
       return timeTicks(ax, lo, hi, n);
     }
@@ -1794,7 +1812,7 @@
       const ds = t.map(function(x) {
         return x.d * f.mult;
       });
-      const labs = lt.linear ? ds.map(function(d) {
+      const labs = f.sci ? fmtSci(ds) : lt.linear ? ds.map(function(d) {
         return fmtTick(d, step * f.mult);
       }) : fmtRNum(ds);
       return t.map(function(x, i) {
@@ -1805,33 +1823,65 @@
       const sq = ax.transform === "sqrt";
       const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
       const dlo = Math.min(a, b), dhi = Math.max(a, b);
-      let ticks = niceTicks(dlo, dhi, n);
       const f = labelFormat(ax);
       if (f === null) {
-        return staticsOrBare(statics(), ticks.map(function(d) {
+        return staticsOrBare(statics(), niceTicks(dlo, dhi, n).map(function(d) {
           return { n: dataToNative(ax, d), d };
         }));
       }
-      let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+      const m = f.mult;
+      const llo = Math.min(dlo * m, dhi * m), lhi = Math.max(dlo * m, dhi * m);
+      let vals = niceTicks(llo, lhi, n);
+      let step = vals.length > 1 ? vals[1] - vals[0] : lhi - llo;
       if (f.intOnly && !(step >= 1)) {
-        ticks = [];
-        for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
+        vals = [];
+        for (let v = Math.ceil(llo - 1e-9); v <= lhi + 1e-9; v++) vals.push(v);
         step = 1;
       }
-      const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
-      return ticks.map(function(d) {
-        return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) };
+      const ff = f.currency && m === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+      const labs = f.sci ? fmtSci(vals) : vals.map(function(v) {
+        return fmtTick(v, step);
+      });
+      return vals.map(function(v, i) {
+        return { n: dataToNative(ax, v / m), label: decorate(labs[i], ff) };
       });
     }
     return statics();
   }
   function staticsOrBare(statics, ticks) {
-    if (statics.length) return statics;
-    return ticks.map(function(t) {
+    if (statics.length >= 2) return statics;
+    const bare = ticks.map(function(t) {
       return { n: t.n, label: "" };
     });
+    if (!statics.length) return bare;
+    const s = statics[0];
+    const half = bare.length > 1 ? Math.abs(bare[1].n - bare[0].n) / 2 : 0;
+    const out = bare.filter(function(t) {
+      return Math.abs(t.n - s.n) > half * (1 - 1e-9);
+    });
+    out.push(s);
+    out.sort(function(a, b) {
+      return a.n - b.n;
+    });
+    return out;
   }
-  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
+  function fmtSci(vals) {
+    let k = 0;
+    const exact = function(v, d) {
+      const back = Number(v.toExponential(d));
+      return Math.abs(back - v) <= 1e-9 * Math.max(Math.abs(v), 1e-300);
+    };
+    while (k < 14 && vals.some(function(v) {
+      return isFinite(v) && !exact(v, k);
+    })) k++;
+    return vals.map(function(v) {
+      if (!isFinite(v)) return String(v);
+      return v.toExponential(k).replace(/e([-+])(\d)$/, "e$10$2");
+    });
+  }
+  var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false, sci: false };
+  var HALF_STEPS = [1.5, 2.5, 5];
+  var BYTE_SUFFIX = /^[\s\u00a0](?:[kKMGTPEZY]i?)?B$/;
   var CURRENCY_SYMBOL = /\p{Sc}/u;
   var ISO_4217 = function() {
     const out = {};
@@ -1883,7 +1933,7 @@
     }
     if (!d.length) return PLAIN_FORMAT;
     let prefix = null, suffix = "", comma = false, minus = "", outside = null;
-    let minDec = Infinity, wholeLabels = true;
+    let minDec = Infinity, wholeLabels = true, sciLabels = true;
     const vals = [];
     for (let i = 0; i < l.length; i++) {
       const m = LABEL_RE.exec(l[i]);
@@ -1902,6 +1952,7 @@
       }
       const num = m[4];
       if (/[.eE]/.test(num)) wholeLabels = false;
+      if (!/[eE]/.test(num)) sciLabels = false;
       if (num.indexOf(",") >= 0) comma = true;
       const mant = num.replace(/[eE].*$/, "");
       const dot = mant.indexOf(".");
@@ -1911,6 +1962,7 @@
       vals.push(v);
     }
     if (!isFinite(minDec)) minDec = 0;
+    if (BYTE_SUFFIX.test(suffix)) return null;
     let at = 0;
     for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
     let mult = 1;
@@ -1928,10 +1980,34 @@
     }
     if (mult !== 1 && wholeLabels) {
       const p10 = Math.log10(Math.abs(mult));
-      if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
+      if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) {
+        const mant = Math.abs(mult) / Math.pow(10, Math.floor(p10 + 1e-9));
+        if (!HALF_STEPS.some(function(h) {
+          return Math.abs(mant - h) < 1e-9;
+        })) return null;
+        let nonzero = 0, top = 0;
+        for (let i = 0; i < d.length; i++) {
+          if (Math.abs(vals[i] - d[i] * mult) > 1e-9 * Math.max(1, Math.abs(vals[i]))) return null;
+          if (d[i] !== 0) nonzero++;
+          top = Math.max(top, Math.abs(vals[i]));
+        }
+        if (nonzero < 3 || top < 50) return null;
+      }
     }
     const pre = prefix || "";
-    if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
+    let sci = false;
+    if (sciLabels && !comma) {
+      const back = fmtSci(d.map(function(x) {
+        return x * mult;
+      }));
+      sci = true;
+      for (let i = 0; i < d.length && sci; i++) {
+        const sg = back[i].charAt(0) === "-";
+        const body = sg ? back[i].slice(1) : back[i];
+        sci = l[i] === (sg ? minus || "-" : "") + pre + body + suffix || l[i] === pre + (sg ? minus || "-" : "") + body + suffix;
+      }
+    }
+    if (mult === 1 && !pre && !suffix && !comma && !sci && minus !== "\u2212") return PLAIN_FORMAT;
     let integer = true;
     for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
     const currency = isCurrency(pre, suffix);
@@ -1944,7 +2020,8 @@
       minus: minus || "-",
       signOutside: outside === true,
       intOnly: integer && /[A-Za-z]/.test(pre) && !currency,
-      currency
+      currency,
+      sci
     };
     let k = 0;
     while (k < 15 && d.some(function(x) {
@@ -1953,7 +2030,9 @@
     })) k++;
     const step = Math.pow(10, -k);
     const logAx = ax.transform === "log10";
-    const nums = logAx ? fmtRNum(d.map(function(x) {
+    const nums = sci ? fmtSci(d.map(function(x) {
+      return x * mult;
+    })) : logAx ? fmtRNum(d.map(function(x) {
       return x * mult;
     })) : null;
     for (let i = 0; i < d.length; i++) {
@@ -2135,7 +2214,7 @@
       return isAutoKey(shownKey(k)) ? autoName(k) : shownKey(k);
     }
     const MARK_WORDS = {
-      rect: "bar",
+      rect: "rect",
       point: "point",
       circle: "point",
       line: "line",
@@ -2148,13 +2227,50 @@
       hexagon: "hexagon",
       raster: "image"
     };
+    const RECT_WORDS = {
+      bar: "bar",
+      tile: "tile",
+      raster: "tile",
+      boxplot: "box",
+      crossbar: "box"
+    };
+    function layerMark(k) {
+      const nodes = ws.nodesByKey[k];
+      const g = nodes && nodes.length ? nodes[0].closest("[data-vellum-id]") : null;
+      const m = /^layer-\d+-([a-z_]+?)(?:-g\d+)?$/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+      return m ? m[1] : "";
+    }
+    function markWord(k) {
+      const m = ws.meta[k];
+      if (!m || !m.mark) return "mark";
+      if (m.mark === "rect") return RECT_WORDS[layerMark(k)] || "rect";
+      return MARK_WORDS[m.mark] || m.mark;
+    }
+    let repeated = null;
+    function repeatedKinds() {
+      if (repeated) return repeated;
+      const layers = {};
+      const out = {};
+      for (let i = 0; i < ws.elements.length; i++) {
+        const k = ws.elements[i].key;
+        const l = /:l(\d+):\d+$/.exec(shownKey(k));
+        if (!l || !isAutoKey(shownKey(k))) continue;
+        const w = markWord(k);
+        const seen = layers[w] || (layers[w] = {});
+        seen[l[1]] = true;
+        if (Object.keys(seen).length > 1) out[w] = true;
+      }
+      repeated = out;
+      return out;
+    }
     let nameCache = {};
     function autoName(k) {
       if (k in nameCache) return nameCache[k];
       const m = ws.meta[k];
-      const row = /:l\d+:(\d+)$/.exec(shownKey(k));
-      const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
-      const parts = [kind + (row ? " " + row[1] : "")];
+      const row = /:l(\d+):(\d+)$/.exec(shownKey(k));
+      const kind = markWord(k);
+      const parts = [kind + (row ? " " + row[2] : "")];
+      if (row && repeatedKinds()[kind]) parts.push("layer " + row[1]);
       if (m && hasBbox(m)) {
         const p = ws.fx.elemPanelInfo(m);
         if (p) {
@@ -2369,6 +2485,7 @@
       textCache = {};
       boxTexts = null;
       nameCache = {};
+      repeated = null;
       if (!ws.opts.a11y || !ws.svgEl) {
         buildDataTable();
         return;
@@ -3228,11 +3345,12 @@
       for (let i = 0; i < ws.azPanels.length; i++) rects.push({ a: ws.azPanels[i], r: ws.azPanels[i].p });
       const zoomed = {};
       for (let i = 0; i < ws.azPanels.length; i++) zoomed[ws.azPanels[i].p.name] = true;
-      const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
-      for (let i = 0; i < pans.length; i++) {
-        if (zoomed[pans[i].getAttribute("data-vellum-pan") || ""]) continue;
-        const r = backgroundRect(pans[i]);
-        if (r) rects.push({ a: null, r });
+      const pans = {};
+      const pg = ws.svgEl.querySelectorAll("[data-vellum-pan]");
+      for (let i = 0; i < pg.length; i++) pans[pg[i].getAttribute("data-vellum-pan") || ""] = true;
+      for (let i = 0; i < ws.panelRects.length; i++) {
+        const r = ws.panelRects[i];
+        if (pans[r.name] && !zoomed[r.name]) rects.push({ a: null, r });
       }
       let best = null, bestD = Infinity;
       for (let i = 0; i < rects.length; i++) {
@@ -3251,27 +3369,6 @@
         }
       }
       return best;
-    }
-    function backgroundRect(pan) {
-      const c = pan.firstElementChild;
-      if (!c) return null;
-      if (c.tagName.toLowerCase() === "rect") {
-        const x = +(c.getAttribute("x") || 0), y = +(c.getAttribute("y") || 0);
-        const w = +(c.getAttribute("width") || NaN), h = +(c.getAttribute("height") || NaN);
-        return isFinite(w) && isFinite(h) ? { px0: x, py0: y, px1: x + w, py1: y + h } : null;
-      }
-      const d = c.getAttribute("d") || "";
-      if (!/^\s*M[-\d.eE\sL,]*Z?\s*$/.test(d)) return null;
-      const v = (d.match(/[-\d.eE]+/g) || []).map(Number);
-      if (v.length < 4 || v.length % 2) return null;
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (let i = 0; i < v.length; i += 2) {
-        x0 = Math.min(x0, v[i]);
-        x1 = Math.max(x1, v[i]);
-        y0 = Math.min(y0, v[i + 1]);
-        y1 = Math.max(y1, v[i + 1]);
-      }
-      return x1 > x0 && y1 > y0 ? { px0: x0, py0: y0, px1: x1, py1: y1 } : null;
     }
     function scrapeAxisTitles() {
       if (!ws.svgEl || !ws.vb0) return;
@@ -10937,6 +11034,7 @@ void main() {
       ws.runSvg = null;
       if (ws.dl) fillBboxes(ws.elements, ws.dl);
       ws.panels = normalizePanels(x.panels);
+      ws.panelRects = normalizePanelRects(x.panelRects);
       ws.colorbar = x.colorbar || null;
       ws.interactions = x.interactions || null;
       ws.provenance = x.provenance || null;
@@ -11957,6 +12055,7 @@ void main() {
       emptySwatchSet: {},
       elements: [],
       panels: [],
+      panelRects: [],
       selected: {},
       selRev: 0,
       nodesByKey: {},
@@ -12444,6 +12543,7 @@ void main() {
     dataToNative,
     logTicks,
     fmtRNum,
+    fmtSci,
     strftimeUTC,
     timeTicks,
     detectTimeFormat,

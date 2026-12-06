@@ -104,6 +104,14 @@
 <li><p>Under <code>legend_click = "hide"</code> or <code>"mute"</code>, a double-click on a swatch isolates the series without hiding it first; a single click waits out the 300 ms double-click window (<a href="https://github.com/r-vellum/vellumwidget/issues/34" class="external-link">#34</a>).</p></li>
 <li><p>A widget sized from its scene takes the plot’s height when the page is narrower than the scene, instead of leaving a blank band under it.</p></li>
 <li><p>Wheel and pinch zoom, pan and the brush are off for animated widgets, so the page scrolls over them.</p></li>
+<li><p>Axis zoom reads a labeller that scales by a half step (<code>x 2.5</code>, <code>x 0.5</code>) from whole-number labels and re-ticks the axis in its units, instead of keeping the static ticks.</p></li>
+<li><p><code>label_bytes()</code> axes keep their static ticks under zoom instead of re-ticking as <code>"101.2 B"</code>.</p></li>
+<li><p><code>label_scientific()</code> axes re-tick in scientific notation (<code>"3.0e+04"</code>) instead of plain numbers.</p></li>
+<li><p>Datetime re-ticks finer than a day use one format: across several days every tick shows its day (<code>"Jan 16 12:00"</code>), within one day only times.</p></li>
+<li><p>Zoomed onto a single static break of a labeller the widget can’t reproduce, the axis keeps that break among unlabelled gridlines instead of a lone tick; a date axis switches to calendar re-ticks.</p></li>
+<li><p>Screen readers call a heatmap’s tiles “tile” (a <code><a href="https://r-vellum.github.io/vellumplot/reference/mark_rect.html" class="external-link">mark_rect()</a></code> “rect”, a box plot’s box “box”) instead of “bar”.</p></li>
+<li><p>Screen readers name the layer when two layers draw the same kind of mark (“point 1, layer 3”), so their marks no longer share a name.</p></li>
+<li><p>Partial axis zoom finds a skipped panel by its rect in the payload, so a blank <code>panel.background</code> no longer lets a label-less axis of that panel hide with the zoomed one.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="documentation-development-version">Documentation<a class="anchor" aria-label="anchor" href="#documentation-development-version"></a></h3>
