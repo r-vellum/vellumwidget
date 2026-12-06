@@ -1,5 +1,5 @@
 # The declarative-interactivity block travels from the vellumplot spec into the
-# widget payload (where the JS runtime enacts it — see tests/js/behavior.test.js).
+# widget payload (where the JS runtime enacts it — see tests/js/declarative.test.js).
 
 skip_if_not_installed("vellumplot")
 

@@ -276,7 +276,7 @@ with no Node):
 ``` sh
 npm install            # esbuild + typescript (+ jsdom for tests)
 npm run build          # srcts/index.ts -> inst/htmlwidgets/vellumwidget.js
-node tests/js/behavior.test.js   # headless DOM behaviour suite
+npm test               # headless DOM suites (tests/js/*.test.js)
 ```
 
 ## The vellum ecosystem

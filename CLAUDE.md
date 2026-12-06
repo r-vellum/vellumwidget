@@ -215,7 +215,8 @@ ship floats.
   (`npm run build`) into `inst/htmlwidgets/vellumwidget.js`.
 - **Always commit the rebuilt bundle with the source change.** The `js-runtime`
   CI job rebuilds it and fails if the committed copy is stale. It also runs
-  `npx tsc --noEmit` and `node tests/js/behavior.test.js` (jsdom).
+  `npx tsc --noEmit` and the jsdom suites (`npm test`, which runs
+  `tests/js/run.js`).
 - In a git worktree, **copy** `node_modules` from the main checkout
   (`cp -R`); never symlink it.
 - R-CMD-check installs vellum and vellumplot from their `main`. A PR that
