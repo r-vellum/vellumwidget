@@ -32,7 +32,7 @@ test_that("an animation widget carries no interaction index (marks move each fra
   expect_false(isTRUE(w$x$options$raster))
 })
 
-test_that("an animation widget turns off wheel zoom, pan and brush (VW-70)", {
+test_that("an animation widget turns off wheel zoom, pan and brush", {
   skip_if_not_installed("vellumplot")
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
@@ -52,7 +52,7 @@ test_that(".is_animation() is false for an ordinary plot or scene", {
   expect_false(vellumwidget:::.is_animation(vellum::as_vellum_scene(p)))
 })
 
-test_that("the animated SVG has the frame structure the playback controls read (VW-55)", {
+test_that("the animated SVG has the frame structure the playback controls read", {
   skip_if_not_installed("vellumplot")
   a <- vellumplot::vplot(data.frame(
     g = c("a", "b", "a", "b"),
@@ -90,7 +90,7 @@ test_that("the animated SVG has the frame structure the playback controls read (
   )
 })
 
-test_that("a static widget's options carry no animated flag (VW-55)", {
+test_that("a static widget's options carry no animated flag", {
   skip_if_not_installed("vellumplot")
   w <- as_widget(
     vellumplot::vplot(mtcars) |> vellumplot::mark_point(x = wt, y = mpg)
@@ -98,7 +98,7 @@ test_that("a static widget's options carry no animated flag (VW-55)", {
   expect_null(w$x$options$animated)
 })
 
-test_that("render_options(autoplay, loop) reach an animation widget (VW-61)", {
+test_that("render_options(autoplay, loop) reach an animation widget", {
   skip_if_not_installed("vellumplot")
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
@@ -117,7 +117,7 @@ test_that("render_options(autoplay, loop) reach an animation widget (VW-61)", {
   expect_null(as_widget(p)$x$options$autoplay)
 })
 
-test_that("an animation widget reserves a row below the plot for its controls (VW-60)", {
+test_that("an animation widget reserves a row below the plot for its controls", {
   skip_if_not_installed("vellumplot")
   a <- vellumplot::vplot(mtcars, width = 4, height = 3, dpi = 96) |>
     vellumplot::mark_point(x = wt, y = mpg) |>

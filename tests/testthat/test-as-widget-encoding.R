@@ -1,4 +1,4 @@
-# VR-16 / VR-19: per-element meta arrives as columns (`scene_model(meta =
+# Per-element meta arrives as columns (`scene_model(meta =
 # "columns")`) and is read by `.meta_chr()` and friends. These pin the result to
 # the obvious per-element `m[[field]]` reading of the same records.
 
@@ -141,7 +141,7 @@ test_that("the element table needs the columnar scene model", {
   expect_error(els(vellum::scene_model(sc)), "columns")
 })
 
-# Regression (VR-19): keys, tooltips and legend membership reach the widget
+# Keys, tooltips and legend membership reach the widget
 # payload the same whether a scene's meta is records or a data frame, in both
 # render modes.
 test_that("records and columnar meta give the same widget elements", {
@@ -186,7 +186,7 @@ test_that("records and columnar meta give the same widget elements", {
   expect_identical(els$hover_color[i], c("#ff0000", "#ff0000", NA))
 })
 
-test_that("raster mode builds single-valued ragged columns flat (VW-39)", {
+test_that("raster mode builds single-valued ragged columns flat", {
   # The wire encoding must be identical whether the ragged columns (legend,
   # cond, filt) arrive as list-columns or are built flat.
   model_of <- function(meta) {
@@ -250,7 +250,7 @@ test_that("raster mode builds single-valued ragged columns flat (VW-39)", {
   expect_type(.vellumwidget_elements(m)$legend, "list")
 })
 
-test_that("a ragged column with several values ships as a dictionary of sets (VW-62)", {
+test_that("a ragged column with several values ships as a dictionary of sets", {
   # Two legend aesthetics: every element carries two series. The sets are
   # few, so they ship once each with a code per element, and decode to the
   # very arrays the list form carried.
@@ -292,7 +292,7 @@ test_that("a ragged column with several values ships as a dictionary of sets (VW
   )
 })
 
-test_that("two legend aesthetics no longer ship the list form in raster mode (VW-62)", {
+test_that("two legend aesthetics ship a dictionary, not the list form, in raster mode", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(62)
   df <- data.frame(
@@ -311,7 +311,7 @@ test_that("two legend aesthetics no longer ship the list form in raster mode (VW
   expect_true(all(lengths(lg$levels) == 2L))
 })
 
-test_that("row keys compact into integer runs (X-15)", {
+test_that("row keys compact into integer runs", {
   expand <- function(toks) {
     unlist(lapply(toks, function(t) {
       if (is.list(t)) paste0(t[[1]], t[[2]] + seq_len(t[[3]]) - 1) else t
@@ -338,7 +338,7 @@ test_that("row keys compact into integer runs (X-15)", {
   # each run is exact: no leading zeros, at most 9 digits
   odd <- c("a0", "a1", "a01", "a02", "b999999999", "b1000000000")
   expect_setequal(expand(.compact_row_keys(odd)), odd)
-  # a set: shuffled ids pack into the same runs as ordered ones (F3)
+  # a set: shuffled ids pack into the same runs as ordered ones
   set.seed(2)
   expect_identical(
     .compact_row_keys(sample(paste0("r", 1:500))),
@@ -360,7 +360,7 @@ test_that("row keys compact into integer runs (X-15)", {
   expect_identical(json, '{"at":[1,3],"v":[[["r",11,10]],["a","b"]]}')
 })
 
-test_that("a line series ships the keys of the rows it draws (X-15)", {
+test_that("a line series ships the keys of the rows it draws", {
   skip_if_not_installed("vellumplot")
   d <- data.frame(
     id = paste0("r", 1:30),
@@ -378,7 +378,7 @@ test_that("a line series ships the keys of the rows it draws (X-15)", {
   model <- vellum::scene_model(vellum::as_vellum_scene(p), meta = "columns")
   skip_if(
     !"row_keys" %in% names(model$elements$meta),
-    "vellumplot without row_keys (X-15)"
+    "vellumplot without row_keys"
   )
   for (mode in c("svg", "raster")) {
     w <- as_widget(p, render = render_options(mode = mode))
@@ -401,5 +401,299 @@ test_that("a line series ships the keys of the rows it draws (X-15)", {
       ),
       info = mode
     )
+  }
+})
+
+test_that(".uint_column() round-trips in every form", {
+  set.seed(2)
+  for (top in c(1L, 2L, 7L, 200L, 255L, 256L, 1800L, 65535L, 70000L, 2^30)) {
+    top <- as.integer(top)
+    x <- sample(0:top, 300, TRUE)
+    x[1] <- top
+    for (pack in c(FALSE, TRUE)) {
+      col <- .uint_column(x, pack = pack)
+      # `.dl_col()` reads the packed form too; a u32 comes back double
+      expect_equal(.dl_col(col), x)
+      if (pack || top <= 65535L) {
+        expect_identical(.dl_col(col), x)
+      }
+      expect_identical(
+        !is.null(col$bits),
+        pack && !ceiling(log2(top + 1)) %in% c(8, 16, 32)
+      )
+    }
+  }
+  r <- .uint_column(rep(c(3L, 0L), each = 100))
+  expect_identical(r$rle$values, c(3L, 0L))
+})
+
+test_that("tooltip columns encode compactly and decode byte for byte", {
+  set.seed(4)
+  n <- 2000
+  ids <- sample(1e6, n)
+  cases <- list(
+    key = list(as.character(ids), paste0("pt ", ids), "key"),
+    # a large column around the key, with legend-style exceptions (fast path)
+    key_legend = list(
+      c(as.character(1:6000), paste0("legend:color:", c("a", "b7"))),
+      c(paste0("<b>pt ", 1:6000, "</b> é"), "a", "b 7"),
+      "key"
+    ),
+    prefixed_key = list(
+      paste0("p1-1:l2:", 1:n),
+      paste0("<b>pt ", 1:n, "</b><br>of ", n),
+      "key+vb"
+    ),
+    # (binary values)
+    values = list(as.character(1:n), paste0("pt ", ids), "vb"),
+    html = list(
+      as.character(1:n),
+      paste0("<i>", sample(letters, n, TRUE), "</i> x = ", round(rnorm(n), 2)),
+      NULL
+    ),
+    unicode_na = list(
+      as.character(1:n),
+      ifelse(1:n %% 5 == 0, NA, paste0("café ", 1:n, " 日本 😀")),
+      "key"
+    ),
+    leading_zero = list(as.character(1:n), sprintf("id %06d", ids), NULL),
+    # every number zero-padded: a template with a fixed width
+    all_leading_zero = list(as.character(1:n), sprintf("id 0%06d", ids), NULL),
+    free_text = list(
+      as.character(1:n),
+      vapply(1:n, function(i) paste(sample(letters, 6), collapse = ""), ""),
+      "plain"
+    ),
+    sentinel = list(as.character(1:n), paste0("a\001", 1:n), "plain"),
+    repeated = list(
+      as.character(1:n),
+      sample(c("north", "south", NA, "east"), n, TRUE),
+      "dict"
+    )
+  )
+  for (nm in names(cases)) {
+    cs <- cases[[nm]]
+    e <- .encode_elements(list(key = cs[[1]], tooltip = cs[[2]]))
+    tp <- e$tooltip
+    n <- length(cs[[1]])
+    form <- if (!is.list(tp)) {
+      "plain"
+    } else if (!is.null(tp$cb)) {
+      "dict"
+    } else if (!is.null(tp$tpl)) {
+      tn <- if (is.list(tp$tn)) tp$tn else list(tp$tn)
+      paste(
+        vapply(
+          tn,
+          function(t) if (is.list(t)) paste(names(t), collapse = "") else t,
+          ""
+        ),
+        collapse = "+"
+      )
+    } else {
+      "other"
+    }
+    if (!is.null(cs[[3]])) {
+      expect_identical(form, cs[[3]], label = nm)
+    }
+    expect_identical(.decode_column_r(tp, n, cs[[1]]), cs[[2]], label = nm)
+    expect_lte(
+      nchar(htmlwidgets:::toJSON(tp), "bytes"),
+      nchar(htmlwidgets:::toJSON(cs[[2]]), "bytes")
+    )
+  }
+})
+
+test_that("zero-padded and decimal numbers template byte for byte", {
+  set.seed(40)
+  n <- 3000
+  ids <- sample(1e6, n)
+  form <- function(tp) {
+    if (!is.list(tp)) {
+      return("plain")
+    }
+    if (is.null(tp$tpl)) {
+      return("dict")
+    }
+    tn <- if (is.list(tp$tn)) tp$tn else list(tp$tn)
+    paste(
+      vapply(
+        tn,
+        function(t) if (is.list(t)) paste(names(t), collapse = "") else t,
+        ""
+      ),
+      collapse = "+"
+    )
+  }
+  cases <- list(
+    # one width for the whole stream
+    # the key's own integer, padded
+    zero_pad = list(sprintf("id %05d", 1:n), "keyw"),
+    zero_pad_not_key = list(sprintf("id %05d", ids %% 100000), NULL),
+    # widths vary: a typed width column
+    mixed_width = list(sprintf("%0*d", 1:n %% 4 + 1, ids %% 1000), NULL),
+    # decimals with leading zeros in the fraction ("0.05")
+    decimals = list(sprintf("t = %.2f s", (1:n) * 0.05), NULL),
+    scientific = list(
+      format(
+        rnorm(n) * 10^sample(-12:12, n, TRUE),
+        scientific = TRUE,
+        digits = 4
+      ),
+      NULL
+    ),
+    negative = list(
+      paste0(
+        "v = ",
+        sample(-50000:50000, n),
+        ".",
+        sprintf("%02d", sample(0:99, n, TRUE))
+      ),
+      NULL
+    ),
+    dates = list(
+      format(
+        as.POSIXct("2024-03-05", tz = "UTC") + sample(1e7, n),
+        "%Y-%m-%d %H:%M:%S"
+      ),
+      NULL
+    ),
+    mixed = list(
+      paste0(
+        "<b>id ",
+        sprintf("%04d", 1:n),
+        "</b> x = ",
+        round(rnorm(n), 3),
+        " (",
+        format(runif(n) * 1e-6, scientific = TRUE, digits = 2),
+        ")"
+      ),
+      NULL
+    ),
+    zeros = list(strrep("0", 1:n %% 9 + 1), NULL)
+  )
+  for (nm in names(cases)) {
+    tip <- cases[[nm]][[1]]
+    key <- as.character(1:n)
+    tp <- .encode_elements(list(key = key, tooltip = tip))$tooltip
+    expect_identical(.decode_column_r(tp, n, key), tip, label = nm)
+    if (!is.null(cases[[nm]][[2]])) {
+      expect_identical(form(tp), cases[[nm]][[2]], label = nm)
+    }
+    expect_false(identical(form(tp), "plain"), label = nm)
+    expect_lt(
+      nchar(htmlwidgets:::toJSON(tp), "bytes"),
+      nchar(htmlwidgets:::toJSON(tip), "bytes"),
+      label = nm
+    )
+  }
+  # A stream with varying widths ships them as a typed column.
+  tp <- .encode_elements(list(
+    key = as.character(1:n),
+    tooltip = cases$mixed_width[[1]]
+  ))$tooltip
+  expect_true(is.list(tp$tn$w %||% tp$tn[[1]]$w))
+  # Where canonical integers already template a column, nothing changes: no
+  # widths are added (the "05" of 1.05 stays in the template text).
+  html <- paste0(
+    "<i>",
+    sample(letters, n, TRUE),
+    "</i> x = ",
+    round(rnorm(n), 2)
+  )
+  tp <- .encode_elements(list(key = as.character(1:n), tooltip = html))$tooltip
+  expect_false(any(vapply(
+    tp$tn,
+    function(t) is.list(t) && !is.null(t$w),
+    TRUE
+  )))
+  expect_identical(.decode_column_r(tp, n, as.character(1:n)), html)
+  # Runs of more than 9 digits stay text.
+  long <- sprintf("acct %012.0f", 1e11 + sample(1e6, n))
+  expect_identical(
+    .encode_elements(list(key = as.character(1:n), tooltip = long))$tooltip,
+    long
+  )
+})
+
+test_that("integer keys ship their differences as a binary column", {
+  set.seed(41)
+  n <- 3000
+  enc <- function(k) .encode_elements(list(key = k))$key
+  # Drawn grouped by colour: ascending runs with a jump back at each group.
+  ids <- sample(n)
+  grouped <- as.character(c(
+    sort(ids[1:1000]),
+    sort(ids[1001:2200]),
+    sort(ids[2201:n])
+  ))
+  k <- enc(c(grouped, "legend:color:a", "legend:color:b"))
+  expect_false(is.null(k$db))
+  expect_null(k$delta)
+  expect_identical(sum(k$dv < 0), 2L) # the two jumps back, among the wide gaps
+  expect_identical(k$at, c(3000L, 3001L))
+  expect_identical(
+    .decode_keys_r(k),
+    c(grouped, "legend:color:a", "legend:color:b")
+  )
+  expect_lt(
+    nchar(htmlwidgets:::toJSON(k), "bytes"),
+    nchar(
+      htmlwidgets:::toJSON(c(list(delta = c(1, diff(as.numeric(grouped)))))),
+      "bytes"
+    ) /
+      2
+  )
+  # A plain sequence collapses to runs.
+  s <- enc(as.character(1:n))
+  expect_false(is.null(s$db$rle))
+  expect_identical(.decode_keys_r(s), as.character(1:n))
+  # Prefixed keys keep their runs of prefixes.
+  pk <- paste0("p1-1:l", rep(1:2, each = n / 2), ":", c(1:(n / 2), 1:(n / 2)))
+  kp <- enc(pk)
+  expect_false(is.null(kp$db))
+  expect_identical(.decode_keys_r(kp), pk)
+  # Shuffled keys, 15-digit keys, a short column: whichever form is smaller,
+  # always exact.
+  for (kk in list(
+    as.character(sample(1e6, n)),
+    as.character(1e14 + sample(1e6, n)),
+    as.character(c(999999999999990, sample(n))),
+    c("5", "7", "6")
+  )) {
+    e <- enc(kk)
+    expect_identical(.decode_keys_r(e), kk)
+  }
+  # 16-digit integers are not integers to the encoder: plain, or a prefix.
+  big <- paste0("12", sprintf("%014.0f", as.numeric(1:n)))
+  expect_identical(.decode_keys_r(enc(big)), big)
+})
+
+test_that("raster payload tooltips match the scene's", {
+  skip_if_not_installed("vellumplot")
+  set.seed(6)
+  n <- 3000
+  df <- data.frame(
+    x = rnorm(n),
+    y = rnorm(n),
+    id = seq_len(n),
+    g = sample(c("a", "b"), n, TRUE)
+  )
+  df$tip <- paste0(
+    "<b>pt ",
+    df$id,
+    "</b><br>",
+    ifelse(df$g == "a", "café", "日本")
+  )
+  df$tip[c(3, 10)] <- NA
+  for (tip in c("tip", "g")) {
+    df$t <- df[[tip]]
+    p <- vellumplot::vplot(df) |>
+      vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = t)
+    w <- as_widget(p, render = render_options(mode = "raster"))
+    svg <- as_widget(p, render = render_options(mode = "svg"))$x$elements
+    keys <- .decode_keys_r(w$x$elements$key)
+    got <- .decode_column_r(w$x$elements$tooltip, length(keys), keys)
+    expect_identical(got, svg$tooltip[match(keys, svg$key)])
   }
 })

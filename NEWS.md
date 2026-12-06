@@ -339,6 +339,15 @@
   (`"legend:color:s"`) when the pointer is on the swatch, unlike
   `input$<id>_selected` (VW-78).
 
+## Internal
+
+* The tests follow the code: `test-<file>.R` tests `R/<file>.R` (large files
+  split by topic, e.g. `test-as-widget-raster.R`), the browser suite is
+  `test-browser-<topic>.R`, and the JS behaviour suite is one
+  `tests/js/<module>.test.js` per runtime module, sharing `tests/js/harness.js`
+  and run by `npm test`. Test names and comments describe behaviour instead
+  of tracker ids, and shared fixtures live in helpers.
+
 # vellumwidget 0.20.1
 
 ## Bug fixes

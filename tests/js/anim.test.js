@@ -1,33 +1,10 @@
-// Headless test for the animated-widget playback controls (VW-55): load the
-// built bundle into jsdom, render an anim_save()-shaped animated SVG, and drive
+// Headless test for the animated-widget playback controls
+// (srcts/features/anim.ts): render an anim_save()-shaped animated SVG, and drive
 // the play/pause button and the frame scrubber. jsdom has no Web Animations API,
 // so getAnimations() is stubbed where a test needs it.
-// Run with: node tests/js/anim.test.js
 "use strict";
-const fs = require("fs");
-const path = require("path");
-const { JSDOM, VirtualConsole } = require("jsdom");
+const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
-const virtualConsole = new VirtualConsole();
-virtualConsole.on("jsdomError", function (err) {
-  if (!/getContext/.test(String(err && err.message))) console.error(err);
-});
-
-const BUNDLE = path.join(__dirname, "..", "..", "inst", "htmlwidgets", "vellumwidget.js");
-
-let failures = 0;
-function ok(cond, msg) {
-  if (cond) console.log("  ok  - " + msg);
-  else { failures++; console.log("  FAIL- " + msg); }
-}
-
-const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
-  pretendToBeVisual: true,
-  virtualConsole: virtualConsole
-});
-const { window } = dom;
-global.window = window;
-global.document = window.document;
 // rAF is queued, never run on its own: the playback progress loop must not spin.
 let rafQueue = [];
 window.requestAnimationFrame = function (cb) { rafQueue.push(cb); return rafQueue.length; };
@@ -40,11 +17,6 @@ window.matchMedia = function (q) {
   return { matches: /prefers-reduced-motion:\s*reduce/.test(q) ? reduce : false, media: q };
 };
 
-let widgetDef = null;
-const HTMLWidgets = { widget: (def) => (widgetDef = def) };
-window.HTMLWidgets = HTMLWidgets;
-const code = fs.readFileSync(BUNDLE, "utf8");
-new Function("HTMLWidgets", "window", "document", code)(HTMLWidgets, window, window.document);
 ok(widgetDef && widgetDef.name === "vellumwidget", "bundle registers the vellumwidget widget");
 
 // An anim_save()-shaped SVG: n frames, 1.2 s loop, frame i delayed by -(D - i*dt)
@@ -83,7 +55,6 @@ function animPayload(n, still) {
   };
 }
 
-const T = window.__vellumwidgetTest;
 
 // --- a static widget gets no playback controls ---
 {
@@ -216,7 +187,7 @@ const T = window.__vellumwidgetTest;
     "and its scoped stylesheet");
 }
 
-// --- the bar sits below the plot, not over it (VW-60) ---
+// --- the bar sits below the plot, not over it ---
 {
   reduce = false;
   const w = mount(animPayload(6, 0));
@@ -229,7 +200,7 @@ const T = window.__vellumwidgetTest;
   ok(!/\.vellumwidget-anim\s*\{[^}]*position:\s*absolute/.test(css), "the bar is not absolutely positioned over the plot");
 }
 
-// --- autoplay = false: starts paused on the first frame (VW-61) ---
+// --- autoplay = false: starts paused on the first frame ---
 {
   reduce = false;
   const p = animPayload(12, 11);
@@ -244,7 +215,7 @@ const T = window.__vellumwidgetTest;
   ok(w.inst._test.animState().playing, "autoplay = false: play still plays");
 }
 
-// --- loop = false: plays once and stops on the last frame (VW-61) ---
+// --- loop = false: plays once and stops on the last frame ---
 {
   reduce = false;
   const realSet = window.setTimeout;
@@ -271,7 +242,7 @@ const T = window.__vellumwidgetTest;
   window.setTimeout = realSet;
 }
 
-// --- VW-70: no wheel zoom, pan or brush on an animation (no reset exists) ---
+// --- no wheel zoom, pan or brush on an animation (no reset exists) ---
 {
   reduce = false;
   // The payload as an older R built it (no zoom/brush flags): the runtime turns
@@ -285,9 +256,9 @@ const T = window.__vellumwidgetTest;
     svg.dispatchEvent(ev);
     if (ev.defaultPrevented) prevented++;
   }
-  ok(svg.getAttribute("viewBox") === vb0, "VW-70: six wheel ticks leave the animation's viewBox alone (" + svg.getAttribute("viewBox") + ")");
-  ok(prevented === 0, "VW-70: the wheel is not swallowed, so the page scrolls over an animation");
-  ok(!w.el.classList.contains("vellumwidget-gesture"), "VW-70: touch scrolling is not blocked over an animation");
+  ok(svg.getAttribute("viewBox") === vb0, "six wheel ticks leave the animation's viewBox alone (" + svg.getAttribute("viewBox") + ")");
+  ok(prevented === 0, "the wheel is not swallowed, so the page scrolls over an animation");
+  ok(!w.el.classList.contains("vellumwidget-gesture"), "touch scrolling is not blocked over an animation");
   // A static widget still zooms on the wheel (control).
   const s = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="k" d="M1 1h2v2z"/></svg>',
@@ -297,7 +268,7 @@ const T = window.__vellumwidgetTest;
   const ssvg = s.el.querySelector("svg");
   const sev = new window.WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
   ssvg.dispatchEvent(sev);
-  ok(sev.defaultPrevented, "VW-70: a static widget still takes the wheel");
+  ok(sev.defaultPrevented, "a static widget still takes the wheel");
 }
 
 // --- pure helpers ---
@@ -308,5 +279,4 @@ const T = window.__vellumwidgetTest;
   ok([0, 1, 2, 3].map((k) => T.animFrameAt(info, T.animTimeOfFrame(info, k))).join(",") === "0,1,2,3", "timeOfFrame round-trips");
 }
 
-console.log(failures === 0 ? "\nALL PASS" : "\n" + failures + " FAILURE(S)");
-process.exit(failures === 0 ? 0 : 1);
+finish();

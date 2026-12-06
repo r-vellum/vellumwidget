@@ -42,11 +42,6 @@ test_that("a plot without inspect_source() carries no provenance payload", {
   expect_null(as_widget(p)$x$provenance)
 })
 
-test_that("as_widget() argument count is unchanged (opt-in rides the spec)", {
-  # click-to-source must NOT add an as_widget() flag (CLAUDE.md + the tripwire).
-  expect_lte(length(formals(as_widget)), 18L)
-})
-
 layer_data_plot <- function(values = TRUE) {
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)
   notes <- data.frame(wt = c(2, 5), mpg = c(30, 12), lab = c("light", "heavy"))

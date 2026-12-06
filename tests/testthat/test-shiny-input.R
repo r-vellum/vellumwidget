@@ -1,11 +1,11 @@
-# VW-85: the widget's Shiny inputs arrive with their arrays as vectors.
+# The widget's Shiny inputs arrive with their arrays as vectors.
 
 # A payload as Shiny decodes it (simplifyVector = FALSE), through the handler.
 decode <- function(json) {
   .simplify_input(jsonlite::fromJSON(json, simplifyVector = FALSE))
 }
 
-test_that("a brush payload's arrays arrive as vectors (VW-85)", {
+test_that("a brush payload's arrays arrive as vectors", {
   skip_if_not_installed("jsonlite")
   v <- decode(paste0(
     '{"keys":["a","b"],"x0":1,"y0":2,"x1":3,"y1":4,"selection":"br",',
@@ -26,7 +26,7 @@ test_that("a brush payload's arrays arrive as vectors (VW-85)", {
   expect_identical(v$panels[[1]]$x1d, 1L)
 })
 
-test_that("one-key, empty and null values keep their meaning (VW-85)", {
+test_that("one-key, empty and null values keep their meaning", {
   skip_if_not_installed("jsonlite")
   expect_identical(decode('{"keys":["a"]}')$keys, "a")
   expect_identical(decode('{"keys":[]}')$keys, character(0))
@@ -48,7 +48,7 @@ test_that("one-key, empty and null values keep their meaning (VW-85)", {
   expect_identical(decode("[1,null,3]"), c(1L, NA, 3L))
 })
 
-test_that("the input handler is registered with shiny (VW-85)", {
+test_that("the input handler is registered with shiny", {
   skip_if_not_installed("shiny")
   loadNamespace("shiny")
   # registered when shiny loads, or at once when it is already loaded
@@ -65,7 +65,7 @@ test_that("the input handler is registered with shiny (VW-85)", {
   expect_identical(v$interval$x, c(1, 2))
 })
 
-test_that("the runtime sends every input with the handler's type (VW-85)", {
+test_that("the runtime sends every input with the handler's type", {
   js <- readLines(
     system.file("htmlwidgets", "vellumwidget.js", package = "vellumwidget"),
     warn = FALSE

@@ -1,11 +1,31 @@
-# Raster mode uses vellum's split render when the installed vellum has it
-# (VW-14). Tests of the single-image fallback shell pin that path explicitly, so
+# Raster mode uses vellum's split render when the installed vellum has it.
+# Tests of the single-image fallback shell pin that path explicitly, so
 # they hold against both an old and a new vellum.
 local_single_raster <- function(env = parent.frame()) {
   testthat::local_mocked_bindings(
     .split_render_supported = function() FALSE,
     .package = "vellumwidget",
     .env = env
+  )
+}
+
+# Skip a test when the installed vellum lacks a raster feature it needs.
+skip_if_no_flagged_layer <- function() {
+  testthat::skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
+}
+skip_if_no_display_list <- function() {
+  testthat::skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
+}
+skip_if_no_display_list_keys <- function() {
+  testthat::skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
   )
 }
 
@@ -31,7 +51,7 @@ local_single_raster <- function(env = parent.frame()) {
   out
 }
 
-# The key column's integer differences, whatever their form (VW-40).
+# The key column's integer differences, whatever their form.
 .key_deltas_r <- function(key) {
   if (is.null(key$db)) {
     return(key$delta)

@@ -62,8 +62,5 @@ jobs:
             exit 1
           fi
 
-      - name: Headless behaviour suite
-        run: node tests/js/behavior.test.js
-
-      - name: Animation controls suite
-        run: node tests/js/anim.test.js
+      - name: Headless JS suites
+        run: npm test

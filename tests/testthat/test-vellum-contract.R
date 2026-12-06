@@ -29,7 +29,7 @@ test_that("scene_model() exposes the element columns vellumwidget reads", {
   el <- m$elements
   expect_true(all(c("key", "x0", "y0", "x1", "y1") %in% names(el)))
   expect_type(el$meta, "list")
-  # the columnar meta vellumwidget asks for (VR-19)
+  # the columnar meta vellumwidget asks for
   cm <- vellum::scene_model(keyed_scene(), meta = "columns")$elements$meta
   expect_s3_class(cm, "data.frame")
   expect_identical(cm$tooltip, c("Alpha", "Beta"))

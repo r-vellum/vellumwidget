@@ -215,7 +215,8 @@ ship floats.
   (`npm run build`) into `inst/htmlwidgets/vellumwidget.js`.
 - **Always commit the rebuilt bundle with the source change.** The `js-runtime`
   CI job rebuilds it and fails if the committed copy is stale. It also runs
-  `npx tsc --noEmit` and `node tests/js/behavior.test.js` (jsdom).
+  `npx tsc --noEmit` and the jsdom suites (`npm test`, which runs
+  `tests/js/run.js`).
 - In a git worktree, **copy** `node_modules` from the main checkout
   (`cp -R`); never symlink it.
 - R-CMD-check installs vellum and vellumplot from their `main`. A PR that
@@ -226,3 +227,19 @@ ship floats.
   description, then re-run the job; drop the line once vellum's PR is merged.
 - Run R tests with `devtools::test()`. Never run `testthat::test_dir()` against
   an installed build: it deletes snapshot files.
+
+## Tests
+
+- `tests/testthat/test-<file>.R` tests `R/<file>.R`; a file past ~1,500 lines
+  splits as `test-<file>-<topic>.R` (e.g. `test-as-widget-raster.R`). The
+  browser suite is `test-browser-<topic>.R`. JS suites are
+  `tests/js/<module>.test.js`, one per `srcts/` module or feature, run by
+  `npm test`.
+- Name every `test_that()` / `ok()` and write every comment after the behaviour
+  it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, ...);
+  a GitHub issue link (`#123`) may stay where it explains why a test exists.
+- Shared R setup lives in `tests/testthat/helper-*.R`; shared JS setup
+  (jsdom, the bundle, `mount()`, `fireOn()`, the crosstalk stand-in) in
+  `tests/js/harness.js`. Don't redefine a helper locally.
+- Renaming a test file or description renames its `_snaps/` file or entry;
+  move snapshots with their tests and keep their content unchanged.

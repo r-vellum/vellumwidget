@@ -1,9 +1,4 @@
-# R-13: the grouped option helpers and the soft-deprecated flat arguments.
-
-.opt_scene <- function() {
-  vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
-}
+# The grouped option helpers and the soft-deprecated flat arguments.
 
 test_that("option helpers return classed objects with the defaults", {
   t <- tooltip_options()
@@ -44,7 +39,7 @@ test_that("option helpers print", {
 })
 
 test_that("the option arguments only take their helper's object", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   expect_error(
     as_widget(s, tooltip = list(delay = 1)),
     "must be built with `tooltip_options\\(\\)`"
@@ -59,7 +54,7 @@ test_that("the option arguments only take their helper's object", {
 })
 
 test_that("navigator takes TRUE/FALSE or navigator_options()", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   o <- as_widget(s)$x$options
   expect_false(o$navigator)
   expect_null(o$navigatorHeight)
@@ -72,7 +67,7 @@ test_that("navigator takes TRUE/FALSE or navigator_options()", {
 })
 
 test_that("old flat arguments still work, with a deprecation warning", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   withr::local_options(lifecycle_verbosity = "warning")
   expect_warning(
     w <- as_widget(s, tooltip_delay = 250, tooltip_follow = FALSE),
@@ -131,7 +126,7 @@ test_that("old flat arguments still work, with a deprecation warning", {
 })
 
 test_that("the deprecation warning fires once per session by default", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   withr::local_options(lifecycle_verbosity = NULL)
   env <- .deprecation_env
   rm(list = ls(env), envir = env)
@@ -145,7 +140,7 @@ test_that("the deprecation warning fires once per session by default", {
 })
 
 test_that("an option object and its own old flat arguments do not mix", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   withr::local_options(lifecycle_verbosity = "quiet")
   expect_error(
     as_widget(s, tooltip = tooltip_options(), tooltip_delay = 5),
@@ -162,7 +157,7 @@ test_that("an option object and its own old flat arguments do not mix", {
 })
 
 test_that("unknown or unnamed extra arguments are errors", {
-  s <- .opt_scene()
+  s <- one_point_scene()
   expect_error(as_widget(s, tooltip_dely = 5), "no argument `tooltip_dely`")
   expect_error(
     as_widget(

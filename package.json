@@ -5,7 +5,8 @@
   "description": "JavaScript runtime for the vellumwidget htmlwidget (built into inst/htmlwidgets/vellumwidget.js).",
   "scripts": {
     "build": "node esbuild.js",
-    "watch": "node esbuild.js --watch"
+    "watch": "node esbuild.js --watch",
+    "test": "node tests/js/run.js"
   },
   "devDependencies": {
     "esbuild": "^0.23.0",

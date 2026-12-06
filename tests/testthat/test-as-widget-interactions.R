@@ -1,5 +1,5 @@
 # The declarative-interactivity block travels from the vellumplot spec into the
-# widget payload (where the JS runtime enacts it — see tests/js/behavior.test.js).
+# widget payload (where the JS runtime enacts it — see tests/js/declarative.test.js).
 
 skip_if_not_installed("vellumplot")
 
@@ -38,7 +38,7 @@ test_that("condition membership tags reach the element metadata", {
   expect_true("cond" %in% names(els))
 })
 
-test_that("two layers' conditions on one selection and aesthetic keep their own tags (VP-72)", {
+test_that("two layers' conditions on one selection and aesthetic keep their own tags", {
   df <- data.frame(x = 1:6, y = 1:6, g = rep(c("a", "b"), 3))
   lab <- data.frame(x = 2, y = 5, g = "a", l = "t")
   p <- vellumplot::vplot(df) |>
@@ -65,7 +65,7 @@ test_that("two layers' conditions on one selection and aesthetic keep their own 
   )
 })
 
-test_that("a per-row if_false ships as CSS colours per condition tag (VW-46)", {
+test_that("a per-row if_false ships as CSS colours per condition tag", {
   df <- data.frame(
     x = 1:6,
     y = 1:6,
@@ -107,7 +107,7 @@ test_that("a per-row if_false ships as CSS colours per condition tag (VW-46)", {
   expect_null(as_widget(p0)$x$elements$cond_value)
 })
 
-test_that(".meta_cond_value() keeps colours and opacities, one column per tag (VW-46, VW-56)", {
+test_that(".meta_cond_value() keeps colours and opacities, one column per tag", {
   v <- list(
     NULL,
     list(`s:color` = "grey80", `s:fill` = "nope"),
@@ -119,7 +119,7 @@ test_that(".meta_cond_value() keeps colours and opacities, one column per tag (V
   expect_identical(out$`s:fill`, c(NA, NA, "#123456", NA))
   # a number (a size if_false) is no colour, though col2rgb() would read it
   expect_null(.meta_cond_value(list(list(`s:size` = 3), list(`s:size` = 5))))
-  # an alpha tag keeps its opacities (VW-56), as strings; out of [0, 1] is NA
+  # an alpha tag keeps its opacities, as strings; out of [0, 1] is NA
   out <- .meta_cond_value(list(
     list(`s:alpha` = 0.1),
     NULL,
@@ -213,7 +213,7 @@ test_that("an interval selection carries its spec record and data values", {
   expect_identical(unlist(sel$encodings), c("x", "y"))
   els <- w$x$elements
   # the marks; a vellumplot that keys the legend swatches of a plot with a
-  # selection (VP-193) sends them too, without interval values
+  # selection sends them too, without interval values
   mk <- !startsWith(els$key, "legend:")
   expect_equal(els$ix[mk], df$x)
   expect_equal(els$iy[mk], df$y)
@@ -247,7 +247,7 @@ test_that("a plot without an interval selection ships no interval values", {
   expect_false(any(c("ix", "iy", "ixd", "iyd") %in% names(w$x$elements)))
 })
 
-# --- bind_scale() / select_interval(bind = "scales") (F-15) --------------------
+# --- bind_scale() / select_interval(bind = "scales") --------------------
 
 test_that("panel descriptors forward a composition cell id", {
   model <- list(
@@ -300,7 +300,7 @@ test_that("an overview + detail composition ships per-cell panels and scoped bin
   expect_match(w$x$svg, 'data-vellum-pan="cell-2-panel-1-1"', fixed = TRUE)
 })
 
-test_that("a condition's if_false colour ships as CSS (VW-16)", {
+test_that("a condition's if_false colour ships as CSS", {
   df <- data.frame(x = 1:10, y = 1:10, g = rep(c("a", "b"), 5))
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(
@@ -315,7 +315,7 @@ test_that("a condition's if_false colour ships as CSS (VW-16)", {
   )
 })
 
-test_that("only a colour condition's if_false is read as a colour (VW-52)", {
+test_that("only a colour condition's if_false is read as a colour", {
   df <- data.frame(x = 1:10, y = 1:10, g = rep(c("a", "b"), 5))
   ix <- function(...) {
     p <- vellumplot::vplot(df) |>
@@ -340,7 +340,7 @@ test_that("only a colour condition's if_false is read as a colour (VW-52)", {
   expect_false(.is_colour_aes("size"))
 })
 
-test_that("a per-row alpha if_false ships as opacities (VW-56)", {
+test_that("a per-row alpha if_false ships as opacities", {
   d <- data.frame(
     x = 1:6,
     y = 1:6,
@@ -389,7 +389,7 @@ test_that("a per-row alpha if_false ships as opacities (VW-56)", {
   expect_null(as_widget(q)$x$elements$cond_value)
 })
 
-test_that("each composition cell's panel carries its gridline flags (VW-66)", {
+test_that("each composition cell's panel carries its gridline flags", {
   df <- data.frame(t = 1:30, v = sin(1:30 / 4))
   a <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = t, y = v) |>
@@ -408,7 +408,7 @@ test_that("each composition cell's panel carries its gridline flags (VW-66)", {
   expect_identical(p[[2]]$y$grid, list(major = FALSE, minor = FALSE))
 })
 
-test_that("invalid interaction declarations are errors, not dropped (VP-206)", {
+test_that("invalid interaction declarations are errors, not dropped", {
   skip_if_not_installed("vellumplot")
   pc <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(
@@ -416,7 +416,7 @@ test_that("invalid interaction declarations are errors, not dropped (VP-206)", {
       y = mpg,
       color = vellumplot::condition("s", factor(cyl), "grey")
     )
-  # one name declared two ways (an error from vellumplot > 0.25.1, VP-206)
+  # one name declared two ways (an error from vellumplot > 0.25.1)
   if (exists(".check_selection_conflicts", asNamespace("vellumplot"))) {
     expect_error(
       as_widget(vellumplot::hconcat(
