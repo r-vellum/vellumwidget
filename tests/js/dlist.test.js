@@ -1,7 +1,9 @@
+// The marks-only display list: decoding, key indexing and v2 paint
+// (srcts/dlist.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
 
-// ============ VW-15: the marks-only display list ============
+// ============ the marks-only display list ============
 {
   const T3 = window.__vellumwidgetTest;
   const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
@@ -58,7 +60,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(T3.decodeKeys({ delta: [5, 2, -1], at: [1], v: ["legend:a"] }).join(",") === "5,legend:a,7,6" &&
      T3.decodeKeys({ delta: [3, 1], at: [], v: [] }).join(",") === "3,4" && T3.decodeKeys(["a", "b"]).join(",") === "a,b",
     "keys: the delta encoding decodes (with exceptions), plain keys pass through");
-  // keys: prefixed integer keys (vellumplot default keys, VP-55) decode with
+  // keys: prefixed integer keys (vellumplot's default keys) decode with
   // their run-length prefixes; a scalar (auto-unboxed) prefix level works too.
   ok(T3.decodeKeys({ delta: [1, 1, -1, 1], at: [2], v: ["legend:a"],
                      pre: { levels: ["p1-1:l1:", "p1-1:l2:"], rv: [0, 1], rl: [2, 2] } }).join(",") ===
@@ -84,7 +86,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(inst._test.indexSize() === 5, "dlist: the derived bboxes feed the spatial index");
   ok(inst._test.nearestKeyAt(101, 50, 20) === "7", "dlist: hit-testing works on the derived geometry");
 
-  // VW-49: a geometry block flagged `dl: 1` leaves out the keys the list draws
+  // A geometry block flagged `dl: 1` leaves out the keys the list draws
   // exactly; their shapes come from the list's path records. Record 3 (key
   // "10") is a closed even-odd path: a triangle with a triangular hole.
   const mountG = (geometry, dlRaw) => {
@@ -103,31 +105,31 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   };
   const blk = { key: ["8"], kind: ["segment"], n: [2], x: [0, 10], y: [0, 10] };
   const gl = mountG(Object.assign({ dl: 1 }, blk));
-  ok(gl.geomVertexCount() === 8, "VW-49: the listed path's 6 vertices are appended to the block's 2");
-  ok(gl.distToKey(68, 62, "10") === 0, "VW-49: inside the listed path's outer ring is a hit");
-  ok(gl.distToKey(61.7, 61.3, "10") > 0, "VW-49: its hole (even-odd, from the list's runs) is not");
-  ok(Math.abs(gl.distToKey(80, 65, "10") - 10) < 1e-6, "VW-49: outside, the distance is to the path's edge");
-  ok(gl.distToKey(5, 5, "8") === 0, "VW-49: the block's own elements still parse");
+  ok(gl.geomVertexCount() === 8, "the listed path's 6 vertices are appended to the block's 2");
+  ok(gl.distToKey(68, 62, "10") === 0, "inside the listed path's outer ring is a hit");
+  ok(gl.distToKey(61.7, 61.3, "10") > 0, "its hole (even-odd, from the list's runs) is not");
+  ok(Math.abs(gl.distToKey(80, 65, "10") - 10) < 1e-6, "outside, the distance is to the path's edge");
+  ok(gl.distToKey(5, 5, "8") === 0, "the block's own elements still parse");
   // every key listed: an empty block with `dl: 1` still yields the list's shapes
   ok(mountG({ key: [], kind: [], n: [], x: [], y: [], dl: 1 }).geomVertexCount() === 6,
-    "VW-49: an empty block flagged dl takes every listed shape");
+    "an empty block flagged dl takes every listed shape");
   // without the flag the list is not read (an older payload): bbox picking
   const gn = mountG(blk);
   ok(gn.geomVertexCount() === 2 && gn.distToKey(61.7, 61.3, "10") === 0,
-    "VW-49: without `dl` the key falls back to its box");
+    "without `dl` the key falls back to its box");
   // a key with a flagged record is not drawn exactly: R keeps its vertices, the list is not read
   const DLf = Object.assign({}, DL, { record: Object.assign({}, DL.record, { flags: col("u8", [0, 0, 0, 1, 1]) }) });
   ok(mountG(Object.assign({ dl: 1 }, blk), DLf).geomVertexCount() === 2,
-    "VW-49: a flagged key takes no shape from the list");
+    "a flagged key takes no shape from the list");
 }
 
-// ============ VR-22: display-list records index the element table's keys ============
+// ============ display-list records index the element table's keys ============
 {
   const T3 = window.__vellumwidgetTest;
   const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
   const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
   const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
-  // The VW-16 scene, but the records index the element table (a legend key
+  // The detail-tier scene, but the records index the element table (a legend key
   // first, so the indices are 1..5) and the list ships no keys of its own.
   const mkDl = (keysGiven, key, keys) => ({
     format: "vellum-display-list", version: 2, width: 200, height: 100, n: 5,
@@ -147,14 +149,14 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   // decode: the table is the element keys, then the keys they lack
   const d1 = T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 6]), ["x9"]), EK);
   ok(d1 && d1.keys.join(",") === EK.join(",") + ",x9" && d1.keys[d1.key[4]] === "x9" && d1.keys[d1.key[0]] === "p1",
-    "VR-22: records index the element keys, then the list's own extra keys");
+    "records index the element keys, then the list's own extra keys");
   const d2 = T3.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
-  ok(d2 && d2.keys.length === 6 && d2.keys !== EK && d2.keys[d2.key[3]] === "p4", "VR-22: no extra keys: the element keys alone (copied)");
+  ok(d2 && d2.keys.length === 6 && d2.keys !== EK && d2.keys[d2.key[3]] === "p4", "no extra keys: the element keys alone (copied)");
   ok(T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), []), EK.slice(1)) === null && T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), [])) === null,
-    "VR-22: a list indexing a different (or no) element table is not decoded");
+    "a list indexing a different (or no) element table is not decoded");
   // without keys_given, the list's own key table, as before
   const d3 = T3.decodeDisplayList(mkDl(null, { type: "u8", n: 5, seq: [0, 1] }, ["p1", "p2", "p3", "p4", "r1"]), EK);
-  ok(d3 && d3.keys.join(",") === "p1,p2,p3,p4,r1", "VR-22: a list with its own key table ignores the element keys");
+  ok(d3 && d3.keys.join(",") === "p1,p2,p3,p4,r1", "a list with its own key table ignores the element keys");
 
   const panel = {
     name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90,
@@ -185,26 +187,26 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     return { el: e, inst: inst };
   }
   const t = mountKeyed(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK, { detailMarks: 4 });
-  ok(t.inst._test.displayListSize() === 5 && t.inst._test.displayListKeys().join(",") === EK.join(","), "VR-22: the widget decodes a list keyed by its element table");
+  ok(t.inst._test.displayListSize() === 5 && t.inst._test.displayListKeys().join(",") === EK.join(","), "the widget decodes a list keyed by its element table");
   const b1 = t.inst._test.bboxOf("p1");
-  ok(b1 && b1[0] === 58 && b1[2] === 62 && t.inst._test.bboxOf("r1")[0] === 66, "VR-22: covered elements take their bboxes from the list");
+  ok(b1 && b1[0] === 58 && b1[2] === 62 && t.inst._test.bboxOf("r1")[0] === 66, "covered elements take their bboxes from the list");
   ok(t.inst._test.nearestKeyAt(60.5, 50, 10) === "p1" && t.inst._test.brushKeysIn({ x0: 55, y0: 45, x1: 65, y1: 51 }).sort().join(",") === "p1,p2",
-    "VR-22: nearest and brush hit-testing find the list's keys");
+    "nearest and brush hit-testing find the list's keys");
   // markState key ids are the element positions, for every key the list draws
-  ok(t.inst._test.keyIds(["p1", "r1", "legend:a", "nope"]).join(",") === "1,5,0,-1", "VR-22: per-key state is indexed by element position");
+  ok(t.inst._test.keyIds(["p1", "r1", "legend:a", "nope"]).join(",") === "1,5,0,-1", "per-key state is indexed by element position");
   // detail tier: nodes carry the element keys; clicking one selects it
   t.inst._test.setView({ x: 46, y: 40, w: 19, h: 20 });
   t.inst._test.evalTier();
   const det = Array.from(t.el.querySelectorAll(".vellumwidget-detail [data-key]")).map((n) => n.getAttribute("data-key")).sort();
-  ok(t.inst._test.markTier() === "detail" && det.join(",") === "p1,p2,p3", "VR-22: the detail tier's nodes carry the element keys");
+  ok(t.inst._test.markTier() === "detail" && det.join(",") === "p1,p2,p3", "the detail tier's nodes carry the element keys");
   fireOn(t.el.querySelector("svg"), "click", t.el.querySelector('.vellumwidget-detail [data-key="p3"]'));
-  ok(t.inst._test.selectedKeys().join(",") === "p3", "VR-22: a detail node selects its element");
+  ok(t.inst._test.selectedKeys().join(",") === "p3", "a detail node selects its element");
   // a repeated element key: the first position wins, as in vellum
   const EK2 = ["legend:a", "p1", "p2", "p3", "p4", "p1"];
   const t2 = mountKeyed(mkDl(6, u8([1, 2, 3, 4, 1]), []), EK2);
-  ok(t2.inst._test.keyIds(["p1"]).join(",") === "1" && t2.inst._test.displayListSize() === 5, "VR-22: a repeated element key maps to its first position");
+  ok(t2.inst._test.keyIds(["p1"]).join(",") === "1" && t2.inst._test.displayListSize() === 5, "a repeated element key maps to its first position");
 
-  // ---- VR-18: quantised coordinates (lo + u * step) ----
+  // ---- quantised coordinates (lo + u * step) ----
   // Quantise like vellum: within the column's range on 2^bits - 1 steps.
   const quant = (xs, bits) => {
     const lo = Math.min(...xs), hi = Math.max(...xs), top = 2 ** bits - 1, step = (hi - lo) / top;
@@ -216,26 +218,26 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   for (const bits of [8, 16, 24]) {
     const qc = quant(xsq, bits), got = T3.dlColumn(qc);
     ok(got instanceof Float32Array && got.length === 5 && xsq.every((x, i) => Math.abs(got[i] - x) <= qc.step / 2 + 1e-4),
-      "VR-18: a " + qc.type + " quantised column decodes to floats within half a step");
+      "a " + qc.type + " quantised column decodes to floats within half a step");
   }
   ok(T3.dlColumn({ type: "u16", n: 3, lo: 10, step: 0.5, data: b64(Uint16Array, [0, 1, 65535]) }).join() === "10,10.5,32777.5",
-    "VR-18: lo + u * step, the top of the u16 range included");
+    "lo + u * step, the top of the u16 range included");
   ok(T3.dlColumn({ type: "u24", n: 2, lo: -1, step: 1, data: Buffer.from([0, 0, 0, 255, 255, 255]).toString("base64") }).join() === "-1,16777214",
-    "VR-18: u24 reads three little-endian bytes per value");
+    "u24 reads three little-endian bytes per value");
   // A list with quantised point and rect columns decodes and hit-tests as the f32 one.
   const qDl = mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []);
   qDl.point.cx = quant([60, 64, 62, 170], 16); qDl.point.cy = quant([50, 50, 54, 50], 16);
   qDl.rect.x = { type: "f32", n: 1, const: 66 };
   const fq = T3.decodeDisplayList(qDl, EK), ff = T3.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
   ok(fq && ff && Array.from(fq.cx).every((v, i) => Math.abs(v - ff.cx[i]) < 0.002) && Array.from(fq.by1).every((v, i) => Math.abs(v - ff.by1[i]) < 0.002),
-    "VR-18: a quantised list decodes to the f32 list's geometry and bboxes");
+    "a quantised list decodes to the f32 list's geometry and bboxes");
   const tq = mountKeyed(qDl, EK, { detailMarks: 4 });
   ok(tq.inst._test.displayListSize() === 5 && tq.inst._test.nearestKeyAt(60.5, 50, 10) === "p1" &&
      tq.inst._test.brushKeysIn({ x0: 55, y0: 45, x1: 65, y1: 51 }).sort().join(",") === "p1,p2",
-    "VR-18: the widget hit-tests a quantised list like the f32 one");
+    "the widget hit-tests a quantised list like the f32 one");
 }
 
-// ============ VW-23: display list v2 -- gradients, clip paths, opacity groups ============
+// ============ display list v2 -- gradients, clip paths, opacity groups ============
 {
   const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
   const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });

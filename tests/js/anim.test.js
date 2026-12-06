@@ -1,4 +1,4 @@
-// Headless test for the animated-widget playback controls (VW-55): load the
+// Headless test for the animated-widget playback controls: load the
 // built bundle into jsdom, render an anim_save()-shaped animated SVG, and drive
 // the play/pause button and the frame scrubber. jsdom has no Web Animations API,
 // so getAnimations() is stubbed where a test needs it.
@@ -216,7 +216,7 @@ const T = window.__vellumwidgetTest;
     "and its scoped stylesheet");
 }
 
-// --- the bar sits below the plot, not over it (VW-60) ---
+// --- the bar sits below the plot, not over it ---
 {
   reduce = false;
   const w = mount(animPayload(6, 0));
@@ -229,7 +229,7 @@ const T = window.__vellumwidgetTest;
   ok(!/\.vellumwidget-anim\s*\{[^}]*position:\s*absolute/.test(css), "the bar is not absolutely positioned over the plot");
 }
 
-// --- autoplay = false: starts paused on the first frame (VW-61) ---
+// --- autoplay = false: starts paused on the first frame ---
 {
   reduce = false;
   const p = animPayload(12, 11);
@@ -244,7 +244,7 @@ const T = window.__vellumwidgetTest;
   ok(w.inst._test.animState().playing, "autoplay = false: play still plays");
 }
 
-// --- loop = false: plays once and stops on the last frame (VW-61) ---
+// --- loop = false: plays once and stops on the last frame ---
 {
   reduce = false;
   const realSet = window.setTimeout;
@@ -271,7 +271,7 @@ const T = window.__vellumwidgetTest;
   window.setTimeout = realSet;
 }
 
-// --- VW-70: no wheel zoom, pan or brush on an animation (no reset exists) ---
+// --- no wheel zoom, pan or brush on an animation (no reset exists) ---
 {
   reduce = false;
   // The payload as an older R built it (no zoom/brush flags): the runtime turns
@@ -285,9 +285,9 @@ const T = window.__vellumwidgetTest;
     svg.dispatchEvent(ev);
     if (ev.defaultPrevented) prevented++;
   }
-  ok(svg.getAttribute("viewBox") === vb0, "VW-70: six wheel ticks leave the animation's viewBox alone (" + svg.getAttribute("viewBox") + ")");
-  ok(prevented === 0, "VW-70: the wheel is not swallowed, so the page scrolls over an animation");
-  ok(!w.el.classList.contains("vellumwidget-gesture"), "VW-70: touch scrolling is not blocked over an animation");
+  ok(svg.getAttribute("viewBox") === vb0, "six wheel ticks leave the animation's viewBox alone (" + svg.getAttribute("viewBox") + ")");
+  ok(prevented === 0, "the wheel is not swallowed, so the page scrolls over an animation");
+  ok(!w.el.classList.contains("vellumwidget-gesture"), "touch scrolling is not blocked over an animation");
   // A static widget still zooms on the wheel (control).
   const s = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="k" d="M1 1h2v2z"/></svg>',
@@ -297,7 +297,7 @@ const T = window.__vellumwidgetTest;
   const ssvg = s.el.querySelector("svg");
   const sev = new window.WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
   ssvg.dispatchEvent(sev);
-  ok(sev.defaultPrevented, "VW-70: a static widget still takes the wheel");
+  ok(sev.defaultPrevented, "a static widget still takes the wheel");
 }
 
 // --- pure helpers ---

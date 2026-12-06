@@ -1,7 +1,9 @@
+// Accessibility: screen-reader names, the keyboard cursor and the data table
+// (srcts/features/a11y.ts).
 "use strict";
 const { ok, window, document, widgetDef, mount, finish } = require("./harness");
 
-// VW-95 / VW-96: a tip-less auto-keyed label reads its own text to a screen
+// A tip-less auto-keyed label reads its own text to a screen
 // reader: a text mark's own text, a label box the unkeyed text anchored in it
 // (from the SVG's coordinates: jsdom has no layout, as a hidden widget). A box
 // whose text can't be found is left out of the traversal and the data table.
@@ -23,18 +25,18 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
     options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
   });
   const txt = e.querySelector('[data-key="p1-1:l2:1"]');
-  ok(txt.getAttribute("aria-label") === "42", "VW-95: a tip-less text mark is named by its text (" + txt.getAttribute("aria-label") + ")");
+  ok(txt.getAttribute("aria-label") === "42", "a tip-less text mark is named by its text (" + txt.getAttribute("aria-label") + ")");
   const box = e.querySelector('[data-key="p1-1:l3:1"]');
-  ok(box.getAttribute("aria-label") === "b", "VW-96: a label box is named by the text anchored in it, through its transform (" + box.getAttribute("aria-label") + ")");
+  ok(box.getAttribute("aria-label") === "b", "a label box is named by the text anchored in it, through its transform (" + box.getAttribute("aria-label") + ")");
   const lost = e.querySelector('[data-key="p1-1:l3:2"]');
   ok(!lost.hasAttribute("aria-label") && !lost.hasAttribute("tabindex"),
-    "VW-96: a label box whose text can't be found gets no key for a name and is not focusable");
+    "a label box whose text can't be found gets no key for a name and is not focusable");
   const ths = [].map.call(e.querySelectorAll("table.vellumwidget-data-table th[scope=row]"), (t) => t.textContent);
   ok(JSON.stringify(ths) === JSON.stringify(["bar 1", "42", "b"]),
-    "VW-95: the data table lists a tip-less label by its text and never by its made-up key (" + JSON.stringify(ths) + ")");
+    "the data table lists a tip-less label by its text and never by its made-up key (" + JSON.stringify(ths) + ")");
 }
 
-// VW-101: any other auto-keyed mark is named from its data, never its key:
+// Any other auto-keyed mark is named from its data, never its key:
 // its kind and row, its place on each axis (a discrete level, a glyph's value,
 // a bar's span) and its legend series.
 {
@@ -59,18 +61,18 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
     options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
   });
   const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
-  ok(name("p1-1:l1:1") === "bar 1, x a, y 0 to 5, fill u", "VW-101: a key-less bar is named from its data (" + name("p1-1:l1:1") + ")");
-  ok(name("p1-1:l1:2") === "bar 2, x b, y 0 to 10, fill v", "VW-101: the second bar (" + name("p1-1:l1:2") + ")");
-  ok(name("p1-1:l2:1") === "point 1, x a, y 5", "VW-101: a key-less point reads its value (" + name("p1-1:l2:1") + ")");
-  ok(name("p1-1:l2:2") === "Beta", "VW-101: a tooltip still names its mark");
+  ok(name("p1-1:l1:1") === "bar 1, x a, y 0 to 5, fill u", "a key-less bar is named from its data (" + name("p1-1:l1:1") + ")");
+  ok(name("p1-1:l1:2") === "bar 2, x b, y 0 to 10, fill v", "the second bar (" + name("p1-1:l1:2") + ")");
+  ok(name("p1-1:l2:1") === "point 1, x a, y 5", "a key-less point reads its value (" + name("p1-1:l2:1") + ")");
+  ok(name("p1-1:l2:2") === "Beta", "a tooltip still names its mark");
   const rows = [].map.call(e.querySelectorAll("table.vellumwidget-data-table tr"), (r) => [].map.call(r.children, (c) => c.textContent));
   const flat = [].concat.apply([], rows);
-  ok(!flat.some((t) => /p1-1:l\d+:\d+/.test(t)), "VW-101: no data-table cell shows a made-up key (" + JSON.stringify(rows) + ")");
+  ok(!flat.some((t) => /p1-1:l\d+:\d+/.test(t)), "no data-table cell shows a made-up key (" + JSON.stringify(rows) + ")");
   ok(JSON.stringify(rows[4]) === JSON.stringify(["point 2, x b, y 6", "Beta"]),
-    "VW-101: a mark with a tooltip is listed by its data, described by its tooltip (" + JSON.stringify(rows[4]) + ")");
+    "a mark with a tooltip is listed by its data, described by its tooltip (" + JSON.stringify(rows[4]) + ")");
 }
 
-// VW-101 review: on a log axis a small value keeps its digits (a step from
+// On a log axis a small value keeps its digits (a step from
 // the data span would round 10 to 0 on a 1 to 1e6 axis).
 {
   const e = mount({
@@ -93,7 +95,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
   });
   const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
   ok(name("p1-1:l1:1") === "point 1, x 3.162, y 5" && name("p1-1:l1:2") === "point 2, x 10, y 5" && name("p1-1:l1:3") === "point 3, x 100000, y 5",
-    "VW-101: log-axis values keep their digits (" + [1, 2, 3].map((i) => name("p1-1:l1:" + i)).join(" / ") + ")");
+    "log-axis values keep their digits (" + [1, 2, 3].map((i) => name("p1-1:l1:" + i)).join(" / ") + ")");
 }
 
 // ===================== accessibility (a11y): SR + keyboard =====================

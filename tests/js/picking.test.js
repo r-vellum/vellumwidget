@@ -1,7 +1,8 @@
+// Exact hit-testing from element_geometry() (srcts/features/picking.ts).
 "use strict";
 const { ok, document, widgetDef, T, finish } = require("./harness");
 
-// ============ WI-3: exact hit-testing from element_geometry() ===============
+// ============ exact hit-testing from element_geometry() ===============
 //
 // A bbox is right for a brush and wrong for picking. Each case below is one a
 // bbox cannot get right: a diagonal matched from the far corner of the box its
@@ -106,7 +107,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
 // invents a phantom edge from each ring's last vertex to the next ring's first,
 // and closes the last ring back to the very first vertex -- so the boundary a
 // client measures against is not the one the engine measured. `nr`/`rl` carry
-// the ring lengths and fix that.
+// the ring lengths, so each ring is measured on its own.
 //
 // The fixture is a 200x200 square with a 40x40 square hole, as one keyed path.
 // Containment follows the fill rule across all rings, as the engine's

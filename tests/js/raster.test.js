@@ -1,7 +1,9 @@
+// Raster mode: the base image, split render, crisp-zoom canvas, export and
+// fallback dots (srcts/features/raster.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = require("./harness");
 
-// ===================== VW-71: raster mode without a display list ignores a cross-filter =====================
+// ===================== raster mode without a display list ignores a cross-filter =====================
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
@@ -12,16 +14,16 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
     options: { hover: true, select: true, nearest: true, raster: true, selectMode: "multiple", crosstalk: "VW71" }
   });
   new window.crosstalk.FilterHandle("VW71").set(["k0"]);
-  ok(inst._test.rasterMode() && inst._test.displayListSize() === 0, "VW-71 setup: raster mode, no display list");
+  ok(inst._test.rasterMode() && inst._test.displayListSize() === 0, "setup: raster mode, no display list");
   ok(!inst._test.inert("k1") && !inst._test.inert("k2"),
-    "VW-71: a crosstalk filter leaves the (still drawn) marks pickable, as filter_by() does");
+    "a crosstalk filter leaves the (still drawn) marks pickable, as filter_by() does");
   inst._call("filter", ["k0"]);
-  ok(!inst._test.inert("k1"), "VW-71: vw_filter() likewise");
+  ok(!inst._test.inert("k1"), "vw_filter() likewise");
   inst._call("select", ["k1"]);
-  ok(e.querySelector(".vellumwidget-dim-layer").querySelectorAll("circle").length === 1, "VW-71: a filtered-out mark can still be selected");
+  ok(e.querySelector(".vellumwidget-dim-layer").querySelectorAll("circle").length === 1, "a filtered-out mark can still be selected");
 }
 
-// ============ Phase 4: raster mode (base image + index-driven interaction) ============
+// ============ raster mode (base image + index-driven interaction) ============
 // A very large scene ships as one base <image> with NO per-element DOM nodes; all
 // interaction resolves against the spatial index and draws feedback rings on the
 // overlay. Here we drive selection via the proxy (coordinate-free) and hover via a
@@ -84,7 +86,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
     "raster: selection above the ring cap draws no rings (still tracked/reported)");
 }
 
-// ============ Phase 6: crisp-zoom canvas layer (raster mode) ============
+// ============ crisp-zoom canvas layer (raster mode) ============
 {
   const T2 = window.__vellumwidgetTest;
   // pure helpers
@@ -128,7 +130,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(iS._test.hasCanvas() === false, "canvas: SVG mode does not create a canvas layer");
 }
 
-// ============ VW-14: split render in raster mode ============
+// ============ split render in raster mode ============
 // Raster mode with vellum's split render ships SVG furniture plus a PNG of the
 // keyed marks (`marks`), which the runtime places in each panel's pan group so
 // axis zoom (and the navigator, and binds) work as in SVG mode.
@@ -208,10 +210,10 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(two.el.querySelector("image.vellumwidget-marks").getAttribute("id") !== def1.getAttribute("id"),
     "split: the image id is unique per widget");
   ok(two.inst._test.axisZoomActive() === true, "split: facets zoom by axis in raster mode");
-  // VW-36: each panel's <use> is clipped by the panel's own clip (read in the
+  // Each panel's <use> is clipped by the panel's own clip (read in the
   // pan group's scene space), so a pan never shows a neighbour's marks there
   ok(Array.from(two.el.querySelectorAll("use.vellumwidget-marks")).every((u) => u.getAttribute("clip-path") === "url(#c0)"),
-    "split: each panel's mark <use> carries the panel's own clip (VW-36)");
+    "split: each panel's mark <use> carries the panel's own clip");
 
   // a listed panel without a pan group: one image over the whole scene, viewBox zoom.
   const root = mountSplit(["panel-1-1"], [panel("panel-1-1", 20, 180)], ["panel-1-1", "panel-9"]);
@@ -242,7 +244,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(nav.inst._test.axisZoomActive() === true, "split: navigator + axis zoom in raster mode");
 }
 
-// ============ VW-22: conditions / filters in the node-less raster tiers ============
+// ============ conditions / filters in the node-less raster tiers ============
 {
   const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
   const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
@@ -351,66 +353,66 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
     "markstate: non-members draw in the condition's if_false colour");
   ok(c.ctx.log.filter((r) => r.op === "fill" && r.style === "#cccccc").length === 1, "markstate: same-colour opaque marks are batched");
 
-  // VW-46: a per-row if_false (a colour column per tag, here run-encoded)
+  // A per-row if_false (a colour column per tag, here run-encoded)
   // paints each non-member its own colour; a key without one falls back to
   // the constant (the dim), and members keep their paint -- in every tier.
   const pr = mountMS({ cond: "dim", options: { detailMarks: 2 },
     condValue: { levels: ["#00ff00", "#0000ff"], rv: [0, -1, 1, 0], rl: [1, 1, 1, 1] } });
   pr.inst._call("select", ["p1"]);
   ok(fills(pr.ctx).join(",") === "120:#0000ff@1,160:#00ff00@1,40:#ff0000ff@1,80:#ff0000ff@0.28",
-    "VW-46: non-members draw in their own per-row if_false, the rest dim [" + fills(pr.ctx).join(",") + "]");
+    "non-members draw in their own per-row if_false, the rest dim [" + fills(pr.ctx).join(",") + "]");
   pr.inst._call("select", ["p1", "p3"]);
   ok(fills(pr.ctx).join(",") === "120:#ff0000ff@1,160:#00ff00@1,40:#ff0000ff@1,80:#ff0000ff@0.28",
-    "VW-46: a key that joins the selection keeps its own (if_true) paint");
+    "a key that joins the selection keeps its own (if_true) paint");
   pr.inst._call("select", ["p1"]);
   pr.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 }); pr.inst._test.evalTier();
   ok(pr.inst._test.markTier() === "mid" && fills(pr.ctx).some((f) => /:#0000ff@1$/.test(f)),
-    "VW-46: the mid canvas keeps the per-row colours");
+    "the mid canvas keeps the per-row colours");
   pr.inst._test.setView({ x: 150, y: 40, w: 20, h: 20 }); pr.inst._test.evalTier();
   const n4 = pr.el.querySelector('.vellumwidget-detail [data-key="p4"]');
   ok(pr.inst._test.markTier() === "detail" && n4 && /(#00ff00|rgb\(0, 255, 0\))/.test(n4.style.fill),
-    "VW-46: a detail node takes its per-row if_false [" + (n4 && n4.style.fill) + "]");
+    "a detail node takes its per-row if_false [" + (n4 && n4.style.fill) + "]");
   pr.inst._call("clearSelection");
-  ok(pr.inst._test.markTier() !== "detail" || !n4.style.fill, "VW-46: clearing the selection reverts the per-row colour");
+  ok(pr.inst._test.markTier() !== "detail" || !n4.style.fill, "clearing the selection reverts the per-row colour");
 
-  // VW-56: a per-row alpha if_false (an opacity column) draws each non-member
+  // A per-row alpha if_false (an opacity column) draws each non-member
   // at its own opacity, never as a colour; a key without one (or with a value
   // that is no opacity) takes the constant look -- in every tier.
   const pa = mountMS({ cond: "dim", aes: "alpha", options: { detailMarks: 2 },
     condValue: { levels: ["0.1", "0.5", "7"], rv: [0, 1, -1, 2], rl: [1, 1, 1, 1] } });
   pa.inst._call("select", ["p1"]);
   ok(fills(pa.ctx).join(",") === "120:#ff0000ff@0.28,160:#ff0000ff@0.28,40:#ff0000ff@1,80:#ff0000ff@0.5",
-    "VW-56: non-members draw at their own per-row opacity, the rest dim [" + fills(pa.ctx).join(",") + "]");
+    "non-members draw at their own per-row opacity, the rest dim [" + fills(pa.ctx).join(",") + "]");
   pa.inst._call("select", ["p2"]);
   ok(fills(pa.ctx).join(",") === "120:#ff0000ff@0.28,160:#ff0000ff@0.28,40:#ff0000ff@0.1,80:#ff0000ff@1",
-    "VW-56: the opacities follow the selection [" + fills(pa.ctx).join(",") + "]");
+    "the opacities follow the selection [" + fills(pa.ctx).join(",") + "]");
   pa.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 }); pa.inst._test.evalTier();
   ok(pa.inst._test.markTier() === "mid" && fills(pa.ctx).some((f) => /^20:#ff0000ff@0.1$/.test(f)),
-    "VW-56: the mid canvas keeps the per-row opacity [" + fills(pa.ctx).join(",") + "]");
+    "the mid canvas keeps the per-row opacity [" + fills(pa.ctx).join(",") + "]");
   pa.inst._test.setView({ x: 30, y: 40, w: 20, h: 20 }); pa.inst._test.evalTier();
   const a1 = pa.el.querySelector('.vellumwidget-detail [data-key="p1"]');
   ok(pa.inst._test.markTier() === "detail" && a1 && a1.classList.contains("vellumwidget-cond-dim") &&
     a1.style.getPropertyValue("--vellumwidget-dim-opacity") === "0.1" && !a1.style.fill,
-    "VW-56: a detail node takes its per-row opacity [" + (a1 && a1.getAttribute("style")) + "]");
+    "a detail node takes its per-row opacity [" + (a1 && a1.getAttribute("style")) + "]");
 
-  // VW-53: a selection is drawn above the non-members of its segment: the
+  // A selection is drawn above the non-members of its segment: the
   // canvas stands in for the image at the overview and draws the members
   // last, in the mid tier and the export too; the detail tier's nodes move.
   const xsOrder = (ctx) => ctx.log.filter((r) => r.op === "fill").flatMap((r) => r.xs).join(",");
   const rs = mountMS({ options: { detailMarks: 3 } });
-  ok(rs.inst._test.raiseOrder() === null && rs.canvas.style.display !== "block", "VW-53: no selection -> the list's order, the image");
+  ok(rs.inst._test.raiseOrder() === null && rs.canvas.style.display !== "block", "no selection -> the list's order, the image");
   rs.inst._call("select", ["p2"]);
   ok(rs.inst._test.raiseOrder().join(",") === "0,2,3,1" && rs.canvas.style.display === "block" && rs.img() === "hidden",
-    "VW-53 overview: the canvas stands in for the image and draws the member last");
-  ok(xsOrder(rs.ctx) === "40,120,160,80", "VW-53 overview: p2 is painted after p3 and p4 [" + xsOrder(rs.ctx) + "]");
+    "overview: the canvas stands in for the image and draws the member last");
+  ok(xsOrder(rs.ctx) === "40,120,160,80", "overview: p2 is painted after p3 and p4 [" + xsOrder(rs.ctx) + "]");
   rs.inst._call("select", ["p4"]);
   ok(rs.inst._test.raiseOrder() === null && rs.canvas.style.display !== "block" && rs.img() === "",
-    "VW-53: a member already last needs no reorder: the image stays");
+    "a member already last needs no reorder: the image stays");
   rs.inst._call("select", ["p3", "p1"]);
-  ok(rs.inst._test.raiseOrder().join(",") === "1,3,0,2", "VW-53: members keep their own paint order");
+  ok(rs.inst._test.raiseOrder().join(",") === "1,3,0,2", "members keep their own paint order");
   rs.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 }); rs.inst._test.evalTier();
   ok(rs.inst._test.markTier() === "mid" && xsOrder(rs.ctx) === "100,20,180",
-    "VW-53 mid: the canvas draws the members last [" + xsOrder(rs.ctx) + "]");
+    "mid: the canvas draws the members last [" + xsOrder(rs.ctx) + "]");
   {
     const exp = recCtx();
     const cp = window.HTMLCanvasElement.prototype;
@@ -420,40 +422,40 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
     rs.inst._test.exportMarksImage(1);
     cp.getContext = saved.gc; cp.toDataURL = saved.tdu;
     const ex = xsOrder(exp).split(",").map(Number), sorted = ex.slice().sort((u, v) => u - v);
-    ok(ex.length === 3 && ex[0] === sorted[1], "VW-53 export: the redraw paints the members last [" + xsOrder(exp) + "]");
+    ok(ex.length === 3 && ex[0] === sorted[1], "export: the redraw paints the members last [" + xsOrder(exp) + "]");
   }
   rs.inst._call("select", ["p1"]);
   rs.inst._test.setView({ x: 30, y: 40, w: 60, h: 20 }); rs.inst._test.evalTier();
   const dorder = () => Array.from(rs.el.querySelectorAll(".vellumwidget-detail [data-key]")).map((n) => n.getAttribute("data-key")).join(",");
-  ok(rs.inst._test.markTier() === "detail" && dorder() === "p2,p1", "VW-53 detail: the member's node is drawn after its neighbour [" + rs.inst._test.markTier() + ":" + dorder() + "]");
+  ok(rs.inst._test.markTier() === "detail" && dorder() === "p2,p1", "detail: the member's node is drawn after its neighbour [" + rs.inst._test.markTier() + ":" + dorder() + "]");
   rs.inst._call("clearSelection");
-  ok(dorder() === "p1,p2", "VW-53 detail: clearing the selection restores the order");
+  ok(dorder() === "p1,p2", "detail: clearing the selection restores the order");
   rs.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 }); rs.inst._test.evalTier();
-  ok(rs.inst._test.markTier() === "overview" && rs.canvas.style.display !== "block" && rs.img() === "", "VW-53: back to the image once nothing is raised");
+  ok(rs.inst._test.markTier() === "overview" && rs.canvas.style.display !== "block" && rs.img() === "", "back to the image once nothing is raised");
 
-  // VW-52: an alpha if_false draws non-members at that opacity in every
+  // An alpha if_false draws non-members at that opacity in every
   // tier; a size or shape one is not applied (never drawn as a colour).
   const al = mountMS({ cond: 0.2, aes: "alpha", options: { detailMarks: 2 } });
   al.inst._call("select", ["p1"]);
   ok(fills(al.ctx).join(",") === "120:#ff0000ff@0.2,160:#ff0000ff@0.2,40:#ff0000ff@1,80:#ff0000ff@0.2",
-    "VW-52: overview: non-members draw at the alpha if_false, in their own paint [" + fills(al.ctx).join(",") + "]");
+    "overview: non-members draw at the alpha if_false, in their own paint [" + fills(al.ctx).join(",") + "]");
   al.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 }); al.inst._test.evalTier();
   ok(al.inst._test.markTier() === "mid" && fills(al.ctx).some((f) => /:#ff0000ff@0.2$/.test(f)) && !fills(al.ctx).some((f) => /@0.28$/.test(f)),
-    "VW-52: the mid canvas keeps the alpha");
+    "the mid canvas keeps the alpha");
   al.inst._test.setView({ x: 70, y: 40, w: 20, h: 20 }); al.inst._test.evalTier();
   const an = al.el.querySelector('.vellumwidget-detail [data-key="p2"]');
   ok(al.inst._test.markTier() === "detail" && an && an.classList.contains("vellumwidget-cond-dim") && an.style.getPropertyValue("--vellumwidget-dim-opacity") === "0.2" && !an.style.fill,
-    "VW-52: a detail node takes the alpha as its dim opacity, not a fill");
+    "a detail node takes the alpha as its dim opacity, not a fill");
   al.inst._call("clearSelection");
   const al2 = mountMS({ cond: 0.5, aes: "alpha" });
   al2.inst._call("select", ["p1"]);
-  ok(fills(al2.ctx).filter((f) => /@0.5$/.test(f)).length === 3, "VW-52: two alpha values keep their own opacity per widget");
+  ok(fills(al2.ctx).filter((f) => /@0.5$/.test(f)).length === 3, "two alpha values keep their own opacity per widget");
   ["size", "shape"].forEach(function (a) {
     const z = mountMS({ cond: a === "size" ? 3 : "square", aes: a });
     z.inst._call("select", ["p1"]);
-    // (the canvas may stand in to raise the selection, VW-53: every mark in its own paint)
+    // (the canvas may stand in to raise the selection, every mark in its own paint)
     ok(!fills(z.ctx).some((f) => !/:#ff0000ff@1$/.test(f)),
-      "VW-52: a " + a + " if_false is not applied on the canvas (no colour, no dim) [" + fills(z.ctx).join(",") + "]");
+      "a " + a + " if_false is not applied on the canvas (no colour, no dim) [" + fills(z.ctx).join(",") + "]");
   });
 
   // filter_by(): non-members of the filtered view are not drawn and not pickable.
@@ -492,7 +494,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   }));
 }
 
-// ============ VW-25: raster export draws the marks as currently drawn ============
+// ============ raster export draws the marks as currently drawn ============
 {
   const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
   const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
@@ -619,7 +621,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(/ORIGINAL/.test(exportSvg(n).svg), "export: no display list (older vellum) keeps the mark PNG");
 }
 
-// ============ VW-21: furniture painted after the marks stays above them ============
+// ============ furniture painted after the marks stays above them ============
 {
   const PNG1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
   const panel = {
@@ -674,7 +676,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
      mPan.style.getPropertyValue("--vw-ix") === "0.5",
     "above: the overlay's pan group zooms with the panel's");
   ok(lay.getAttribute("viewBox") === t.el.querySelector(".vellumwidget-svg-holder svg").getAttribute("viewBox"), "above: the overlay shares the base frame");
-  ok(lay.querySelector("path.ref").getAttribute("vector-effect") === "non-scaling-stroke", "above: the overlay's rule keeps its stroke width under zoom (VW-26)");
+  ok(lay.querySelector("path.ref").getAttribute("vector-effect") === "non-scaling-stroke", "above: the overlay's rule keeps its stroke width under zoom");
   // export: furniture, marks, then the above layer (with its zoomed pan group)
   {
     let captured = null;
@@ -701,7 +703,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(!t.el.querySelector(".vellumwidget-above-layer"), "above: a render without the layer leaves no overlay");
   const none = mountAbove(false);
   ok(!none.el.querySelector(".vellumwidget-above-layer"), "above: no layer shipped (older vellum) -> no overlay, as before");
-  // VW-27: the navigator's mini-map folds the above layer in, over the marks
+  // The navigator's mini-map folds the above layer in, over the marks
   const nav = mountAbove(true, { navigator: true });
   const mini = nav.el.querySelector(".vellumwidget-nav-mini svg");
   const miniHtml = mini ? mini.outerHTML : "";
@@ -715,7 +717,7 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   ok(!navNone.el.querySelector(".vellumwidget-nav-above"), "navigator: no above layer -> nothing folded in");
 }
 
-// VW-50: above max_marks the zoomed-in fallback dots take each mark's colour
+// Above max_marks the zoomed-in fallback dots take each mark's colour
 // from `markColors`, not the mark image's pixel under its centre (which, in a
 // dense scatter, is whichever group was painted last). An element with index 0
 // (no colour known) still takes the sampled pixel.
@@ -764,26 +766,26 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
     mountFB(null);
     const plain = fills();
     ok(plain.length === 3 && plain.every((s) => s === "rgb(0,158,115)"),
-      "VW-50: without markColors the dots take the sampled pixel (" + plain.join(" ") + ")");
+      "without markColors the dots take the sampled pixel (" + plain.join(" ") + ")");
     // p1 blue, p2 dark (half alpha), p3 unknown -> sampled pixel; packed as u8 [1, 2, 0]
     mountFB({ pal: ["#0072b2ff", "#2f485880"], idx: { type: "u8", n: 3, data: Buffer.from([1, 2, 0]).toString("base64") } });
     const own = fills();
-    ok(own.length === 3, "VW-50: markColors: all three dots drawn when zoomed in");
-    ok(own[0] === "rgb(0,114,178)", "VW-50: a dot takes its own palette colour (" + own[0] + ")");
-    ok(/^rgba\(47,72,88,0\.50/.test(own[1]), "VW-50: a palette alpha is kept (" + own[1] + ")");
-    ok(own[2] === "rgb(0,158,115)", "VW-50: an element with no known colour falls back to the pixel (" + own[2] + ")");
+    ok(own.length === 3, "markColors: all three dots drawn when zoomed in");
+    ok(own[0] === "rgb(0,114,178)", "a dot takes its own palette colour (" + own[0] + ")");
+    ok(/^rgba\(47,72,88,0\.50/.test(own[1]), "a palette alpha is kept (" + own[1] + ")");
+    ok(own[2] === "rgb(0,158,115)", "an element with no known colour falls back to the pixel (" + own[2] + ")");
     // an rle column, and one that doesn't fit the element count, is ignored
     mountFB({ pal: "#d55e00ff", idx: { type: "u8", n: 3, rle: { values: [1], lengths: [3] } } });
-    ok(fills().every((s) => s === "rgb(213,94,0)"), "VW-50: an rle-coded index with a one-colour palette");
+    ok(fills().every((s) => s === "rgb(213,94,0)"), "an rle-coded index with a one-colour palette");
     mountFB({ pal: ["#d55e00ff"], idx: { type: "u8", n: 2, rle: { values: [1], lengths: [2] } } });
-    ok(fills().every((s) => s === "rgb(0,158,115)"), "VW-50: a colour index of the wrong length is ignored");
+    ok(fills().every((s) => s === "rgb(0,158,115)"), "a colour index of the wrong length is ignored");
   } finally {
     proto.getContext = origGC;
     global.Image = origImage;
   }
 }
 
-// VW-58: above max_marks the fallback dots take each mark's own marker from
+// Above max_marks the fallback dots take each mark's own marker from
 // `markColors.shape` (1 + vellum's shape code, 0 = no point: a round dot), at
 // the same radius; without it every dot is round, as before.
 {
@@ -831,30 +833,30 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   try {
     mountSh({ pal: pal, idx: idx });
     ok(ops.length === 4 && ops.every((o) => o.op === "fill" && o.arcs === 1 && o.pts.length === 0),
-      "VW-58: without shapes every fallback dot is a round dot (as before)");
+      "without shapes every fallback dot is a round dot (as before)");
     const rRound = ops[0].r;
     // p1 square (1 + 1), p2 triangle (1 + 2), p3 plus (1 + 4), p4 no point (0)
     mountSh({ pal: pal, idx: idx, shape: { type: "u8", n: 4, data: Buffer.from([2, 3, 5, 0]).toString("base64") } });
     const [sq, tri, plus, dot] = ops;
-    ok(ops.length === 4, "VW-58: all four dots drawn (" + ops.length + ")");
+    ok(ops.length === 4, "all four dots drawn (" + ops.length + ")");
     ok(sq.op === "fill" && sq.arcs === 0 && sq.pts.length === 4 && sq.closed && sq.style === "rgb(0,114,178)",
-      "VW-58: a square mark is a filled square in its own colour");
+      "a square mark is a filled square in its own colour");
     const half = (o) => (Math.max(...o.pts.map((p) => p[0])) - Math.min(...o.pts.map((p) => p[0]))) / 2;
-    ok(Math.abs(half(sq) - rRound) < 1e-6, "VW-58: the square has the round dot's radius (" + half(sq) + " vs " + rRound + ")");
-    ok(tri.op === "fill" && tri.pts.length === 3 && tri.closed && tri.style === "rgb(213,94,0)", "VW-58: a triangle mark is a filled triangle");
+    ok(Math.abs(half(sq) - rRound) < 1e-6, "the square has the round dot's radius (" + half(sq) + " vs " + rRound + ")");
+    ok(tri.op === "fill" && tri.pts.length === 3 && tri.closed && tri.style === "rgb(213,94,0)", "a triangle mark is a filled triangle");
     ok(plus.op === "stroke" && plus.pts.length === 4 && plus.style === "rgb(0,114,178)" && plus.lw >= 1,
-      "VW-58: a plus is stroked, not filled (" + plus.op + ")");
-    ok(dot.op === "fill" && dot.arcs === 1, "VW-58: a row with no point keeps the round dot");
+      "a plus is stroked, not filled (" + plus.op + ")");
+    ok(dot.op === "fill" && dot.arcs === 1, "a row with no point keeps the round dot");
     // a shape column of the wrong length is ignored
     mountSh({ pal: pal, idx: idx, shape: { type: "u8", n: 3, data: Buffer.from([2, 2, 2]).toString("base64") } });
-    ok(ops.every((o) => o.arcs === 1), "VW-58: a shape column of the wrong length is ignored");
+    ok(ops.every((o) => o.arcs === 1), "a shape column of the wrong length is ignored");
   } finally {
     proto.getContext = origGC;
     global.Image = origImage;
   }
 }
 
-// VW-63: a hollow mark (transparent fill) is a stroked dot in the fallback
+// A hollow mark (transparent fill) is a stroked dot in the fallback
 // dots, drawn even where its centre pixel is transparent; filled marks stay
 // filled.
 {
@@ -901,23 +903,23 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
   const hollow = { type: "u8", n: 3, data: Buffer.from([1, 0, 1]).toString("base64") };
   try {
     mountH({ pal: pal, idx: idx });
-    ok(ops.length === 3 && ops.every((o) => o.op === "fill"), "VW-63: without hollow flags every dot is filled (as before)");
+    ok(ops.length === 3 && ops.every((o) => o.op === "fill"), "without hollow flags every dot is filled (as before)");
     // p1 an open circle, p2 filled, p3 an open square (1 + 1)
     mountH({ pal: pal, idx: idx, hollow: hollow, shape: { type: "u8", n: 3, data: Buffer.from([0, 0, 2]).toString("base64") } });
-    ok(ops.length === 3, "VW-63: all three dots drawn (" + ops.length + ")");
+    ok(ops.length === 3, "all three dots drawn (" + ops.length + ")");
     ok(ops[0].op === "stroke" && ops[0].arcs === 1 && ops[0].style === "rgb(0,114,178)" && ops[0].lw >= 1,
-      "VW-63: a hollow circle is stroked in its colour, not filled (" + ops[0].op + ")");
-    ok(ops[1].op === "fill" && ops[1].style === "rgb(213,94,0)", "VW-63: a filled mark stays filled");
-    ok(ops[2].op === "stroke" && ops[2].pts.length === 4, "VW-63: a hollow square is a stroked square");
+      "a hollow circle is stroked in its colour, not filled (" + ops[0].op + ")");
+    ok(ops[1].op === "fill" && ops[1].style === "rgb(213,94,0)", "a filled mark stays filled");
+    ok(ops[2].op === "stroke" && ops[2].pts.length === 4, "a hollow square is a stroked square");
     // a transparent centre pixel: the hollow marks still draw, the filled one does not
     alpha = 0;
     mountH({ pal: pal, idx: idx, hollow: hollow });
     ok(ops.length === 2 && ops.every((o) => o.op === "stroke"),
-      "VW-63: hollow marks draw over a transparent centre pixel; a filled one there is background (" + ops.length + ")");
+      "hollow marks draw over a transparent centre pixel; a filled one there is background (" + ops.length + ")");
     alpha = 255;
     // a hollow column of the wrong length is ignored
     mountH({ pal: pal, idx: idx, hollow: { type: "u8", n: 2, data: Buffer.from([1, 1]).toString("base64") } });
-    ok(ops.every((o) => o.op === "fill"), "VW-63: a hollow column of the wrong length is ignored");
+    ok(ops.every((o) => o.op === "fill"), "a hollow column of the wrong length is ignored");
   } finally {
     proto.getContext = origGC;
     global.Image = origImage;

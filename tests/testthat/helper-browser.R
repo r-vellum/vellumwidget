@@ -1,6 +1,7 @@
-# Real-browser checks (headless Chrome through chromote). They catch what jsdom
-# cannot: paint order and layout. Local only -- skipped on CRAN, on CI, and
-# wherever chromote or a Chrome binary is missing.
+# Helpers for the real-browser checks (test-browser-*.R), which run headless
+# Chrome through chromote. They catch what jsdom cannot: paint order and
+# layout. Local only -- skipped on CRAN, on CI, and wherever chromote or a
+# Chrome binary is missing.
 
 skip_browser <- function() {
   skip_on_cran()

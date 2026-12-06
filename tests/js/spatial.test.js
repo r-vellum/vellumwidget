@@ -1,3 +1,4 @@
+// The spatial index: nearest marks and brushes at scale (srcts/spatial.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
 
@@ -27,7 +28,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "large-N: brushKeys selects the overlapping marks and excludes far ones");
 }
 
-// ============ Phase 2: spatial index (nearest / brush) ============
+// ============ spatial index (nearest / brush) ============
 // The runtime hit-tests hover (nearest) and brush against a Flatbush index instead
 // of an O(n) scan. jsdom has no layout (client->user mapping is degenerate), so we
 // drive the index-backed functions directly via the instance `_test` seam with

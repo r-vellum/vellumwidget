@@ -1,4 +1,4 @@
-# R-13: the grouped option helpers and the soft-deprecated flat arguments.
+# The grouped option helpers and the soft-deprecated flat arguments.
 
 .opt_scene <- function() {
   vellum::vl_scene(2, 2, dpi = 100) |>

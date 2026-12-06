@@ -1,3 +1,5 @@
+// Server -> client calls through vellumwidget_proxy()
+// (srcts/features/proxy.ts).
 "use strict";
 const { ok, window, document, HTMLWidgets, widgetDef, T, svg2paths, finish } = require("./harness");
 
@@ -82,7 +84,7 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, svg2paths, finish } = r
   ok(!dThrew, "dispatchProxyCall: a null / id-less message is a safe no-op");
 }
 
-// The proxy finds its widget by an escaped id selector (VW-7): Shiny module ids
+// The proxy finds its widget by an escaped id selector: Shiny module ids
 // carry "." or ":"; a bare "#"+id selector would miss them (or throw).
 {
   const P = T.cssEscapePolyfill;

@@ -1,4 +1,7 @@
-test_that("VW-93: a value label passes hover to its bar and never shows its key", {
+# Real-browser checks of labels: hover passes through tip-less labels, and
+# screen readers read their text. Helpers in helper-browser.R.
+
+test_that("a value label passes hover to its bar and never shows its key", {
   skip_browser()
   d <- data.frame(x = c("a", "b", "c"), y = c(3, 5, 4))
   p <- vellumplot::vplot(d) |>
@@ -69,7 +72,7 @@ test_that("VW-93: a value label passes hover to its bar and never shows its key"
   }
 })
 
-test_that("VW-96: a label box without a tooltip passes hover to its bar and never shows its key", {
+test_that("a label box without a tooltip passes hover to its bar and never shows its key", {
   skip_browser()
   for (mode in c("svg", "raster")) {
     w <- as_widget(
@@ -105,7 +108,7 @@ test_that("VW-96: a label box without a tooltip passes hover to its bar and neve
   }
 })
 
-test_that("VW-95: screen readers read a tip-less label's text, never its key", {
+test_that("screen readers read a tip-less label's text, never its key", {
   skip_browser()
   w <- as_widget(tipless_label_plot(), elementId = "w1")
   b <- open_widget(w)
@@ -128,7 +131,7 @@ test_that("VW-95: screen readers read a tip-less label's text, never its key", {
   expect_false(any(grepl("p1-1:l[2-5]:", texts)))
   expect_true(all(c("Lb", "Tb", "5") %in% texts))
   # Enter on a focused tip-less label selects what a click on it selects:
-  # the bar beneath the value label, the label itself over nothing (VW-97)
+  # the bar beneath the value label, the label itself over nothing
   enter <- function(key) {
     jsonlite::fromJSON(ev(sprintf(
       "(function(){var w=document.querySelector('#w1'),n=w.querySelector('svg [data-key=\"%s\"]');n.focus();w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));var s=JSON.stringify(HTMLWidgets.find('#w1')._test.selectedKeys());w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return s})()",
@@ -140,7 +143,7 @@ test_that("VW-95: screen readers read a tip-less label's text, never its key", {
   expect_identical(enter("p1-1:l5:2"), "p1-1:l5:2")
 })
 
-test_that("VW-95: a widget drawn while hidden still names its label boxes", {
+test_that("a widget drawn while hidden still names its label boxes", {
   skip_browser()
   w <- as_widget(tipless_label_plot(), elementId = "w1")
   w <- htmlwidgets::prependContent(
@@ -164,7 +167,7 @@ test_that("VW-95: a widget drawn while hidden still names its label boxes", {
   expect_identical(name("p1-1:l5:2"), "Tb")
 })
 
-test_that("VW-97: a click on a tip-less label selects the bar beneath it", {
+test_that("a click on a tip-less label selects the bar beneath it", {
   skip_browser()
   for (mode in c("svg", "raster")) {
     w <- as_widget(
@@ -205,7 +208,7 @@ test_that("VW-97: a click on a tip-less label selects the bar beneath it", {
   }
 })
 
-test_that("VW-99: a hover lookup pending at pointerleave does not hover after it", {
+test_that("a hover lookup pending at pointerleave does not hover after it", {
   skip_browser()
   for (mode in c("svg", "raster")) {
     w <- as_widget(
@@ -238,7 +241,7 @@ test_that("VW-99: a hover lookup pending at pointerleave does not hover after it
   }
 })
 
-test_that("VW-101: screen readers and the data table never read a made-up key", {
+test_that("screen readers and the data table never read a made-up key", {
   skip_browser()
   d <- data.frame(x = c("a", "b", "c"), y = c(3, 5, 4), g = c("u", "v", "u"))
   p <- vellumplot::vplot(d) |>

@@ -1,3 +1,5 @@
+// Element-table ingestion: keyed statistical marks, the columnar and compact
+// encodings, bbox columns (srcts/elements.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
 
@@ -100,7 +102,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   );
 }
 
-// ============ columnar payload ingestion (Phase 1 wire format) ============
+// ============ columnar payload ingestion (the wire format) ============
 // R now ships `elements` as a columnar object (one array per field) instead of an
 // array of per-element records — far cheaper to serialise at large N. The runtime
 // decodes it back to the same ElemMeta[] via normalizeElements(); a legacy record
@@ -130,7 +132,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(T2.brushKeys(many, { x0: -1, y0: -1, x1: 6, y1: 6 }).length === 1,
     "columnar: expanded elements carry usable bboxes for hit-testing");
 
-  // VW-13 compact encoding (raster mode): dictionary {levels, codes} + sparse {at, v}.
+  // The compact encoding (raster mode): dictionary {levels, codes} + sparse {at, v}.
   const enc = T2.normalizeElements({
     key: ["a", "b", "c", "d"],
     x0: [0, 10, 20, 30], y0: [0, 0, 0, 0], x1: [5, 15, 25, 35], y1: [5, 5, 5, 5],
@@ -170,7 +172,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "columnar: renderValue ingests the columnar payload end-to-end (hover tooltip works)");
 }
 
-// ============ VW-38: compact tooltip columns (typed dictionary codes, templates) ============
+// ============ compact tooltip columns (typed dictionary codes, templates) ============
 {
   const T3 = window.__vellumwidgetTest;
   // bit-pack values LSB first, as R's `.uint_column(pack = TRUE)` does
@@ -181,13 +183,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     return Buffer.from(bytes).toString("base64");
   };
   const xs = [0, 3, 5, 7, 1, 2, 6, 4, 0, 7];
-  ok(Array.from(T3.dlColumn({ type: "u8", n: 10, bits: 3, data: pack(xs, 3) })).join() === xs.join(), "VW-38: a bit-packed column decodes");
+  ok(Array.from(T3.dlColumn({ type: "u8", n: 10, bits: 3, data: pack(xs, 3) })).join() === xs.join(), "a bit-packed column decodes");
   const big = [0, 1800, 77, 1024, 2047];
-  ok(Array.from(T3.dlColumn({ type: "u16", n: 5, bits: 11, data: pack(big, 11) })).join() === big.join(), "VW-38: 11-bit codes decode");
+  ok(Array.from(T3.dlColumn({ type: "u16", n: 5, bits: 11, data: pack(big, 11) })).join() === big.join(), "11-bit codes decode");
   // dictionary with typed codes (code + 1, 0 = none)
   const lv = ["north", "<b>south</b>", "日本 é"];
   const dict = T3.normalizeElements({ key: ["a", "b", "c", "d", "e"], tooltip: { levels: lv, cb: { type: "u8", n: 5, bits: 2, data: pack([1, 0, 3, 2, 3], 2) } } });
-  ok(dict.map((e) => (e.tooltip === undefined ? "-" : e.tooltip)).join("|") === "north|-|日本 é|<b>south</b>|日本 é", "VW-38: typed dictionary codes decode (0 = none)");
+  ok(dict.map((e) => (e.tooltip === undefined ? "-" : e.tooltip)).join("|") === "north|-|日本 é|<b>south</b>|日本 é", "typed dictionary codes decode (0 = none)");
   // template: "key" stream (the key's trailing integer, as text), deltas and values
   const keys = ["p1-1:l2:7", "p1-1:l2:12", "legend:a", "p1-1:l2:0", "p1-1:l2:1005"];
   const tc = { type: "u8", n: 5, data: Buffer.from([1, 2, 0, 1, 3]).toString("base64") };
@@ -195,29 +197,29 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     key: keys,
     tooltip: { tpl: [["<b>pt ", "</b> of ", ""], ["x=", ".", " é"], "plain"], tc: tc, tn: ["key", { d: [40, -38, 3] }] }
   }).map((e) => (e.tooltip === undefined ? "-" : e.tooltip));
-  ok(tpl.join("|") === "<b>pt 7</b> of 40|x=12.2 é|-|<b>pt 0</b> of 5|plain", "VW-38: a template column pastes parts, key integers and number streams back");
+  ok(tpl.join("|") === "<b>pt 7</b> of 40|x=12.2 é|-|<b>pt 0</b> of 5|plain", "a template column pastes parts, key integers and number streams back");
   const tv = T3.normalizeElements({ key: ["1", "2"], tooltip: { tpl: [["n", ""]], tc: { type: "u8", n: 2, const: 1 }, tn: { v: [9, 1000000000] } } });
-  ok(tv[0].tooltip === "n9" && tv[1].tooltip === "n1000000000", "VW-38: a value stream (auto-unboxed list) decodes");
-  // VW-40: zero-padded runs carry their width, one for all or one per value
+  ok(tv[0].tooltip === "n9" && tv[1].tooltip === "n1000000000", "a value stream (auto-unboxed list) decodes");
+  // Zero-padded runs carry their width, one for all or one per value
   const tw = T3.normalizeElements({ key: ["1", "2", "3"], tooltip: { tpl: [["id ", " / ", ".", ""]], tc: { type: "u8", n: 3, const: 1 },
     tn: [{ d: [42, 1, 958], w: 5 }, { v: [0, 0, 12] }, { v: [5, 50, 0], w: { type: "u8", n: 3, data: Buffer.from([2, 2, 3]).toString("base64") } }] } });
   ok(tw.map((e) => e.tooltip).join("|") === "id 00042 / 0.05|id 00043 / 0.50|id 01001 / 12.000",
-    "VW-40: template numbers are zero-padded to their width (fixed or per value)");
+    "template numbers are zero-padded to their width (fixed or per value)");
   const tb = T3.normalizeElements({ key: ["1", "2", "3", "4"], tooltip: { tpl: [["t = ", ".", " s"]], tc: { type: "u8", n: 4, const: 1 },
     tn: [{ db: { type: "u8", n: 4, rle: { values: [0], lengths: [4] } }, dx: [3], dv: [12] },
          { vb: { type: "u8", n: 4, bits: 7, data: pack([5, 10, 95, 0], 7) }, w: 2 }] } });
   ok(tb.map((e) => e.tooltip).join("|") === "t = 0.05 s|t = 0.10 s|t = 0.95 s|t = 12.00 s",
-    "VW-40: binary difference and value streams decode");
+    "binary difference and value streams decode");
   const tk = T3.normalizeElements({ key: ["p:7", "p:12", "legend:a", "p:1234567"], tooltip: { tpl: [["id ", ""], "x"], tc: { type: "u8", n: 4, data: Buffer.from([1, 1, 2, 1]).toString("base64") },
     tn: { key: 1, w: { type: "u8", n: 3, data: Buffer.from([5, 3, 7]).toString("base64") } } } });
-  ok(tk.map((e) => e.tooltip).join("|") === "id 00007|id 012|x|id 1234567", "VW-40: a zero-padded key stream pads each key integer");
-  // VW-40: binary key differences: a bit-packed column with exceptions at dx
+  ok(tk.map((e) => e.tooltip).join("|") === "id 00007|id 012|x|id 1234567", "a zero-padded key stream pads each key integer");
+  // Binary key differences: a bit-packed column with exceptions at dx
   const kd = T3.decodeKeys({ db: { type: "u8", n: 6, bits: 3, data: pack([5, 2, 0, 1, 7, 0], 3) }, dx: [2, 5], dv: [-6, 1000000000000],
     at: [3], v: ["legend:a"] });
-  ok(kd.join(",") === "5,7,1,legend:a,2,9,1000000000009", "VW-40: binary key differences decode, exceptions (negative, huge) included");
+  ok(kd.join(",") === "5,7,1,legend:a,2,9,1000000000009", "binary key differences decode, exceptions (negative, huge) included");
   const kr = T3.decodeKeys({ db: { type: "u8", n: 4, rle: { values: [1], lengths: [4] } }, dx: [], dv: [], at: [], v: [],
     pre: { levels: "p1-1:l2:", rv: 0, rl: 4 } });
-  ok(kr.join(",") === "p1-1:l2:1,p1-1:l2:2,p1-1:l2:3,p1-1:l2:4", "VW-40: a run-length key column with a prefix decodes");
+  ok(kr.join(",") === "p1-1:l2:1,p1-1:l2:2,p1-1:l2:3,p1-1:l2:4", "a run-length key column with a prefix decodes");
   // hover in raster mode shows the template tooltip byte for byte
   const N = 12, key = [], x0 = [], y0 = [], x1 = [], y1 = [];
   for (let i = 0; i < N; i++) { key.push("k" + i); x0.push(i * 10); y0.push(0); x1.push(i * 10 + 4); y1.push(4); }
@@ -233,10 +235,10 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   fireOn(eT.querySelector("svg"), "pointermove", eT.querySelector("image"));
   const tipT = eT.querySelector(".vellumwidget-tip");
   ok(tipT.classList.contains("vellumwidget-show") && tipT.innerHTML === "<b>pt 0</b><br>café 😀",
-    "VW-38: hovering a raster mark shows its template tooltip unchanged");
+    "hovering a raster mark shows its template tooltip unchanged");
 }
 
-// ============ the integer bbox (VW-43) and sparse bbox columns ============
+// ============ the integer bbox and sparse bbox columns ============
 {
   const T = window.__vellumwidgetTest;
   const b64 = (a) => Buffer.from(a).toString("base64");

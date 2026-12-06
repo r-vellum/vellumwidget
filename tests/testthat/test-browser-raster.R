@@ -1,4 +1,7 @@
-test_that("VW-13: a raster widget decodes the compact index (click selects a point)", {
+# Real-browser checks of raster mode: the canvas tiers, display list, flagged
+# runs, export and WebGL. Helpers in helper-browser.R.
+
+test_that("a raster widget decodes the compact index (click selects a point)", {
   skip_browser()
   set.seed(1)
   n <- 25000L
@@ -48,7 +51,7 @@ test_that("VW-13: a raster widget decodes the compact index (click selects a poi
   expect_identical(rings, 1L)
 })
 
-test_that("VW-14: a split-render raster widget zooms by axis and re-ticks", {
+test_that("a split-render raster widget zooms by axis and re-ticks", {
   skip_browser()
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(1)
@@ -94,7 +97,7 @@ test_that("VW-14: a split-render raster widget zooms by axis and re-ticks", {
   expect_gt(white_share(b, r), 0.0005)
 })
 
-test_that("VW-15: the zoomed canvas draws each mark's own colour from the display list", {
+test_that("the zoomed canvas draws each mark's own colour from the display list", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -163,7 +166,7 @@ test_that("VW-15: the zoomed canvas draws each mark's own colour from the displa
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
 })
 
-test_that("VW-15: with many marks in view the exact redraw waits for the zoom to settle", {
+test_that("with many marks in view the exact redraw waits for the zoom to settle", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -172,7 +175,7 @@ test_that("VW-15: with many marks in view the exact redraw waits for the zoom to
   set.seed(5)
   n <- 80000L
   df <- data.frame(x = runif(n), y = runif(n), id = seq_len(n))
-  # the 2D canvas path (WebGL draws these live, F-25)
+  # the 2D canvas path (WebGL draws these live)
   w <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id) |>
     as_widget(elementId = "w1", render = render_options(webgl = "never"))
@@ -200,7 +203,7 @@ test_that("VW-15: with many marks in view the exact redraw waits for the zoom to
   expect_true(ev("!!document.querySelector('svg.vellumwidget-marks-off')"))
 })
 
-test_that("VW-16: zooming in far enough materialises keyed SVG nodes (detail tier)", {
+test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -297,7 +300,7 @@ test_that("VW-16: zooming in far enough materialises keyed SVG nodes (detail tie
   )
 })
 
-test_that("VW-22: a condition and filter_by() show in the overview and mid tiers", {
+test_that("a condition and filter_by() show in the overview and mid tiers", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -403,7 +406,7 @@ test_that("VW-22: a condition and filter_by() show in the overview and mid tiers
   expect_identical(right, 0L)
 })
 
-test_that("VW-46: a per-row if_false paints non-members in the raster tiers", {
+test_that("a per-row if_false paints non-members in the raster tiers", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -466,7 +469,7 @@ test_that("VW-46: a per-row if_false paints non-members in the raster tiers", {
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
 })
 
-test_that("VW-21: a reference line added after the points is drawn over them", {
+test_that("a reference line added after the points is drawn over them", {
   skip_browser()
   skip_if_not(.paint_order_supported(), "vellum without the paint-order split")
   set.seed(7)
@@ -562,7 +565,7 @@ test_that("VW-21: a reference line added after the points is drawn over them", {
   expect_gt(best, 0.95)
 })
 
-test_that("VW-25: the toolbar export draws the marks as shown (condition, zoom)", {
+test_that("the toolbar export draws the marks as shown (condition, zoom)", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -632,7 +635,7 @@ test_that("VW-25: the toolbar export draws the marks as shown (condition, zoom)"
   expect_gt(grey_share(img, 0.5, 0.95), 0.4)
 })
 
-test_that("VW-23: gradient bars (display list v2) reach the detail tier", {
+test_that("gradient bars (display list v2) reach the detail tier", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_v2_supported(),
@@ -673,7 +676,7 @@ test_that("VW-23: gradient bars (display list v2) reach the detail tier", {
   expect_gt(mean(img[,, 1] > 0.8 & img[,, 3] < 0.4), 0.05) # gold-ish
 })
 
-test_that("VW-30: flagged marks are composited in paint order in the mid and detail tiers", {
+test_that("flagged marks are composited in paint order in the mid and detail tiers", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -744,7 +747,7 @@ test_that("VW-30: flagged marks are composited in paint order in the mid and det
   }
 })
 
-test_that("VW-34: a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
+test_that("a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -780,11 +783,11 @@ test_that("VW-34: a run spanning a pan-group panel and a root panel is drawn onc
   hosts <- ev(
     "Array.from(document.querySelectorAll('use.vellumwidget-detail-run')).map(function(u){return (u.closest('[data-vellum-pan]') ? 'pan' : 'root') + (u.hasAttribute('clip-path') ? '+clip' : '')}).sort().join(',')"
   )
-  # (the pan group's <use> is clipped to its panel's own area, VW-36)
+  # (the pan group's <use> is clipped to its panel's own area)
   expect_identical(hosts, "pan+clip,root+clip")
 })
 
-test_that("VW-33: a filter hides a flagged mark in the mid and detail tiers and the export", {
+test_that("a filter hides a flagged mark in the mid and detail tiers and the export", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -863,7 +866,7 @@ test_that("VW-33: a filter hides a flagged mark in the mid and detail tiers and 
   }
 })
 
-test_that("VW-32: a blend-mode run blends with the furniture and marks beneath it", {
+test_that("a blend-mode run blends with the furniture and marks beneath it", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -939,7 +942,7 @@ test_that("VW-32: a blend-mode run blends with the furniture and marks beneath i
   }
 })
 
-test_that("VW-38: a raster widget's hover tooltip is the plot's tooltip, byte for byte", {
+test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte", {
   skip_browser()
   set.seed(1)
   n <- 25000L
@@ -975,7 +978,7 @@ test_that("VW-38: a raster widget's hover tooltip is the plot's tooltip, byte fo
   expect_identical(html, df$tip[as.integer(el$key[i])])
 })
 
-test_that("VW-36: a facet panned past its own data shows none of its neighbour's marks", {
+test_that("a facet panned past its own data shows none of its neighbour's marks", {
   skip_browser()
   skip_if_not(.split_render_supported(), "vellum without the split render")
   # red points in panel B only; panel A is panned onto B's scene region, so
@@ -1056,7 +1059,7 @@ test_that("VW-36: a facet panned past its own data shows none of its neighbour's
   }
 })
 
-test_that("VW-35: flagged text keeps its pixel size under axis zoom in the mid and detail tiers", {
+test_that("flagged text keeps its pixel size under axis zoom in the mid and detail tiers", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -1130,7 +1133,7 @@ test_that("VW-35: flagged text keeps its pixel size under axis zoom in the mid a
   }
 })
 
-test_that("VW-37: a state on one flagged label leaves the other labels' pixels as they were", {
+test_that("a state on one flagged label leaves the other labels' pixels as they were", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
@@ -1198,7 +1201,7 @@ test_that("VW-37: a state on one flagged label leaves the other labels' pixels a
   expect_gt(sum(apply(abs(a - f), c(1, 2), max) > 0.3), 100)
 })
 
-test_that("F-25: WebGL draws a big display list live, and falls back to the canvas", {
+test_that("WebGL draws a big display list live, and falls back to the canvas", {
   skip_browser()
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -1262,7 +1265,7 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
     )
   }
   a <- run(as_widget(p, elementId = "w1"))
-  # GL draws the shallow zoom at once, where the canvas waits (VW-15) ...
+  # GL draws the shallow zoom at once, where the canvas waits ...
   expect_identical(a$now, "block")
   expect_true(a$gl$on)
   expect_null(a$gl$why)
@@ -1279,7 +1282,7 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
   differ <- mean(apply(abs(a$img[,, 1:3] - c$img[,, 1:3]), c(1, 2), max) > 0.12)
   expect_lt(differ, 0.03)
 
-  # keyed lines (paths, F-29) are drawn by WebGL too, matching the canvas
+  # keyed lines (paths) are drawn by WebGL too, matching the canvas
   small <- data.frame(
     x = sort(runif(400)),
     y = runif(400),
@@ -1326,7 +1329,7 @@ test_that("F-25: WebGL draws a big display list live, and falls back to the canv
   )
   expect_lt(differ2, 0.05)
   # filled polygons with holes and a translucent path crossing itself: holes
-  # stay empty, and the crossing is covered once (review of #125)
+  # stay empty, and the crossing is covered once (#125)
   sq <- function(cx, cy, r) {
     data.frame(x = cx + c(-r, r, r, -r), y = cy + c(-r, -r, r, r))
   }

@@ -1,7 +1,7 @@
-# as_widget() argument validation (VW-6): every argument is checked up front and
+# as_widget() argument validation: every argument is checked up front and
 # a bad value fails with a cli error naming the argument, instead of crashing
-# deep inside the build or shipping NA / arrays to the runtime. Since R-13 the
-# grouped settings are validated by their option helpers.
+# deep inside the build or shipping NA / arrays to the runtime. Grouped
+# settings are validated by their option helpers.
 
 .val_scene <- function() {
   vellum::vl_scene(2, 2, dpi = 100) |>

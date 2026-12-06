@@ -1,3 +1,5 @@
+// Interval selections: select_interval() brushes in data space, across facets
+// and cells (srcts/features/interval.ts).
 "use strict";
 const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, svg2paths, finish } = require("./harness");
 
@@ -116,7 +118,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   ok(!q("1").style.fill && iI._test.intervalBand() === null && Object.keys(iI._test.intervals()).length === 0,
     "interval: clearing the brush empties the selection, restores colours, removes the band");
 }
-// VW-83: an interval brush over two facets resolves each panel's part through
+// An interval brush over two facets resolves each panel's part through
 // that panel's own scale; one inside a single panel keeps the top-level range.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
@@ -147,23 +149,23 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   // px 150..450: facet 1 data 5..10, facet 2 data 100..150
   const r2 = iF._test.brushInterval({ x0: 150, y0: 50, x1: 450, y1: 150 });
   ok(r2 && JSON.stringify(r2.keys.slice().sort()) === '["l9","r120"]',
-    "VW-83 interval: members come from each facet's own range (not facet 1's scale stretched to 450 px)");
+    "interval: members come from each facet's own range (not facet 1's scale stretched to 450 px)");
   ok(r2.fields.interval === undefined && r2.fields.intervals.length === 2 &&
     r2.fields.intervals[0].panel === "panel-1-1" && JSON.stringify(r2.fields.intervals[0].x) === "[5,10]" &&
     r2.fields.intervals[1].panel === "panel-1-2" && JSON.stringify(r2.fields.intervals[1].x) === "[100,150]",
-    "VW-83 interval: a brush across facets reports one range per panel and no top-level interval");
+    "interval: a brush across facets reports one range per panel and no top-level interval");
   const bandF = iF._test.intervalBands();
   ok(bandF.length === 2 && bandF[0].x === 150 && bandF[0].w === 130 && bandF[0].h === 280 &&
     bandF[1].x === 320 && bandF[1].w === 130 && bandF[1].h === 280,
-    "VW-83 interval: the band is drawn in each facet, locked to it (" + JSON.stringify(bandF) + ")");
+    "interval: the band is drawn in each facet, locked to it (" + JSON.stringify(bandF) + ")");
   const r1 = iF._test.brushInterval({ x0: 450, y0: 50, x1: 600, y1: 150 }); // facet 2 + margin
   ok(r1 && JSON.stringify(r1.keys) === '["r190"]' && JSON.stringify(r1.fields.interval.x) === "[150,200]" &&
     r1.fields.intervals.length === 1 && iF._test.intervals().br.range.panel === "panel-1-2",
-    "VW-83 interval: a brush touching one facet keeps the top-level range, clipped to it");
+    "interval: a brush touching one facet keeps the top-level range, clipped to it");
   const r0 = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 }); // the gap
   ok(r0 && r0.keys.length === 0 && r0.fields.interval === undefined && r0.fields.intervals === undefined,
-    "VW-83 interval: a brush in the gap selects nothing and carries no range");
-  // VW-86: a brush wholly in the gap clears: no active (empty) selection, no
+    "interval: a brush in the gap selects nothing and carries no range");
+  // A brush wholly in the gap clears: no active (empty) selection, no
   // band, and `_brush` turns NULL
   const calls86 = [];
   elF.id = "vw86";
@@ -174,13 +176,13 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   const r0b = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
   ok(r0b && r0b.cleared === true && Object.keys(iF._test.intervals()).length === 0 &&
     iF._test.intervalBands().length === 0 && iF._test.selectedKeys().length === 0,
-    "VW-86: a brush in the gap clears the selection and draws no band (" + JSON.stringify(iF._test.intervals()) + ")");
+    "a brush in the gap clears the selection and draws no band (" + JSON.stringify(iF._test.intervals()) + ")");
   const nb = calls86.filter((c) => c.id === "vw86_brush");
-  ok(nb.length === 1 && nb[0].v === null, "VW-86: a gap brush sets _brush to NULL (" + JSON.stringify(nb) + ")");
+  ok(nb.length === 1 && nb[0].v === null, "a gap brush sets _brush to NULL (" + JSON.stringify(nb) + ")");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
 }
-// VW-86: a mark drawn outside every panel (a polar cell beside cartesian ones)
+// A mark drawn outside every panel (a polar cell beside cartesian ones)
 // is still brushed by pixels in the space between the panels.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
@@ -206,9 +208,9 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   });
   const rg = iG._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
   ok(rg && !rg.cleared && JSON.stringify(rg.keys) === '["free"]',
-    "VW-86: a mark outside every panel is still brushed in the gap (" + JSON.stringify(rg && rg.keys) + ")");
+    "a mark outside every panel is still brushed in the gap (" + JSON.stringify(rg && rg.keys) + ")");
 }
-// VW-83 / VW-82: a brush owned by an inset never reaches the base hidden under
+// A brush owned by an inset never reaches the base hidden under
 // it; a selection the inset doesn't register is left alone.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
@@ -241,19 +243,19 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   const inBox = { x0: 405, y0: 25, x1: 555, y1: 135 };
   const iA = mountInset(["cell-1"]); // (a) the selection lives on the base only
   ok(iA._test.brushInterval(inBox) === null && !iA._test.intervals().s,
-    "VW-83/VW-82: a brush inside the inset leaves a base-only selection alone");
+    "a brush inside the inset leaves a base-only selection alone");
   const fA = iA._test.brushDataFields(inBox);
   ok(fA.panel === "cell-1-inset-1-panel-1-1" && fA.panels.length === 1,
-    "VW-83/VW-82: the inset owns the brush; the occluded base is not listed");
+    "the inset owns the brush; the occluded base is not listed");
   ok(JSON.stringify(iA._test.plainBrushKeys(inBox)) === '["cell-1:inset-1:i1"]',
-    "VW-83/VW-82: a plain brush inside the inset skips the base mark hidden under it");
+    "a plain brush inside the inset skips the base mark hidden under it");
   const iB = mountInset(["cell-1", "cell-1:inset-1"]); // (b) shared by base and inset
   const rB = iB._test.brushInterval(inBox);
   ok(rB && JSON.stringify(rB.keys) === '["cell-1:inset-1:i1"]' && rB.fields.interval && rB.fields.intervals.length === 1 &&
     rB.fields.intervals[0].panel === "cell-1-inset-1-panel-1-1",
-    "VW-83/VW-82: a shared selection takes the inset's range only; the base mark under the inset is not a member");
+    "a shared selection takes the inset's range only; the base mark under the inset is not a member");
 }
-// VW-83: shared brush -> each panel's range picks only its own marks; owned
+// Shared brush -> each panel's range picks only its own marks; owned
 // brush -> by value across panels. `interval` follows the top-level `panel`.
 // bind_scale's source is the largest part, the first drawn on a tie.
 {
@@ -285,20 +287,20 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   // facet 1 px 202..280 -> 7..10; facet 2 px 320..398 -> 0..3: equal parts
   const rS = iS._test.brushInterval({ x0: 202, y0: 50, x1: 398, y1: 150 });
   ok(rS && JSON.stringify(rS.keys.slice().sort()) === '["a8","b2"]',
-    "VW-83: a shared brush applies each facet's range to that facet's marks only (not a2 / b8 by value)");
+    "a shared brush applies each facet's range to that facet's marks only (not a2 / b8 by value)");
   ok(rS.fields.interval === undefined && iS._test.brushDataFields({ x0: 202, y0: 50, x1: 398, y1: 150 }).panel === undefined,
-    "VW-83: with no owner neither `interval` nor `panel` is given");
+    "with no owner neither `interval` nor `panel` is given");
   ok(iS._test.intervals().br.range.panel === "panel-1-1",
-    "VW-83: bind source on a tie is the first drawn panel");
+    "bind source on a tie is the first drawn panel");
   iS._test.brushInterval({ x0: 250, y0: 50, x1: 450, y1: 150 }); // 30 px in facet 1, 130 in facet 2
   ok(iS._test.intervals().br.range.panel === "panel-1-2",
-    "VW-83: bind source is the panel holding most of the brush");
+    "bind source is the panel holding most of the brush");
   // owned brush: facet 2 px 320..398 -> 0..3, by value across both facets
   const rO = iS._test.brushInterval({ x0: 320, y0: 50, x1: 398, y1: 150 });
   ok(rO && JSON.stringify(rO.keys.slice().sort()) === '["a2","b2"]' && JSON.stringify(rO.fields.interval.x) === "[0,3]",
-    "VW-83: an owned brush selects by value across facets, and `interval` is the owner's range");
+    "an owned brush selects by value across facets, and `interval` is the owner's range");
   ok(iS._test.brushDataFields({ x0: 320, y0: 50, x1: 398, y1: 150 }).panel === "panel-1-2",
-    "VW-83: `panel` names the same owner as `interval`");
+    "`panel` names the same owner as `interval`");
 }
 // filter_by + a discrete axis + Shiny read-back through real pointer events.
 {

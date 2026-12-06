@@ -80,7 +80,7 @@ test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
   expect_true(abs(cx - 50) < 5)
 })
 
-test_that("a widget sized from its scene follows the plot's height (VW-69)", {
+test_that("a widget sized from its scene follows the plot's height", {
   scene <- vellum::vl_scene(2, 1, dpi = 100) |>
     vellum::draw(vellum::points_grob(
       0.5,
@@ -467,7 +467,7 @@ test_that("export_options() round-trips into the payload", {
   expect_equal(ex0$scale, 1)
 })
 
-test_that("per-element grammar colours flow into the payload, normalised (Option 2)", {
+test_that("per-element grammar colours flow into the payload, normalised", {
   skip_if_not_installed("vellumplot")
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)
   w <- vellumplot::vplot(df) |>
@@ -484,7 +484,7 @@ test_that("per-element grammar colours flow into the payload, normalised (Option
   expect_equal(el$selected_color[1], "#333333")
 })
 
-test_that("group option round-trips for own-bus linking (Phase 5)", {
+test_that("group option round-trips for own-bus linking", {
   scene <- vellum::vl_scene(1, 1, dpi = 100) |>
     vellum::draw(vellum::points_grob(
       0.5,
@@ -497,7 +497,7 @@ test_that("group option round-trips for own-bus linking (Phase 5)", {
   expect_null(w$x$options$crosstalk)
 })
 
-test_that("crosstalk = SharedData wires the group + loads crosstalk deps (Phase 5)", {
+test_that("crosstalk = SharedData wires the group + loads crosstalk deps", {
   skip_if_not_installed("crosstalk")
   skip_if_not_installed("vellumplot")
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg, id = rownames(mtcars))
@@ -516,7 +516,7 @@ test_that("crosstalk = SharedData wires the group + loads crosstalk deps (Phase 
   )))
 })
 
-test_that("a composition ships the join crosstalk matches on (VW-74)", {
+test_that("a composition ships the join crosstalk matches on", {
   skip_if_not_installed("crosstalk")
   skip_if_not_installed("vellumplot")
   df <- data.frame(x = 1:3, y = c(2, 1, 3), id = paste0("p", 1:3))
@@ -548,7 +548,7 @@ test_that("crosstalk accepts a bare group name; absent by default", {
   expect_error(as_widget(scene, crosstalk = 42))
 })
 
-test_that("discrete legend swatches + series membership flow into the payload (Phase 5)", {
+test_that("discrete legend swatches + series membership flow into the payload", {
   skip_if_not_installed("vellumplot")
   df <- data.frame(
     wt = mtcars$wt,
@@ -651,14 +651,11 @@ test_that("as_widget() argument count is a tripwire (prefer the spec; see CLAUDE
   # as_widget() already carries many behaviour flags. Before adding another,
   # consider whether the behaviour belongs in the vellumplot *spec* (declarative
   # interactivity) instead of as one more imperative widget flag -- see CLAUDE.md
-  # ("Interactivity: prefer the spec over new as_widget() flags") and the Phase 6
-  # direction in the vellumplot Tier-2 plan. If it is genuinely a widget-local
-  # affordance, bump the baseline below by one (and note it in the commit).
-  # Interaction-intent flags were removed in favour of declarative interactivity
-  # in the plot spec (select_point/condition/filter_by); the baseline is now 24.
-  # R-13 grouped the tooltip_*/export_*/navigator_height/mode/raster_threshold/
-  # text flags into tooltip_options()/export_options()/navigator_options()/
-  # render_options() (the old names ride along in `...`), so the baseline is
-  # now 18 (17 named arguments plus `...`).
+  # ("Interactivity: prefer the spec over new as_widget() flags"). If it is
+  # genuinely a widget-local affordance, bump the baseline below by one (and
+  # note it in the commit). The baseline is 18: 17 named arguments plus `...`,
+  # which carries the soft-deprecated flat option names; grouped settings live
+  # in tooltip_options(), export_options(), navigator_options() and
+  # render_options().
   expect_lte(length(formals(as_widget)), 18L)
 })

@@ -1,3 +1,4 @@
+// The overview navigator (srcts/features/navigator.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
@@ -37,7 +38,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const v = T.parseViewBox(N.svg.getAttribute("viewBox"));
   ok(Math.abs(v.x - 25) < 1e-6 && Math.abs(v.w - 50) < 1e-6, "navigator: navToView(0.25,0.5) sets the x-range to [25, +50] of vb0");
   // x-only: the y-extent is untouched (full range), so no values scroll off screen.
-  // (Regression: a width-only change fit by `meet` merely re-centers; a uniform zoom
+  // (A width-only change fit by `meet` merely re-centers; a uniform zoom
   // would crop y.)
   ok(Math.abs(v.y - 0) < 1e-6 && Math.abs(v.h - 40) < 1e-6,
     "navigator: x-only zoom keeps the full y-range (y/h unchanged)");
@@ -53,7 +54,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(N.inst._test.navWindowFrac().width < 100, "navigator: a main-view zoom narrows the window (two-way sync)");
 }
 
-// ============ VW-31: the mini-map's strokes do not squash ============
+// ============ the mini-map's strokes do not squash ============
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
@@ -73,18 +74,18 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   });
   const mini = e.querySelector(".vellumwidget-nav-mini svg");
   const q = (sel) => mini.querySelector(sel);
-  ok(mini.getAttribute("preserveAspectRatio") === "none", "VW-31: the mini-map still stretches to fill the strip");
+  ok(mini.getAttribute("preserveAspectRatio") === "none", "the mini-map still stretches to fill the strip");
   ok(q(".grid").getAttribute("vector-effect") === "non-scaling-stroke" && q(".grid").getAttribute("stroke-width") === "1",
-    "VW-31: a thin stroke is non-scaling and raised to the 1 px minimum");
+    "a thin stroke is non-scaling and raised to the 1 px minimum");
   ok(q(".rule").getAttribute("vector-effect") === "non-scaling-stroke" && q(".rule").getAttribute("stroke-width") === "2.5",
-    "VW-31: a stroke above the minimum keeps its own width");
+    "a stroke above the minimum keeps its own width");
   ok(q(".tick").getAttribute("vector-effect") === "non-scaling-stroke" && q(".tick").getAttribute("stroke-width") === "1",
-    "VW-31: a stroke inherited from a group is found and raised too");
+    "a stroke inherited from a group is found and raised too");
   ok(!q(".bg").hasAttribute("vector-effect") && !q(".nostroke").hasAttribute("vector-effect") && !q(".bg").hasAttribute("stroke-width"),
-    "VW-31: unstroked shapes are left alone");
+    "unstroked shapes are left alone");
   ok(!e.querySelector(".vellumwidget-svg-holder svg .grid").hasAttribute("vector-effect") &&
     e.querySelector(".vellumwidget-svg-holder svg .grid").getAttribute("stroke-width") === "0.5",
-    "VW-31: the live plot's strokes are untouched");
+    "the live plot's strokes are untouched");
 }
 
 finish();

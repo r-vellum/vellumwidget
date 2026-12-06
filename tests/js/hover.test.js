@@ -1,3 +1,5 @@
+// Hover: tooltips, highlight, unified hover, the overlay for large scenes and
+// pointer calibration (srcts/features/hover.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, mount, fireOn, finish } = require("./harness");
 
@@ -87,7 +89,7 @@ Object.defineProperty(ev2, "target", { value: el2.querySelector('[data-key="k9"]
 svg2.dispatchEvent(ev2);
 ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip defaults to the data key");
 
-// --- VW-93: a text mark without a tooltip shows no key; over a bar, the bar's ---
+// --- a text mark without a tooltip shows no key; over a bar, the bar's ---
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
@@ -117,26 +119,26 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   // the mark a tip-less label passes the hover to (jsdom lays nothing out, so
   // the client -> scene step is covered by the browser test)
   const notText = (k) => k.indexOf("p1-1:l2:") === 0;
-  ok(i93._test.markUnder(16, 48, notText) === "bar1", "VW-93: the bar is under the first label");
-  ok(i93._test.markUnder(64, 48, notText) === null, "VW-93: nothing is under the second label");
-  ok(i93._test.markUnder(16, 48, () => false) === "p1-1:l2:1", "VW-93: the topmost mark wins");
+  ok(i93._test.markUnder(16, 48, notText) === "bar1", "the bar is under the first label");
+  ok(i93._test.markUnder(64, 48, notText) === null, "nothing is under the second label");
+  ok(i93._test.markUnder(16, 48, () => false) === "p1-1:l2:1", "the topmost mark wins");
   hover93("p1-1:l2:2", 64, 48);
-  ok(!t93.classList.contains("vellumwidget-show"), "VW-93: a tip-less label over nothing shows no tooltip");
-  ok(t93.textContent !== "p1-1:l2:2", "VW-93: its key is never the tooltip");
+  ok(!t93.classList.contains("vellumwidget-show"), "a tip-less label over nothing shows no tooltip");
+  ok(t93.textContent !== "p1-1:l2:2", "its key is never the tooltip");
   ok(e.querySelector('[data-key="p1-1:l2:2"]').classList.contains("vellumwidget-hl"),
-    "VW-93: the label itself is still hovered");
+    "the label itself is still hovered");
   hover93("lab3", 18, 68);
   ok(t93.textContent === "lab3" && t93.classList.contains("vellumwidget-show"),
-    "VW-93: a label with a data_id shows its key, as before (" + t93.textContent + ")");
+    "a label with a data_id shows its key, as before (" + t93.textContent + ")");
   ok(e.querySelector('[data-key="lab3"]').classList.contains("vellumwidget-hl") &&
     !e.querySelector('[data-key="bar1"]').classList.contains("vellumwidget-hl"),
-    "VW-93: a label with a data_id is hovered itself, over the bar");
+    "a label with a data_id is hovered itself, over the bar");
   const TK = window.__vellumwidgetTest;
   ok(TK.isAutoKey("p1-1:l2:3") && TK.isAutoKey("cell-2:p1-1:l1:4") && !TK.isAutoKey("lab3") && !TK.isAutoKey("p1"),
-    "VW-93: vellumplot's made-up keys are told from data_ids");
+    "vellumplot's made-up keys are told from data_ids");
 }
 
-// ============ Phase 2: large-scene hover dims via overlay (O(hovered)) ============
+// ============ large-scene hover dims via overlay (O(hovered)) ============
 // Above DIM_OVERLAY_MIN, hover must NOT toggle the O(n) `vellumwidget-hovering` dim
 // rule; instead the holder is dimmed once and the hovered mark is cloned crisp into
 // the overlay layer.
@@ -273,7 +275,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(elX.querySelector(".vellumwidget-tip").textContent === "A", "closest mode: single-mark tooltip unchanged");
 }
 
-// ===================== hover fast path: unchanged hover keys (VW-4) =====================
+// ===================== hover fast path: unchanged hover keys =====================
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
@@ -331,13 +333,12 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     "hover fast path: re-entering the same mark after a clear redraws it");
 }
 
-// ============ hover coordinate mapping under CSS scaling (regression) ============
+// ============ hover coordinate mapping under CSS scaling ============
 // An svg with width/height attributes that is CSS-scaled (the widget's
-// max-width:100%) must still snap hover to the mark under the cursor. Previously
-// toUser() trusted getScreenCTM(), which can report the attribute-based scale
-// rather than the rendered one, under-mapping the pointer toward the top-left
-// (hover highlighted a mark up-and-left of the cursor; click stayed correct
-// because it uses the DOM target). We now map via getBoundingClientRect + viewBox.
+// max-width:100%) must still snap hover to the mark under the cursor. The
+// pointer is mapped through getBoundingClientRect + viewBox, not
+// getScreenCTM(), which can report the attribute-based scale rather than the
+// rendered one and so under-map the pointer toward the top-left.
 {
   const elZ = document.createElement("div");
   document.body.appendChild(elZ);
@@ -379,7 +380,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     "hover on a CSS-scaled svg snaps to the mark under the cursor (not offset top-left)");
 }
 
-// --- hover calibration: per panel, data marks only, cached (VW-3) ----------
+// --- hover calibration: per panel, data marks only, cached ----------
 // jsdom has no layout, so every mark's getBoundingClientRect is stubbed with the
 // screen rect a real browser would report, and counted to check the cache.
 {

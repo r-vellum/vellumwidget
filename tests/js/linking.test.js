@@ -1,3 +1,5 @@
+// Cross-widget linking: the widget bus, crosstalk, and lines under linked
+// selections (srcts/linking.ts).
 "use strict";
 const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, firePointer, svg2paths, asyncChecks, finish } = require("./harness");
 
@@ -62,7 +64,7 @@ ok(!elC.querySelector('[data-key="x"]').classList.contains("vellumwidget-filtere
 peerFilt.set(null);
 ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtered"), "crosstalk: null filter clears the cross-filter");
 
-// ===================== linking lifecycle: group change + removal (VW-5) =====================
+// ===================== linking lifecycle: group change + removal =====================
 {
   const TB = window.__vellumwidgetTest;
   const lopts = (group, ct) => {
@@ -115,20 +117,20 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   });
 }
 
-// ===================== X-15: a line series under a cross-filter / linked selection =====================
+// ===================== a line series under a cross-filter / linked selection =====================
 {
   // three line series keyed by their first row (r1, r11, r21), each listing its
   // rows; plus a point layer sharing the data_id (its r1 shares the a line's key)
   const T = window.__vellumwidgetTest;
   const rk = (lo, hi) => { const o = []; for (let i = lo; i <= hi; i++) o.push("r" + i); return o; };
   const dec = T && T.decodeRowKeys;
-  ok(typeof dec === "function", "X-15: decodeRowKeys is exposed for tests");
+  ok(typeof dec === "function", "decodeRowKeys is exposed for tests");
   if (dec) {
     const d = dec({ at: [0, 2], v: [[["r", 1, 3], "x"], [["p1-1:l2:", 9, 2]]] }, 3);
     ok(JSON.stringify(d) === JSON.stringify([["r1", "r2", "r3", "x"], null, ["p1-1:l2:9", "p1-1:l2:10"]]),
-      "X-15: row-key runs decode to their keys (" + JSON.stringify(d) + ")");
+      "row-key runs decode to their keys (" + JSON.stringify(d) + ")");
     const one = dec({ at: 1, v: [[["r", 11, 2]]] }, 2);
-    ok(one && one[0] === null && JSON.stringify(one[1]) === '["r11","r12"]', "X-15: a lone entry (unboxed at) decodes");
+    ok(one && one[0] === null && JSON.stringify(one[1]) === '["r11","r12"]', "a lone entry (unboxed at) decodes");
   }
   // vellumplot keys each series apart from its rows: "<first row>␟s<layer>"
   const S = (k, l) => k + "␟s" + (l || 1);
@@ -165,14 +167,14 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   const q = (k) => el.querySelector('[data-key="' + k + '"]');
   const filt = new window.crosstalk.FilterHandle("X15");
   filt.set(["r2", "r3", "r4", "r5", "r11", "r12", "r13"]);
-  ok(!q(S("r1")).classList.contains("vellumwidget-filtered"), "X-15: a filter keeping r2-r5 keeps the a line (its first row dropped)");
-  ok(!q(S("r11")).classList.contains("vellumwidget-filtered"), "X-15: a filter keeping r11-r13 keeps the b line");
-  ok(q(S("r21")).classList.contains("vellumwidget-filtered"), "X-15: a line none of whose rows is kept is hidden");
+  ok(!q(S("r1")).classList.contains("vellumwidget-filtered"), "a filter keeping r2-r5 keeps the a line (its first row dropped)");
+  ok(!q(S("r11")).classList.contains("vellumwidget-filtered"), "a filter keeping r11-r13 keeps the b line");
+  ok(q(S("r21")).classList.contains("vellumwidget-filtered"), "a line none of whose rows is kept is hidden");
   filt.set(["r21", "r22"]);
   ok(q(S("r1")).classList.contains("vellumwidget-filtered") && q(S("r11")).classList.contains("vellumwidget-filtered") &&
-     !q(S("r21")).classList.contains("vellumwidget-filtered"), "X-15: a filter keeping r21-r22 keeps only the c line");
+     !q(S("r21")).classList.contains("vellumwidget-filtered"), "a filter keeping r21-r22 keeps only the c line");
   filt.set(["r30"]);
-  ok(!q(S("r21")).classList.contains("vellumwidget-filtered"), "X-15: a filter keeping only a series' last row keeps it");
+  ok(!q(S("r21")).classList.contains("vellumwidget-filtered"), "a filter keeping only a series' last row keeps it");
   filt.set(null);
   // linked selection: a row in a peer selects the line through it; a selected
   // line goes out as all its rows, never its series key
@@ -181,11 +183,11 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   peer.on("change", (e) => { if (e.sender !== peer) sent = e.value; });
   peer.set(["r13"]);
   ok(q(S("r11")).classList.contains("vellumwidget-selected") && !q(S("r1")).classList.contains("vellumwidget-selected"),
-    "X-15: an incoming selection of row r13 selects the b line");
+    "an incoming selection of row r13 selects the b line");
   L.inst._call("clearSelection");
   fireOn(el.querySelector("svg"), "click", q(S("r21")));
   ok(sent && sent.length === 10 && sent.indexOf("r21") >= 0 && sent.indexOf("r30") >= 0 && !sent.some((k) => /␟/.test(k)),
-    "X-15: a selected line is broadcast as every row it draws, without its series key (" + JSON.stringify(sent) + ")");
+    "a selected line is broadcast as every row it draws, without its series key (" + JSON.stringify(sent) + ")");
   // a point layer sharing the data_id, in both layer orders: no key collides
   for (const pf of [false, true]) {
     const tag = pf ? "points then line" : "line then points";
@@ -196,7 +198,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     ctf.set(["r2", "r3", "r4", "r5"]);
     ok(!qq(M.lk[0]).classList.contains("vellumwidget-filtered") && qq("r1").classList.contains("vellumwidget-filtered") &&
        !qq("r3").classList.contains("vellumwidget-filtered") && qq(M.lk[1]).classList.contains("vellumwidget-filtered"),
-      "X-15 (" + tag + "): keeping r2-r5 keeps line a and points r2-r5 and hides point r1 and line b");
+      tag + ": keeping r2-r5 keeps line a and points r2-r5 and hides point r1 and line b");
     ctf.set(null);
     const pp = new window.crosstalk.SelectionHandle("X15p" + (pf ? "b" : "a"));
     let got = null;
@@ -206,13 +208,13 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const lastSel = () => calls.filter((c) => c.id === M.el.id + "_selected").pop();
     ok(qq("r3").classList.contains("vellumwidget-selected") && qq(M.lk[0]).classList.contains("vellumwidget-selected") &&
        !qq("r1").classList.contains("vellumwidget-selected"),
-      "X-15 (" + tag + "): a peer selecting r3 selects point r3 and line a, not point r1");
-    ok(lastSel() && JSON.stringify(lastSel().v) === '["r3"]', "X-15 (" + tag + "): Shiny hears the incoming r3 (" + JSON.stringify(lastSel() && lastSel().v) + ")");
+      tag + ": a peer selecting r3 selects point r3 and line a, not point r1");
+    ok(lastSel() && JSON.stringify(lastSel().v) === '["r3"]', tag + ": Shiny hears the incoming r3 (" + JSON.stringify(lastSel() && lastSel().v) + ")");
     M.inst._call("clearSelection");
     fireOn(M.el.querySelector("svg"), "click", qq(M.lk[1]));
     ok(got && JSON.stringify(got.slice().sort()) === JSON.stringify(ar(11, 20).sort()),
-      "X-15 (" + tag + "): clicking line b broadcasts all its rows (" + JSON.stringify(got) + ")");
-    ok(lastSel() && JSON.stringify(lastSel().v) === JSON.stringify(got), "X-15 (" + tag + "): input$<id>_selected matches crosstalk (F4)");
+      tag + ": clicking line b broadcasts all its rows (" + JSON.stringify(got) + ")");
+    ok(lastSel() && JSON.stringify(lastSel().v) === JSON.stringify(got), tag + ": input$<id>_selected matches crosstalk");
     HTMLWidgets.shinyMode = false; delete window.Shiny;
   }
   // row keys are a per-key union: a later element with the same key (and no
@@ -231,9 +233,9 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const pu = new window.crosstalk.SelectionHandle("X15u");
     pu.on("change", (ev) => { if (ev.sender !== pu) got = ev.value; });
     fireOn(e.querySelector("svg"), "click", e.querySelector("path"));
-    ok(JSON.stringify(got) === '["r11","r12","r13"]', "X-15: row keys survive a later element sharing the key (" + JSON.stringify(got) + ")");
+    ok(JSON.stringify(got) === '["r11","r12","r13"]', "row keys survive a later element sharing the key (" + JSON.stringify(got) + ")");
   }
-  // F2: filter_by() across views keeps a line while any of its rows' joins is selected
+  // filter_by() across views keeps a line while any of its rows' joins is selected
   {
     const e = document.createElement("div");
     document.body.appendChild(e);
@@ -257,14 +259,14 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const qf = (k) => e.querySelector('[data-key="' + k + '"]');
     inst._call("select", ["cell-1:r3"]);
     ok(!qf(lk[0]).classList.contains("vellumwidget-filtered") && qf(lk[1]).classList.contains("vellumwidget-filtered"),
-      "X-15 (F2): filter_by() keeps the line through the selected row r3 (joined across cells) and hides the other");
+      "filter_by() keeps the line through the selected row r3 (joined across cells) and hides the other");
     inst._call("select", ["cell-1:r11"]);
     ok(qf(lk[0]).classList.contains("vellumwidget-filtered") && !qf(lk[1]).classList.contains("vellumwidget-filtered"),
-      "X-15 (F2): selecting its first row keeps only line b");
+      "filter_by(): selecting its first row keeps only line b");
   }
 }
 
-// ===================== VW-74 / VW-76 / VW-77: crosstalk in compositions, deduped and own keys =====================
+// ===================== crosstalk in compositions, deduped and own keys =====================
 {
   const S = (k, l) => k + "␟s" + (l || 1);
   // a two-cell composition: points p1..p3 in each cell (keys "cell-<k>:p<i>",
@@ -300,14 +302,14 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   const f74 = new window.crosstalk.FilterHandle("VW74");
   f74.set(["p1", "p2"]);
   ok(!isF("cell-1:p1") && !isF("cell-2:p2") && isF("cell-1:p3") && isF("cell-2:p3") && !isF(line),
-    "VW-74: a crosstalk filter matches composition marks by their join (p1, p2 kept in both cells, p3 hidden)");
+    "a crosstalk filter matches composition marks by their join (p1, p2 kept in both cells, p3 hidden)");
   f74.set(["p3"]);
   ok(isF("cell-1:p1") && isF("cell-2:p2") && !isF("cell-1:p3") && !isF(line),
-    "VW-74: a line in a cell stays while any of its rows' joins is kept");
+    "a line in a cell stays while any of its rows' joins is kept");
   f74.set(["cell-1:p2"]);
-  ok(!isF("cell-1:p2") && isF("cell-2:p2"), "VW-74: an element key (vw_filter() with a prefixed key) still matches that mark alone");
+  ok(!isF("cell-1:p2") && isF("cell-2:p2"), "an element key (vw_filter() with a prefixed key) still matches that mark alone");
   f74.set(["cell-2:p3"]);
-  ok(!isF(line) && !isF("cell-2:p3") && isF("cell-1:p3"), "VW-74: a line stays when an element key of one of its rows is kept (vw_filter())");
+  ok(!isF(line) && !isF("cell-2:p3") && isF("cell-1:p3"), "a line stays when an element key of one of its rows is kept (vw_filter())");
   f74.set(null);
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v }) };
@@ -318,21 +320,21 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   s74.on("change", (ev) => { if (ev.sender !== s74) sent = ev.value; });
   s74.set(["p2"]);
   ok(isS("cell-1:p2") && isS("cell-2:p2") && isS(line) && !isS("cell-1:p1"),
-    "VW-74: a peer selecting p2 selects p2 in both cells and the line through it");
-  ok(JSON.stringify(last("vw74")) === '["p2"]', "VW-74: Shiny hears p2 (" + JSON.stringify(last("vw74")) + ")");
+    "a peer selecting p2 selects p2 in both cells and the line through it");
+  ok(JSON.stringify(last("vw74")) === '["p2"]', "Shiny hears p2 (" + JSON.stringify(last("vw74")) + ")");
   C.inst._call("clearSelection");
   fireOn(C.el.querySelector("svg"), "click", C.q("cell-1:p3"));
   ok(JSON.stringify(sent) === '["p3"]' && JSON.stringify(last("vw74")) === '["p3"]',
-    "VW-74: clicking a composition mark sends its join, not its prefixed key (" + JSON.stringify(sent) + ")");
+    "clicking a composition mark sends its join, not its prefixed key (" + JSON.stringify(sent) + ")");
   C.inst._call("clearSelection");
   fireOn(C.el.querySelector("svg"), "click", C.q(line));
-  ok(JSON.stringify(sent) === '["p1","p2","p3"]', "VW-74: a selected line in a cell is sent as its rows' joins (" + JSON.stringify(sent) + ")");
+  ok(JSON.stringify(sent) === '["p1","p2","p3"]', "a selected line in a cell is sent as its rows' joins (" + JSON.stringify(sent) + ")");
   C.inst._call("clearSelection");
-  // VW-77: Shiny hears only the incoming keys this widget draws
+  // Shiny hears only the incoming keys this widget draws
   s74.set(["p1", "p9", "legend:color:a"]);
-  ok(JSON.stringify(last("vw74")) === '["p1"]', "VW-77: a linked selection reports only keys the widget draws (" + JSON.stringify(last("vw74")) + ")");
+  ok(JSON.stringify(last("vw74")) === '["p1"]', "a linked selection reports only keys the widget draws (" + JSON.stringify(last("vw74")) + ")");
 
-  // VW-74: outside a composition a mark's join stays internal (facet
+  // Outside a composition a mark's join stays internal (facet
   // default keys join their source row; a flow branch joins its edge): the
   // keys go out and come in as the marks' own keys, as before
   {
@@ -358,29 +360,29 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     sf.on("change", (ev) => { if (ev.sender !== sf) got = ev.value; });
     fireOn(e.querySelector("svg"), "click", qf("p1-1:l1:1"));
     ok(JSON.stringify(got) === '["p1-1:l1:1"]' && JSON.stringify(last("vw74f")) === '["p1-1:l1:1"]',
-      "VW-74: a faceted plot sends a mark's own key, not its join (" + JSON.stringify(got) + ")");
+      "a faceted plot sends a mark's own key, not its join (" + JSON.stringify(got) + ")");
     inst._call("clearSelection");
     inst._call("select", ["1"]);
     ok(!qf("p1-1:l1:1").classList.contains("vellumwidget-selected") && !qf("p1-1:l2:1").classList.contains("vellumwidget-selected"),
-      "VW-74: vw_select() of a facet join selects nothing outside a composition");
+      "vw_select() of a facet join selects nothing outside a composition");
     inst._call("clearSelection");
     fireOn(e.querySelector("svg"), "click", qf("e1\u0001flow"));
-    ok(got && got.length === 1 && got[0] === "e1\u0001flow", "VW-74: a flow branch sends its own key, not its edge's (" + JSON.stringify(got) + ")");
+    ok(got && got.length === 1 && got[0] === "e1\u0001flow", "a flow branch sends its own key, not its edge's (" + JSON.stringify(got) + ")");
     inst._call("clearSelection");
     fireOn(e.querySelector("svg"), "click", qf("v1\u241ev2\u241e1\u241fflow"));
     ok(got && got.length === 1 && got[0] === "v1\u241ev2\u241e1\u241fflow",
-      "VW-74: a flow branch in vellumplot's next key format sends its own key too (" + JSON.stringify(got) + ")");
+      "a flow branch in vellumplot's next key format sends its own key too (" + JSON.stringify(got) + ")");
     inst._call("clearSelection");
     const ff = new window.crosstalk.FilterHandle("VW74f");
     ff.set(["1", "e1", "v1\u241ev2\u241e1"]);
     ok(qf("p1-1:l1:1").classList.contains("vellumwidget-filtered") && qf("e1\u0001flow").classList.contains("vellumwidget-filtered") &&
        qf("v1\u241ev2\u241e1\u241fflow").classList.contains("vellumwidget-filtered") &&
        !qf("e1").classList.contains("vellumwidget-filtered"),
-      "VW-74: a filter matches a lone plot's marks by key only, not by join");
+      "a filter matches a lone plot's marks by key only, not by join");
     ff.set(null);
   }
 
-  // VW-76: two widgets on one bus group and one crosstalk group: a click in
+  // Two widgets on one bus group and one crosstalk group: a click in
   // A reaches B over both, and B applies and reports it once
   const A = mountComp("vw76a", { crosstalk: "VW76", group: "vw76bus" });
   const B = mountComp("vw76b", { crosstalk: "VW76", group: "vw76bus" });
@@ -388,16 +390,16 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   fireOn(A.el.querySelector("svg"), "click", A.q("cell-1:p2"));
   const bSel = calls.filter((x) => x.id === "vw76b_selected");
   ok(bSel.length === 1 && JSON.stringify(bSel[0].v) === '["p2"]' && B.q("cell-2:p2").classList.contains("vellumwidget-selected"),
-    "VW-76: a peer on both the bus and crosstalk applies and reports a selection once (" + JSON.stringify(bSel) + ")");
+    "a peer on both the bus and crosstalk applies and reports a selection once (" + JSON.stringify(bSel) + ")");
   // a crosstalk sender that isn't a vellumwidget (no message id) is never taken for a duplicate
   calls.length = 0;
   const other = new window.crosstalk.SelectionHandle("VW76");
   other.set(["p3"]);
   other.set(["p1"]);
   const bv = calls.filter((x) => x.id === "vw76b_selected").map((x) => x.v.join()).join("|");
-  ok(bv === "p3|p1", "VW-76: selections from other crosstalk senders still apply (" + bv + ")");
+  ok(bv === "p3|p1", "selections from other crosstalk senders still apply (" + bv + ")");
 
-  // VW-80: in a composition the hover, click and brush inputs report a mark's
+  // In a composition the hover, click and brush inputs report a mark's
   // join (its data_id without the cell prefix), as _selected does; _click and
   // _brush also carry the element keys
   {
@@ -407,16 +409,16 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const lastOf = (ev) => { const c = calls.filter((x) => x.id === "vw80_" + ev); return c.length ? c[c.length - 1] : undefined; };
     calls.length = 0;
     fireOn(svgH, "pointermove", H.q("cell-2:p3"));
-    ok(lastOf("hover") && lastOf("hover").v === "p3", "VW-80: _hover reports a composition mark's join (" + JSON.stringify(lastOf("hover") && lastOf("hover").v) + ")");
+    ok(lastOf("hover") && lastOf("hover").v === "p3", "_hover reports a composition mark's join (" + JSON.stringify(lastOf("hover") && lastOf("hover").v) + ")");
     fireOn(svgH, "pointermove", H.q(line));
-    ok(lastOf("hover").v === "p1", "VW-80: _hover reports a line in a cell as its first row's join (" + lastOf("hover").v + ")");
+    ok(lastOf("hover").v === "p1", "_hover reports a line in a cell as its first row's join (" + lastOf("hover").v + ")");
     fireOn(svgH, "click", H.q("cell-1:p2"));
     ok(lastOf("click") && JSON.stringify(lastOf("click").v) === '{"key":"p2","element":"cell-1:p2"}',
-      "VW-80: _click reports the join as key and the element key as element (" + JSON.stringify(lastOf("click").v) + ")");
+      "_click reports the join as key and the element key as element (" + JSON.stringify(lastOf("click").v) + ")");
     fireOn(svgH, "click", H.q(line));
-    ok(lastOf("click").v.key === "p1" && lastOf("click").v.element === line, "VW-80: _click on a line in a cell: key p1, element its series key");
+    ok(lastOf("click").v.key === "p1" && lastOf("click").v.element === line, "_click on a line in a cell: key p1, element its series key");
     fireOn(svgH, "click", svgH);
-    ok(JSON.stringify(lastOf("click").v) === '{"key":null,"element":null}', "VW-80: an empty-space click reports key and element NULL");
+    ok(JSON.stringify(lastOf("click").v) === '{"key":null,"element":null}', "an empty-space click reports key and element NULL");
     H.inst._call("clearSelection");
     calls.length = 0;
     firePointer(svgH, "pointerdown", 1, 0, 0);
@@ -424,21 +426,21 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     firePointer(svgH, "pointerup", 1, 89, 10, true);
     const br = lastOf("brush");
     ok(br && JSON.stringify(br.v.keys) === '["p1","p2","p3"]' && br.v.elements.length === 6 && br.v.elements.indexOf("cell-2:p3") >= 0,
-      "VW-80: _brush keys are the joins, once each; elements the brushed element keys (" + JSON.stringify(br && br.v) + ")");
+      "_brush keys are the joins, once each; elements the brushed element keys (" + JSON.stringify(br && br.v) + ")");
   }
-  // VW-80: a plot that is not a composition reports exactly as before
+  // A plot that is not a composition reports exactly as before
   {
     calls.length = 0;
     const e = document.getElementById("vw74f");
     fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1-1:l1:1"]'));
     const c = calls.filter((x) => x.id === "vw74f_click").pop();
-    ok(c && JSON.stringify(c.v) === '{"key":"p1-1:l1:1"}', "VW-80: a faceted plot's _click is {key} with its own key, no element (" + JSON.stringify(c && c.v) + ")");
+    ok(c && JSON.stringify(c.v) === '{"key":"p1-1:l1:1"}', "a faceted plot's _click is {key} with its own key, no element (" + JSON.stringify(c && c.v) + ")");
     fireOn(e.querySelector("svg"), "pointermove", e.querySelector('[data-key="p1-1:l2:1"]'));
     const h = calls.filter((x) => x.id === "vw74f_hover").pop();
-    ok(h && h.v === "p1-1:l2:1", "VW-80: a faceted plot's _hover is its own key, not its join");
+    ok(h && h.v === "p1-1:l2:1", "a faceted plot's _hover is its own key, not its join");
   }
 
-  // VW-81: A and B on the bus and crosstalk, C on the bus only, D on
+  // A and B on the bus and crosstalk, C on the bus only, D on
   // crosstalk only, P a plain crosstalk handle
   {
     const opt = (bus, ct) => Object.assign({}, bus ? { group: "vw81bus" } : {}, ct ? { crosstalk: "VW81" } : {});
@@ -449,30 +451,30 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const report = () => ["a", "b", "c", "d"].map((w) => w + ":" + calls.filter((x) => x.id === "vw81" + w + "_selected").map((x) => x.v.join()).join("/")).join(" ");
     calls.length = 0;
     P.set(["p3"]);
-    ok(report() === "a:p3 b:p3 c:p3 d:p3", "VW-81: a plain crosstalk peer's selection reaches the bus-only widget, each widget applying it once (" + report() + ")");
+    ok(report() === "a:p3 b:p3 c:p3 d:p3", "a plain crosstalk peer's selection reaches the bus-only widget, each widget applying it once (" + report() + ")");
     ok(W.c.q("cell-1:p3").classList.contains("vellumwidget-selected") && W.c.q(line).classList.contains("vellumwidget-selected"),
-      "VW-81: the bus-only widget selects p3 in both cells and the line through it");
-    ok(heard.length === 0, "VW-81: nothing is sent back to the crosstalk sender (" + JSON.stringify(heard) + ")");
+      "the bus-only widget selects p3 in both cells and the line through it");
+    ok(heard.length === 0, "nothing is sent back to the crosstalk sender (" + JSON.stringify(heard) + ")");
     // the reverse: a bus-only widget's selection reaches crosstalk once
     W.c.inst._call("clearSelection");
     calls.length = 0; heard = [];
     fireOn(W.c.el.querySelector("svg"), "click", W.c.q("cell-1:p1"));
-    ok(report() === "a:p1 b:p1 c:p1 d:p1", "VW-81: a bus-only widget's selection reaches the crosstalk-only widget, once each (" + report() + ")");
-    ok(JSON.stringify(heard) === '["p1"]', "VW-81: a plain crosstalk peer hears a bus-only widget's selection once (" + JSON.stringify(heard) + ")");
+    ok(report() === "a:p1 b:p1 c:p1 d:p1", "a bus-only widget's selection reaches the crosstalk-only widget, once each (" + report() + ")");
+    ok(JSON.stringify(heard) === '["p1"]', "a plain crosstalk peer hears a bus-only widget's selection once (" + JSON.stringify(heard) + ")");
     // a crosstalk-only widget's selection reaches the bus-only one
     calls.length = 0; heard = [];
     W.d.inst._call("clearSelection");
     fireOn(W.d.el.querySelector("svg"), "click", W.d.q("cell-2:p2"));
-    ok(report() === "a:/p2 b:/p2 c:/p2 d:/p2", "VW-81: a crosstalk-only widget's clear and selection reach every widget once (" + report() + ")");
-    ok(heard.join("|") === "|p2", "VW-81: the plain peer hears the clear and the selection once each (" + JSON.stringify(heard) + ")");
+    ok(report() === "a:/p2 b:/p2 c:/p2 d:/p2", "a crosstalk-only widget's clear and selection reach every widget once (" + report() + ")");
+    ok(heard.join("|") === "|p2", "the plain peer hears the clear and the selection once each (" + JSON.stringify(heard) + ")");
     // a bus+crosstalk widget: the bus-only and crosstalk-only peers each hear it once
     W.a.inst._call("clearSelection");
     calls.length = 0; heard = [];
     fireOn(W.a.el.querySelector("svg"), "click", W.a.q("cell-1:p3"));
-    ok(report() === "a:p3 b:p3 c:p3 d:p3", "VW-81: a widget on both channels reaches every peer once (" + report() + ")");
-    ok(heard.join("|") === "p3", "VW-81: the plain peer hears it once (" + JSON.stringify(heard) + ")");
+    ok(report() === "a:p3 b:p3 c:p3 d:p3", "a widget on both channels reaches every peer once (" + report() + ")");
+    ok(heard.join("|") === "p3", "the plain peer hears it once (" + JSON.stringify(heard) + ")");
   }
-  // VW-81: a clear stays a clear (null, not []) when relayed across crosstalk
+  // A clear stays a clear (null, not []) when relayed across crosstalk
   // groups X and Y bridged by a bus group
   {
     const X = mountComp("vw81x", { group: "vw81bus2", crosstalk: "VW81X" });
@@ -484,16 +486,16 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     PY.on("change", (ev) => { if (ev.sender !== PY) got.push(ev.value === undefined ? "undefined" : JSON.stringify(ev.value)); });
     PX.set(["p2"]);
     ok(got.join("|") === '["p2"]' && Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
-      "VW-81: a selection in crosstalk group X reaches group Y and the bus through the bridge (" + got.join("|") + ")");
+      "a selection in crosstalk group X reaches group Y and the bus through the bridge (" + got.join("|") + ")");
     got.length = 0;
     PX.clear();
     ok(got.join("|") === "undefined" && !Y.q("cell-1:p2").classList.contains("vellumwidget-selected") && !Z.q("cell-2:p2").classList.contains("vellumwidget-selected"),
-      "VW-81: a crosstalk clear in X arrives in Y as a clear, not [] (" + got.join("|") + ")");
+      "a crosstalk clear in X arrives in Y as a clear, not [] (" + got.join("|") + ")");
     PX.set(["p1"]);
     got.length = 0;
     Z.inst._call("clearSelection");
-    ok(got.join("|") === "undefined", "VW-81: a bus-only widget's clear arrives in crosstalk as a clear (" + got.join("|") + ")");
-    ok(!X.q("cell-1:p1").classList.contains("vellumwidget-selected"), "VW-81: and clears the other bridged widgets");
+    ok(got.join("|") === "undefined", "a bus-only widget's clear arrives in crosstalk as a clear (" + got.join("|") + ")");
+    ok(!X.q("cell-1:p1").classList.contains("vellumwidget-selected"), "and clears the other bridged widgets");
   }
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;

@@ -1,3 +1,5 @@
+// Tooltip HTML sanitising and tooltip behaviour: delay, sticky, follow
+// (srcts/tooltip.ts).
 "use strict";
 const { ok, document, widgetDef, T, fireOn, finish } = require("./harness");
 

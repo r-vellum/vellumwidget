@@ -1,3 +1,5 @@
+// Pixel <-> data mapping for brushes and the _zoom report
+// (srcts/features/coords.ts, srcts/scales.ts).
 "use strict";
 const { ok, untype, window, document, widgetDef, T, finish } = require("./harness");
 
@@ -54,7 +56,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   ok(Object.keys(iN._test.brushDataFields({ x0: 0, y0: 0, x1: 5, y1: 5 })).length === 0, "no panels: brushDataFields is empty (pixel-only)");
 }
 {
-  // VW-83: a brush over several panels (facets / composition cells) reports a
+  // A brush over several panels (facets / composition cells) reports a
   // range per panel it covers, clipped to that panel; the top-level fields only
   // when the brush belongs to one panel.
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
@@ -75,29 +77,29 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const B = (r) => iM._test.brushDataFields(r);
   const across = B({ x0: 20, y0: 150, x1: 450, y1: 290 }); // centre in cell 1, spills into cell 2
   ok(across.panel === undefined && across.x0d === undefined && across.panels.length === 2,
-    "VW-83: a brush across two panels has no top-level fields, one entry per panel");
+    "a brush across two panels has no top-level fields, one entry per panel");
   ok(across.panels[0].panel === "c1::panel-1-1" && across.panels[0].x0d === 0 && across.panels[0].x1d === 10,
-    "VW-83: cell 1's entry is clipped to its own axis (no extrapolation past 10)");
+    "cell 1's entry is clipped to its own axis (no extrapolation past 10)");
   ok(across.panels[1].panel === "c2::panel-1-1" && across.panels[1].x0d === 100 && across.panels[1].x1d === 150,
-    "VW-83: cell 2's entry is the part of the brush inside it, through its own scale");
+    "cell 2's entry is the part of the brush inside it, through its own scale");
   const gap = B({ x0: 250, y0: 150, x1: 350, y1: 290 }); // centre in the gap
   ok(gap.panels && gap.panels.length === 2 && gap.panel === undefined,
-    "VW-83: a brush centred in the gap still reports both panels it touches");
+    "a brush centred in the gap still reports both panels it touches");
   ok(Object.keys(B({ x0: 285, y0: 50, x1: 315, y1: 60 })).length === 0,
-    "VW-83: a brush wholly in the gap carries no data fields");
+    "a brush wholly in the gap carries no data fields");
   const one = B({ x0: 200, y0: 150, x1: 300, y1: 290 }); // cell 1 + gap only
   ok(one.panel === "c1::panel-1-1" && one.x1d === 10 && one.panels.length === 1,
-    "VW-83: a brush touching one panel keeps the top-level fields, clipped to it");
+    "a brush touching one panel keeps the top-level fields, clipped to it");
   const inside = B({ x0: 346, y0: 150, x1: 450, y1: 290 });
   ok(inside.panel === "c2::panel-1-1" && inside.x1d === 150 && inside.panels.length === 1,
-    "VW-83: a brush inside one panel reports it at the top level");
+    "a brush inside one panel reports it at the top level");
   const ins = B({ x0: 510, y0: 30, x1: 560, y1: 80 });
   ok(ins.panel === "inset" && ins.panels.length === 1 && ins.panels[0].panel === "inset",
-    "VW-83: a brush inside an inset belongs to the inset; the base hidden under it is not listed (VW-82)");
+    "a brush inside an inset belongs to the inset; the base hidden under it is not listed");
   // a zero-height drag across both cells still crosses them (closed overlap on y)
   const flat = B({ x0: 200, y0: 150, x1: 400, y1: 150 });
   ok(flat.panels && flat.panels.length === 2 && flat.panels[0].y0d === flat.panels[0].y1d,
-    "VW-83: a zero-height brush across two panels reports both");
+    "a zero-height brush across two panels reports both");
 }
 {
   // _zoom carries the visible data range (deterministic via resetZoom)
@@ -126,7 +128,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   window.Shiny = savedShiny; window.HTMLWidgets.shinyMode = savedMode;
 }
 
-// _zoom reports every panel's visible data range, keyed by panel id (VW-10a).
+// _zoom reports every panel's visible data range, keyed by panel id.
 {
   const captured = {};
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
@@ -202,7 +204,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   window.Shiny = savedShiny; window.HTMLWidgets.shinyMode = savedMode;
 }
 
-// ===================== hardening: non-identity mappings + decline (B1/N1) =====================
+// ===================== non-identity mappings, and declining an unmappable view =====================
 {
   // A log10 x-axis with 5% expansion + a real (non-identity) y range, exercising
   // the composed path the earlier identity-only tests missed. Panel px [100,10,500,410].
@@ -231,11 +233,11 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   ok(Math.abs(T.pxToDataX(pr, 0) - 4.15) < 1e-9 && Math.abs(T.pxToDataX(pr, 100) - 0.85) < 1e-9,
     "pxToDataX(reverse): decreasing native domain inverts correctly");
 
-  // B1: a non-invertible custom transform is declined (pxToData -> null)
+  // A non-invertible custom transform is declined (pxToData -> null)
   const pbad = { name: "b", px0: 0, py0: 0, px1: 100, py1: 100,
     x: { type: "continuous", transform: "log-2", native_lo: 0, native_hi: 4 }, y: { transform: "identity", native_lo: 0, native_hi: 1 } };
-  ok(T.pxToDataX(pbad, 50) === null, "B1: an un-invertible transform (log-2) declines x mapping (null, not a wrong value)");
-  ok(T.pxToDataY(pbad, 50) !== null, "B1: the invertible y axis still maps");
+  ok(T.pxToDataX(pbad, 50) === null, "an un-invertible transform (log-2) declines x mapping (null, not a wrong value)");
+  ok(T.pxToDataY(pbad, 50) !== null, "the invertible y axis still maps");
 }
 {
   // instance: brushDataFields omits the declined axis, keeps the invertible one
@@ -253,8 +255,8 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
   });
   const bf = iB._test.brushDataFields({ x0: 0, y0: 0, x1: 100, y1: 100 });
-  ok(bf.x0d === undefined && bf.x1d === undefined, "B1: brushDataFields omits the un-invertible x axis");
-  ok(typeof bf.y0d === "number" && bf.panel === "p", "B1: brushDataFields keeps the invertible y axis + panel");
+  ok(bf.x0d === undefined && bf.x1d === undefined, "brushDataFields omits the un-invertible x axis");
+  ok(typeof bf.y0d === "number" && bf.panel === "p", "brushDataFields keeps the invertible y axis + panel");
 }
 
 finish();

@@ -1,3 +1,5 @@
+// Declarative interactivity: condition(), filter_by(), cross-view filters and
+// select_neighbours() (srcts/features/declarative.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
@@ -51,7 +53,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(!p2.style.fill && !p3.style.fill, "condition: hover off reverts non-members to their true colour");
 }
 
-// VP-72: two layers conditioning colour on one selection, each with its own
+// Two layers conditioning colour on one selection, each with its own
 // if_false, carry their own tags ("hi:color@1", "hi:color@2"): a non-member
 // takes its own layer's if_false, not the last condition's.
 {
@@ -82,12 +84,12 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
   const grey = (v) => v === "rgb(204, 204, 204)" || v === "#cccccc";
   const tomato = (v) => v === "rgb(255, 99, 71)" || v === "#ff6347";
-  ok(!fill("p1") && !fill("t1"), "VP-72: members keep their colour");
-  ok(grey(fill("p2")), "VP-72: a non-selected point takes its own layer's if_false [" + fill("p2") + "]");
-  ok(tomato(fill("t2")), "VP-72: a non-selected label takes the text layer's if_false [" + fill("t2") + "]");
+  ok(!fill("p1") && !fill("t1"), "members keep their colour");
+  ok(grey(fill("p2")), "a non-selected point takes its own layer's if_false [" + fill("p2") + "]");
+  ok(tomato(fill("t2")), "a non-selected label takes the text layer's if_false [" + fill("t2") + "]");
 }
 
-// VW-46: a per-row if_false (`cond_value`) recolours each non-member with its
+// A per-row if_false (`cond_value`) recolours each non-member with its
 // own colour in SVG mode, from the legacy per-record payload and from columns;
 // a key without one takes the constant if_false.
 {
@@ -117,17 +119,17 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     });
     const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
     w._call("select", ["p1"]);
-    ok(!fill("p1"), "VW-46 " + cs[0] + ": a member keeps its own (if_true) colour");
-    ok(/#222222|rgb\(34, 34, 34\)/.test(fill("p2")), "VW-46 " + cs[0] + ": a non-member takes its per-row if_false [" + fill("p2") + "]");
-    ok(/#cccccc|rgb\(204, 204, 204\)/.test(fill("p3")), "VW-46 " + cs[0] + ": a key without one takes the constant if_false [" + fill("p3") + "]");
+    ok(!fill("p1"), cs[0] + ": a member keeps its own (if_true) colour");
+    ok(/#222222|rgb\(34, 34, 34\)/.test(fill("p2")), cs[0] + ": a non-member takes its per-row if_false [" + fill("p2") + "]");
+    ok(/#cccccc|rgb\(204, 204, 204\)/.test(fill("p3")), cs[0] + ": a key without one takes the constant if_false [" + fill("p3") + "]");
     w._call("select", ["p2"]);
-    ok(/#111111|rgb\(17, 17, 17\)/.test(fill("p1")) && !fill("p2"), "VW-46 " + cs[0] + ": the colours follow the selection");
+    ok(/#111111|rgb\(17, 17, 17\)/.test(fill("p1")) && !fill("p2"), cs[0] + ": the colours follow the selection");
     w._call("clearSelection");
-    ok(!fill("p1") && !fill("p2") && !fill("p3"), "VW-46 " + cs[0] + ": an empty selection restores every colour");
+    ok(!fill("p1") && !fill("p2") && !fill("p3"), cs[0] + ": an empty selection restores every colour");
   });
 }
 
-// VW-52: a constant if_false is routed by the condition's aesthetic: alpha is
+// A constant if_false is routed by the condition's aesthetic: alpha is
 // the non-members' opacity (the dim class at that opacity), size and shape
 // are not applied, and none of them is ever painted as a colour; a per-row
 // colour is kept for colour aesthetics only.
@@ -154,22 +156,22 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   }
   const al = mountAes("alpha", 0.2);
   ok(al.n.classList.contains("vellumwidget-cond-dim") && al.n.style.getPropertyValue("--vellumwidget-dim-opacity") === "0.2",
-    "VW-52 svg: an alpha if_false dims the non-member to that opacity [" + al.n.getAttribute("style") + "]");
-  ok(!al.n.style.fill && !al.n.style.stroke, "VW-52 svg: an alpha if_false (and the column's per-row values) is not painted as a colour");
+    "svg: an alpha if_false dims the non-member to that opacity [" + al.n.getAttribute("style") + "]");
+  ok(!al.n.style.fill && !al.n.style.stroke, "svg: an alpha if_false (and the column's per-row values) is not painted as a colour");
   al.w._call("clearSelection");
   ok(!al.n.classList.contains("vellumwidget-cond-dim") && !al.n.style.getPropertyValue("--vellumwidget-dim-opacity"),
-    "VW-52 svg: clearing the selection drops the opacity");
+    "svg: clearing the selection drops the opacity");
   [["size", 3], ["shape", "square"], ["linewidth", 0.5], ["alpha", 7]].forEach(function (c) {
     const m = mountAes(c[0], c[1]);
     ok(!m.n.style.fill && !m.n.style.stroke && !m.n.classList.contains("vellumwidget-cond-dim"),
-      "VW-52 svg: an if_false of " + JSON.stringify(c[1]) + " on " + c[0] + " is not applied [" + (m.n.getAttribute("style") || "") + "]");
+      "svg: an if_false of " + JSON.stringify(c[1]) + " on " + c[0] + " is not applied [" + (m.n.getAttribute("style") || "") + "]");
   });
   const sz = mountAes("size", null);
-  ok(sz.n.classList.contains("vellumwidget-cond-dim"), "VW-52 svg: no if_false is still the theme dim, whatever the aesthetic");
+  ok(sz.n.classList.contains("vellumwidget-cond-dim"), "svg: no if_false is still the theme dim, whatever the aesthetic");
   const col = mountAes("fill", "#cccccc");
-  ok(/#222222|rgb\(34, 34, 34\)/.test(col.n.style.fill), "VW-52 svg: a colour aesthetic keeps its per-row colour");
+  ok(/#222222|rgb\(34, 34, 34\)/.test(col.n.style.fill), "svg: a colour aesthetic keeps its per-row colour");
 
-  // VW-56: an alpha condition's per-row values are opacities, per node.
+  // An alpha condition's per-row values are opacities, per node.
   function mountRowAlpha(ifFalse, vals) {
     const e = document.createElement("div");
     document.body.appendChild(e);
@@ -189,18 +191,18 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ra.w._call("select", ["p1"]);
   ok(ra.n("p2").classList.contains("vellumwidget-cond-dim") && ra.n("p2").style.getPropertyValue("--vellumwidget-dim-opacity") === "0.6" &&
     !ra.n("p2").style.fill && !ra.n("p2").style.stroke,
-    "VW-56 svg: a non-member takes its own per-row opacity, not the theme dim [" + ra.n("p2").getAttribute("style") + "]");
-  ok(!ra.n("p1").classList.contains("vellumwidget-cond-dim"), "VW-56 svg: the member is left as drawn");
+    "svg: a non-member takes its own per-row opacity, not the theme dim [" + ra.n("p2").getAttribute("style") + "]");
+  ok(!ra.n("p1").classList.contains("vellumwidget-cond-dim"), "svg: the member is left as drawn");
   ra.w._call("select", ["p2"]);
   ok(ra.n("p1").style.getPropertyValue("--vellumwidget-dim-opacity") === "0.1" && !ra.n("p2").classList.contains("vellumwidget-cond-dim"),
-    "VW-56 svg: the opacities follow the selection");
+    "svg: the opacities follow the selection");
   const rb = mountRowAlpha(0.3, [null, "9"]);
   rb.w._call("select", ["p1"]);
   ok(rb.n("p2").style.getPropertyValue("--vellumwidget-dim-opacity") === "0.3",
-    "VW-56 svg: a value that is no opacity falls back to the constant if_false [" + rb.n("p2").getAttribute("style") + "]");
+    "svg: a value that is no opacity falls back to the constant if_false [" + rb.n("p2").getAttribute("style") + "]");
 }
 
-// ===================== VW-12: one element per point, or a fill + stroke twin =====================
+// ===================== one element per point, or a fill + stroke twin =====================
 // vellum draws a keyed point with a solid fill and an undashed solid stroke as
 // ONE element carrying both paints; older vellum drew a fill element followed
 // by a fill="none" stroke twin with the same data-key. The widget must behave
@@ -210,9 +212,9 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 {
   const css = document.getElementById("vellumwidget-style").textContent;
   ok(css.indexOf("paint-order: stroke fill") < 0,
-    "VW-12: no ring rule paints the stroke under the fill (a single element would hide half the ring)");
+    "no ring rule paints the stroke under the fill (a single element would hide half the ring)");
   ok((css.match(/paint-order: normal;/g) || []).length === 3,
-    "VW-12: hover, selection and focus rings all paint the stroke over the fill");
+    "hover, selection and focus rings all paint the stroke over the fill");
 
   const fixtures = {
     single:
@@ -244,7 +246,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     const svgE = e.querySelector("svg");
     const s1 = e.querySelectorAll('[data-key="s1"]');
     const s2 = e.querySelectorAll('[data-key="s2"]');
-    ok(s1.length === (kind === "single" ? 1 : 2), "VW-12 " + kind + ": fixture has the expected nodes per key");
+    ok(s1.length === (kind === "single" ? 1 : 2), kind + ": fixture has the expected nodes per key");
     function fireS(type, target) {
       const ev = new window.MouseEvent(type, { bubbles: true, clientX: 10, clientY: 10 });
       Object.defineProperty(ev, "target", { value: target, enumerable: true });
@@ -252,24 +254,24 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     }
     // hover the stroke node (the last one): tooltip + whole-key highlight
     fireS("pointermove", s1[s1.length - 1]);
-    ok(e.querySelector(".vellumwidget-tip").textContent === "one", "VW-12 " + kind + ": hover resolves the key from any of its nodes");
+    ok(e.querySelector(".vellumwidget-tip").textContent === "one", kind + ": hover resolves the key from any of its nodes");
     const grey = function (v) { return v === "rgb(204, 204, 204)" || v === "#cccccc"; };
     if (kind === "single") {
       ok(grey(s2[0].style.fill) && grey(s2[0].style.stroke),
-        "VW-12 single: a condition recolours both the fill and the stroke of the one element");
+        "single: a condition recolours both the fill and the stroke of the one element");
     } else {
       ok(grey(s2[0].style.fill) && !s2[0].style.stroke,
-        "VW-12 twin: a condition recolours the fill element's fill only");
+        "twin: a condition recolours the fill element's fill only");
       ok(!s2[1].style.fill && grey(s2[1].style.stroke),
-        "VW-12 twin: a condition recolours the twin's stroke, never its fill:none");
+        "twin: a condition recolours the twin's stroke, never its fill:none");
     }
-    ok(!s1[0].style.fill, "VW-12 " + kind + ": the hovered member keeps its colour");
+    ok(!s1[0].style.fill, kind + ": the hovered member keeps its colour");
     fireS("pointerleave", svgE);
     // click selects every node of the key
     fireS("click", s1[0]);
     ok(Array.prototype.every.call(s1, function (n) { return n.classList.contains("vellumwidget-selected"); }),
-      "VW-12 " + kind + ": click selects every node of the key");
-    ok(!s2[0].classList.contains("vellumwidget-selected"), "VW-12 " + kind + ": other keys stay unselected");
+      kind + ": click selects every node of the key");
+    ok(!s2[0].classList.contains("vellumwidget-selected"), kind + ": other keys stay unselected");
   });
 }
 
@@ -353,7 +355,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   );
 }
 
-// ============ declarative interactivity: cross-view filter (Option A) ============
+// ============ declarative interactivity: cross-view filter ============
 // Two composition cells with per-cell-unique keys sharing a `join` id. A point
 // selection in cell A, filter_by in cell B. Clicking a point in A hides only cell
 // B's non-matching rows (matched by join) — cell A (the source) stays fully shown.
@@ -490,7 +492,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(instP._test.graphAdjacency().neighbourExpand === null, "no preset -> no neighbourhood projection");
 }
 
-// ============ VW-88: condition() in another cell follows the brush by join ============
+// ============ condition() in another cell follows the brush by join ============
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
   const e = document.createElement("div");
@@ -519,11 +521,11 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const q = (k) => e.querySelector('[data-key="' + k + '"]');
   const grey = (n) => n.style.fill === "rgb(204, 204, 204)" || n.style.fill === "#cccccc";
   const r = inst._test.brushInterval({ x0: 21, y0: 50, x1: 100, y1: 150 }); // cell 1, data 0..3
-  ok(r && JSON.stringify(r.keys) === '["cell-1:a"]', "VW-88: the brush's members are cell 1's (" + JSON.stringify(r && r.keys) + ")");
+  ok(r && JSON.stringify(r.keys) === '["cell-1:a"]', "the brush's members are cell 1's (" + JSON.stringify(r && r.keys) + ")");
   ok(!grey(q("cell-2:a")) && grey(q("cell-2:b")),
-    "VW-88: condition() in cell 2 keeps the brushed rows' twin and dims the rest");
+    "condition() in cell 2 keeps the brushed rows' twin and dims the rest");
   inst._test.clearSelection();
-  ok(!grey(q("cell-2:a")) && !grey(q("cell-2:b")), "VW-88: clearing the brush restores cell 2");
+  ok(!grey(q("cell-2:a")) && !grey(q("cell-2:b")), "clearing the brush restores cell 2");
 }
 
 finish();

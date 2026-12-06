@@ -1,4 +1,7 @@
-test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composition adds elements", {
+# Real-browser checks of selection: reported data_ids and legend double-click.
+# Helpers in helper-browser.R.
+
+test_that("a lone plot hosting a plot-as-mark reports data_ids, a composition adds elements", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
   inner <- vellumplot::vplot(mt) |>
@@ -25,7 +28,7 @@ test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composi
       "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
       key
     ))
-    # no mark to click: say so, rather than fail on the CDP call (X-19)
+    # no mark to click: say so, rather than fail on the CDP call
     if (!is.character(found) || !nzchar(found)) {
       stop(
         sprintf(
@@ -85,7 +88,7 @@ test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composi
       auto_unbox = TRUE
     ))
   )
-  # no mark to click is a clear error, not a CDP failure (X-19)
+  # no mark to click is a clear error, not a CDP failure
   expect_error(
     click_input(host, "no-such-key"),
     'no mark whose key starts with "no-such-key"',
@@ -93,7 +96,7 @@ test_that("VW-91: a lone plot hosting a plot-as-mark reports data_ids, a composi
   )
 })
 
-test_that("VW-89: a real double-click on a swatch isolates its series without hiding it", {
+test_that("a real double-click on a swatch isolates its series without hiding it", {
   skip_browser()
   d <- data.frame(x = 1:30, y = 1:30, g = rep(c("a", "b", "c"), 10), id = 1:30)
   p <- vellumplot::vplot(d) |>

@@ -1,7 +1,9 @@
+// Axis-aware zoom: re-ticked axes, constant-size marks, furniture and
+// overlapping panels (srcts/features/axisZoom.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
 
-// ===================== axis-aware zoom (Phase 2, #3) =====================
+// ===================== axis-aware zoom (#3) =====================
 // Pure re-tick helpers (nice numbers, formatting, the T / T-inv seam), then the
 // DOM wiring: a pannable linear panel gets a transformed pan group + re-ticked
 // axes; non-linear / raster / multi-panel scenes fall back to viewBox zoom.
@@ -88,7 +90,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   const tmR = /matrix\(([-\d.eE]+)/.exec(on.inst._test.panTransform());
   ok(tmR && Math.abs(parseFloat(tmR[1]) - 1) < 1e-6, "axis_zoom: reset to full view -> identity scale");
 
-  // VP-204: vellumplot scopes axis names by cell and inset in a composition
+  // vellumplot scopes axis names by cell and inset in a composition
   // ("cell-2-inset-1-axis-x-3"); they are found as the unscoped ones are.
   {
     const scoped = linSvg
@@ -98,14 +100,14 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       .replace('"axis-title-x"', '"cell-2-inset-1-axis-title-x"');
     const sp = Object.assign({}, linPanels, { name: "cell-2-inset-1-panel-1-1" });
     const sz = mountAZ({ axisZoom: true }, scoped, [sp]);
-    ok(sz.inst._test.axisZoomActive() === true, "VP-204: scoped axis names: axis zoom is active");
-    ok(sz.inst._test.staticAxesHidden() === true, "VP-204: scoped axis groups are hidden under axis zoom");
+    ok(sz.inst._test.axisZoomActive() === true, "scoped axis names: axis zoom is active");
+    ok(sz.inst._test.staticAxesHidden() === true, "scoped axis groups are hidden under axis zoom");
     const unscopedN = on.inst._test.retickLabels().length;
     ok(unscopedN > 0 && sz.inst._test.retickLabels().length === unscopedN,
-      "VP-204: scoped axis groups anchor the re-ticked labels as unscoped ones do");
+      "scoped axis groups anchor the re-ticked labels as unscoped ones do");
   }
 
-  // VW-51: at deep zoom the re-ticked y labels ("25.0002") outgrow the static
+  // At deep zoom the re-ticked y labels ("25.0002") outgrow the static
   // ones ("25"); the y title moves out by the difference, never past the canvas
   // edge, and goes back home when the labels fit again. (jsdom has no text
   // layout, so widths come from the 0.6 em per character fallback.)
@@ -121,31 +123,31 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 80 50)" fill="#333333" font-family="sans-serif" font-size="12" text-anchor="end">25</text></g>' +
       '<g data-vellum-panel="axis-title-y"><text x="40" y="50" transform="rotate(-90 40 50)" font-size="12" text-anchor="middle" dominant-baseline="central">y</text></g></svg>';
     const tz = mountAZ({ axisZoom: true, maxZoom: 1e6 }, tSvg, tPanels);
-    ok(tz.inst._test.axisZoomActive() === true, "VW-51: the titled fixture is axis-zoomable");
+    ok(tz.inst._test.axisZoomActive() === true, "the titled fixture is axis-zoomable");
     const title = () => tz.el.querySelector('[data-vellum-panel="axis-title-y"] text');
     const shiftOf = () => {
       const m = /^translate\(([-\d.eE]+) 0\)/.exec(title().getAttribute("transform") || "");
       return m ? parseFloat(m[1]) : 0;
     };
     ok(shiftOf() === 0 && title().getAttribute("transform") === "rotate(-90 40 50)",
-      "VW-51: at the full view the y title keeps its static place");
+      "at the full view the y title keeps its static place");
     // a moderate zoom: labels like "24.5" (4 chars vs 2) need 2 * 0.6 * 12 = 14.4 px
     tz.inst._test.setView({ x: 90, y: 49, w: 2, h: 1 });
     const labs = tz.inst._test.retickLabels().map((l) => l.text);
     const wide = Math.max.apply(null, labs.filter((t) => t.indexOf(".") >= 0).map((t) => t.length));
-    ok(wide > 2, "VW-51: the zoomed y axis re-ticks to longer labels (" + labs.join(",") + ")");
+    ok(wide > 2, "the zoomed y axis re-ticks to longer labels (" + labs.join(",") + ")");
     const sh = shiftOf();
-    ok(sh < 0, "VW-51: the y title moves left when the labels grow (" + sh + ")");
+    ok(sh < 0, "the y title moves left when the labels grow (" + sh + ")");
     ok(/rotate\(-90 40 50\)$/.test(title().getAttribute("transform")),
-      "VW-51: the title keeps its own rotation after the shift");
+      "the title keeps its own rotation after the shift");
     // deep zoom: the shift is capped at the title's room (40 - 6 = 34 px)
     tz.inst._test.setView({ x: 90, y: 49.99, w: 0.0002, h: 0.0001 });
-    ok(shiftOf() >= -34 - 1e-6 && shiftOf() < sh, "VW-51: the shift grows with the labels but stops at the canvas edge (" + shiftOf() + ")");
+    ok(shiftOf() >= -34 - 1e-6 && shiftOf() < sh, "the shift grows with the labels but stops at the canvas edge (" + shiftOf() + ")");
     tz.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 });
-    ok(title().getAttribute("transform") === "rotate(-90 40 50)", "VW-51: back at the full view the title returns home");
+    ok(title().getAttribute("transform") === "rotate(-90 40 50)", "back at the full view the title returns home");
   }
 
-  // VW-59: when the shift is capped (a title with little room, near the canvas
+  // When the shift is capped (a title with little room, near the canvas
   // edge), the y labels are re-ticked with fewer decimals -- a coarser step,
   // still exact and distinct -- until they fit or two ticks would not stay in
   // view. Here the title has 12 - 6 = 6 px of room; "24.5" (4 chars) needs
@@ -168,21 +170,21 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     ez.inst._test.setView({ x: 90, y: 44, w: 10, h: 5 });
     const trimmed = yLabs();
     ok(trimmed.length >= 2 && trimmed.every((s) => /^\d+$/.test(s)),
-      "VW-59: a capped shift trims the y labels to whole numbers (" + trimmed.join(",") + ")");
-    ok(new Set(trimmed).size === trimmed.length, "VW-59: the trimmed labels stay distinct");
-    // the same view with room for the title keeps the finer labels (VW-51 only)
+      "a capped shift trims the y labels to whole numbers (" + trimmed.join(",") + ")");
+    ok(new Set(trimmed).size === trimmed.length, "the trimmed labels stay distinct");
+    // the same view with room for the title keeps the finer labels
     const roomy = mountAZ({ axisZoom: true, maxZoom: 1e6 }, eSvg.replace(/x="12" y="50" transform="rotate\(-90 12 50\)"/, 'x="60" y="50" transform="rotate(-90 60 50)"'), ePanels);
     roomy.inst._test.setView({ x: 90, y: 44, w: 10, h: 5 });
     const fine = roomy.inst._test.retickLabels().filter((l) => l.x < 80).map((l) => l.text);
     ok(fine.some((s) => s.indexOf(".") >= 0) && fine.length > trimmed.length,
-      "VW-59: with room to move the title, the finer labels stay (" + fine.join(",") + ")");
+      "with room to move the title, the finer labels stay (" + fine.join(",") + ")");
     // a deep zoom where no coarser step leaves two ticks keeps the exact labels
     ez.inst._test.setView({ x: 90, y: 49.99, w: 0.0002, h: 0.0001 });
     const deep = yLabs();
     ok(deep.length >= 2 && wide(deep) > 4 && new Set(deep).size === deep.length,
-      "VW-59: when trimming would leave under two ticks the labels keep their precision (" + deep.join(",") + ")");
+      "when trimming would leave under two ticks the labels keep their precision (" + deep.join(",") + ")");
     ez.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 });
-    ok(yLabs().length >= 2, "VW-59: back at the full view the axis re-ticks as before (" + yLabs().join(",") + ")");
+    ok(yLabs().length >= 2, "back at the full view the axis re-ticks as before (" + yLabs().join(",") + ")");
   }
 
   // fallbacks: an axis the re-ticker can't follow and raster mode decline
@@ -194,11 +196,11 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "axis_zoom: a custom-transform axis without static breaks falls back to viewBox zoom");
   ok(mountAZ({ axisZoom: true, raster: true }).inst._test.axisZoomActive() === false,
     "axis_zoom: raster mode falls back to viewBox zoom");
-  // VW-92: a described panel with no pannable group is skipped; the others zoom
+  // A described panel with no pannable group is skipped; the others zoom
   const ghost = mountAZ({ axisZoom: true }, linSvg, [linPanels, Object.assign({}, linPanels, { name: "panel-1-2" })]);
   ok(ghost.inst._test.axisZoomActive() === true && ghost.inst._test.panTransforms().length === 1,
-    "axis_zoom: a described panel with no pannable group is skipped (VW-92)");
-  // VW-106: in a partial zoom, an axis group whose labels all thinned away
+    "axis_zoom: a described panel with no pannable group is skipped");
+  // In a partial zoom, an axis group whose labels all thinned away
   // (no text, only tick marks) is matched to its panel by geometry and hidden
   // with the zoomed panel's axes; the skipped panel's keeps its marks.
   {
@@ -214,13 +216,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
     const thin = mountAZ({ axisZoom: true }, thinSvg, [linPanels]);
     ok(thin.inst._test.axisZoomActive() === true && thin.inst._test.panTransforms().length === 1,
-      "VW-106: the described panel zooms, the undescribed one is skipped");
+      "the described panel zooms, the undescribed one is skipped");
     const ty = thin.el.querySelector(".thin-y").parentNode;
     const oy = thin.el.querySelector(".other-y").parentNode;
     ok(ty.style.display === "none",
-      "VW-106: a label-less axis group beside the zoomed panel is hidden with its axes");
+      "a label-less axis group beside the zoomed panel is hidden with its axes");
     ok(oy.style.display !== "none",
-      "VW-106: the skipped panel's label-less axis group stays");
+      "the skipped panel's label-less axis group stays");
   }
   // a scene with no pan group (older upstream) also declines.
   const noPanSvg = linSvg.replace('<g data-vellum-pan="panel-1-1">', "").replace("</g></g>", "</g>");
@@ -235,7 +237,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(voidAZ.inst._test.retickLabels().length === 0,
     "axis_zoom: a void panel invents no re-ticked axes");
 
-  // VP-362: secondary ticks on the top and right edges, as long as the primary
+  // Secondary ticks on the top and right edges, as long as the primary
   // ones, leave the primary re-ticks on the bottom and left edges; with no
   // secondary labels to map, they stay where drawn while unzoomed.
   {
@@ -263,15 +265,15 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     };
     sz.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 });
     let e = edges();
-    ok(e.l > 0 && e.b > 0, "VP-362: primary re-ticks stay on the left and bottom edges (got " + JSON.stringify(e) + ")");
-    ok(e.r > 0 && e.t > 0, "VP-362: unzoomed, the secondary ticks are drawn on the right and top (got " + JSON.stringify(e) + ")");
+    ok(e.l > 0 && e.b > 0, "primary re-ticks stay on the left and bottom edges (got " + JSON.stringify(e) + ")");
+    ok(e.r > 0 && e.t > 0, "unzoomed, the secondary ticks are drawn on the right and top (got " + JSON.stringify(e) + ")");
     sz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
     e = edges();
     ok(e.l > 0 && e.b > 0 && e.r === 0 && e.t === 0,
-      "VP-362: zoomed, the primary ticks stay put and unmapped secondary ticks go (got " + JSON.stringify(e) + ")");
+      "zoomed, the primary ticks stay put and unmapped secondary ticks go (got " + JSON.stringify(e) + ")");
   }
 
-  // VW-17: vellumplot's panel furniture -- an opaque background rect first in the
+  // vellumplot's panel furniture -- an opaque background rect first in the
   // pan group, gridlines, then inward tick marks -- and theme_classic's axis line
   // in the axis group. The background leaves the pan group (so it neither covers
   // the re-ticked grid nor scales with T), the static ticks are hidden and
@@ -291,39 +293,39 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">25</text></g>' +
       '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
     const fz = mountAZ({ axisZoom: true }, furnSvg);
-    ok(fz.inst._test.axisZoomActive() === true, "VW-17: the furnished panel is axis-zoomable");
+    ok(fz.inst._test.axisZoomActive() === true, "the furnished panel is axis-zoomable");
     const outer = fz.el.querySelector('[data-vellum-panel="panel-1-1"]');
     const order = Array.prototype.map.call(outer.children, (c) =>
       c.getAttribute("class") || (c.hasAttribute("data-vellum-pan") ? "pan" : c.tagName));
     ok(JSON.stringify(order) === JSON.stringify(["bg", "vellumwidget-retick-grid", "pan"]),
-      "VW-17: panel order is background, re-ticked grid, pan group (got " + order.join(",") + ")");
+      "panel order is background, re-ticked grid, pan group (got " + order.join(",") + ")");
     const xt = fz.el.querySelector(".xt").parentNode, yt = fz.el.querySelector(".yt").parentNode;
     ok(xt.style.display === "none" && yt.style.display === "none",
-      "VW-17: the static tick marks are hidden with the static labels");
+      "the static tick marks are hidden with the static labels");
     ok(fz.el.querySelector('[data-vellum-id="layer-1-point-g1"]').style.display !== "none",
-      "VW-17: the first mark layer is left alone");
+      "the first mark layer is left alone");
     const xl = fz.el.querySelector(".xl");
     ok(xl.style.display !== "none" && xl.parentNode.style.display !== "none" &&
       xl.parentNode.querySelector("text").style.display === "none",
-      "VW-17: an axis line stays visible while its labels hide");
-    ok(fz.inst._test.staticAxesHidden() === true, "VW-17: staticAxesHidden counts a kept axis line as hidden axes");
+      "an axis line stays visible while its labels hide");
+    ok(fz.inst._test.staticAxesHidden() === true, "staticAxesHidden counts a kept axis line as hidden axes");
     fz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
     const grid = outer.querySelector(".vellumwidget-retick-grid");
     const ticks = grid.querySelectorAll("line.vellumwidget-retick-tick");
     ok(ticks.length > 0 && fz.inst._test.retickGridCount() > 0,
-      "VW-17: re-ticked tick marks are drawn beside the re-ticked gridlines");
+      "re-ticked tick marks are drawn beside the re-ticked gridlines");
     const xTicks = Array.prototype.filter.call(ticks, (l) => l.getAttribute("x1") === l.getAttribute("x2"));
     ok(xTicks.length > 0 && xTicks.every((l) => +l.getAttribute("y1") === 90 && +l.getAttribute("y2") === 85 &&
       l.getAttribute("stroke") === "#333333" && l.getAttribute("stroke-width") === "1.5"),
-      "VW-17: x ticks grow 5px up from the bottom edge in the static stroke");
+      "x ticks grow 5px up from the bottom edge in the static stroke");
     const kids = Array.prototype.slice.call(grid.children);
     ok(kids.findIndex((l) => l.classList.contains("vellumwidget-retick-tick")) >
-      kids.length - 1 - ticks.length, "VW-17: tick marks sit on top of every gridline");
+      kids.length - 1 - ticks.length, "tick marks sit on top of every gridline");
     ok(!fz.el.querySelector(".bg").closest("[data-vellum-pan]"),
-      "VW-17: the background is outside the pan group, so a zoom does not scale it");
+      "the background is outside the pan group, so a zoom does not scale it");
   }
 
-  // VW-66: a composition cell themed panel.grid = element_blank() keeps no
+  // A composition cell themed panel.grid = element_blank() keeps no
   // gridlines in the widget, the cells show the static breaks at the unzoomed
   // view (no extra 400 on a 0-418 axis whose static breaks stop at 300), and a
   // panel's minor / major gridlines keep their own static strokes.
@@ -352,30 +354,30 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
         x: Object.assign({}, xAx, { grid: blank }), y: Object.assign({}, yAx, { grid: blank }) }
     ];
     const cz = mountAZ({ axisZoom: true, maxZoom: 1e6 }, cmpSvg, cmpPanels);
-    ok(cz.inst._test.axisZoomActive() === true, "VW-66: the composition fixture is axis-zoomable");
+    ok(cz.inst._test.axisZoomActive() === true, "the composition fixture is axis-zoomable");
     const gridOf = (nm) => Array.prototype.slice.call(
       cz.el.querySelectorAll('[data-vellum-panel="' + nm + '"] .vellumwidget-retick-grid line'));
     ok(gridOf("cell-2-panel-1-1").length === 0,
-      "VW-66: a cell with panel.grid = element_blank() gets no re-ticked gridlines");
+      "a cell with panel.grid = element_blank() gets no re-ticked gridlines");
     const g1 = gridOf("cell-1-panel-1-1");
-    ok(g1.length > 0, "VW-66: the gridded cell keeps its gridlines");
+    ok(g1.length > 0, "the gridded cell keeps its gridlines");
     const yLabs0 = cz.inst._test.retickLabels().filter((l) => l.x < 20).map((l) => l.text);
     ok(JSON.stringify(yLabs0.slice().sort()) === JSON.stringify(["0", "200"]),
-      "VW-66: the unzoomed view shows the static y breaks (got " + yLabs0.join(",") + ")");
+      "the unzoomed view shows the static y breaks (got " + yLabs0.join(",") + ")");
     const strokes = g1.map((l) => l.getAttribute("stroke") + "/" + l.getAttribute("stroke-width"));
     ok(strokes.indexOf("#dddddd/1") >= 0 && strokes.indexOf("#eeeeee/0.5") >= 0,
-      "VW-66: major and minor gridlines keep their own static strokes");
+      "major and minor gridlines keep their own static strokes");
     const firstMajor = g1.findIndex((l) => l.getAttribute("stroke") === "#dddddd");
     ok(g1.slice(firstMajor).every((l) => l.getAttribute("stroke") === "#dddddd"),
-      "VW-66: minor gridlines are drawn under the major ones");
+      "minor gridlines are drawn under the major ones");
     cz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
-    ok(gridOf("cell-2-panel-1-1").length === 0, "VW-66: the blank cell stays gridless after a zoom");
+    ok(gridOf("cell-2-panel-1-1").length === 0, "the blank cell stays gridless after a zoom");
     const yLabsZ = cz.inst._test.retickLabels().filter((l) => l.x < 20).map((l) => l.text);
-    ok(JSON.stringify(yLabsZ) !== JSON.stringify(yLabs0), "VW-66: a zoom re-ticks the axes");
+    ok(JSON.stringify(yLabsZ) !== JSON.stringify(yLabs0), "a zoom re-ticks the axes");
     cz.inst._test.setView({ x: 0, y: 0, w: 200, h: 200 });
     const yLabsR = cz.inst._test.retickLabels().filter((l) => l.x < 20).map((l) => l.text);
     ok(JSON.stringify(yLabsR.slice().sort()) === JSON.stringify(["0", "200"]),
-      "VW-66: resetting the zoom brings the static breaks back");
+      "resetting the zoom brings the static breaks back");
   }
 
   // navigator + axis_zoom cooperate: the navigator's x-only zoom is rendered THROUGH
@@ -394,7 +396,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "nav+axis_zoom: base viewBox stays fixed (frame doesn't move)");
 }
 
-// ===================== constant-size markers on zoom (2B) =====================
+// ===================== constant-size markers on zoom =====================
 {
   const T = window.__vellumwidgetTest;
   // normalizeElements decodes the mark kind (columnar + scalar).
@@ -411,7 +413,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   // A glyph (point) and a positional mark (rect), both keyed, inside the pan group.
   // Plus a legend swatch (also a `point` glyph) OUTSIDE the pan group, positioned by
   // a `transform` attribute — it must NOT be counter-scaled (that would override the
-  // attribute and fling it to a corner; see the legend-swatch regression below).
+  // attribute and fling it to a corner; see the legend-swatch check below).
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
     '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)"><g data-vellum-pan="panel-1-1">' +
@@ -440,7 +442,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     };
   }
 
-  // VW-47: in a large SVG scene hover dims the plot and clones the hovered
+  // In a large SVG scene hover dims the plot and clones the hovered
   // marks into the overlay, outside the pan group whose --vw-ix/--vw-iy a
   // constant-size glyph counter-scales by: the clone carries its own.
   {
@@ -463,13 +465,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     fireOn(e.querySelector("svg"), "pointermove", e.querySelector('[data-key="p"]'));
     const any = Array.from(e.querySelectorAll(".vellumwidget-hl")).filter((n) => !n.closest("[data-vellum-pan]"));
     ok(i._test.largeDim() && any.length === 1 && any[0].style.getPropertyValue("--vw-ix") === "0.5" && any[0].style.getPropertyValue("--vw-iy") === "0.5",
-      "VW-47: a hover clone in the large-scene overlay carries its panel's counter-scale [" + (any[0] && any[0].getAttribute("style")) + "]");
-    // VW-54: zooming while the hover shows (no pointer move) re-clones it at
+      "a hover clone in the large-scene overlay carries its panel's counter-scale [" + (any[0] && any[0].getAttribute("style")) + "]");
+    // Zooming while the hover shows (no pointer move) re-clones it at
     // the new counter-scale instead of leaving the old one.
     i._test.setView({ x: 75, y: 37.5, w: 50, h: 25 });
     const any2 = Array.from(e.querySelectorAll(".vellumwidget-hl")).filter((n) => !n.closest("[data-vellum-pan]"));
     ok(any2.length === 1 && any2[0].style.getPropertyValue("--vw-ix") === "0.25" && any2[0].style.getPropertyValue("--vw-iy") === "0.25",
-      "VW-54: a zoom during a hover refreshes the overlay clone's counter-scale [" + (any2[0] && any2[0].getAttribute("style")) + "]");
+      "a zoom during a hover refreshes the overlay clone's counter-scale [" + (any2[0] && any2[0].getAttribute("style")) + "]");
   }
 
   // "fixed" (default): the glyph is counter-scaled from the shared vars; the
@@ -507,7 +509,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "constant-marks: zoom_marks='scale' leaves strokes scaling too (older behaviour)");
 }
 
-// --- axis_zoom re-ticks a secondary axis through its transform (VW-10b) ----
+// --- axis_zoom re-ticks a secondary axis through its transform ----
 {
   const TS = window.__vellumwidgetTest;
   const pl = TS.parseSecLabels(["$1,000", "$2,500", "$4,000"]);
@@ -569,7 +571,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "sec axis: zoomed, the top axis re-ticks through x / 10");
 }
 
-// ============ VW-26: unkeyed panel furniture keeps its size under axis zoom ============
+// ============ unkeyed panel furniture keeps its size under axis zoom ============
 {
   const panel = {
     name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90,
@@ -609,18 +611,18 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(note.style.transformBox === "view-box" && /^translate\(60px, ?30px\) scale\(var\(--vw-ix/.test(note.style.transform) &&
      /translate\(-60px, ?-30px\) matrix\(1, ?0, ?0, ?1, ?20, ?10\)$/.test(note.style.transform),
     "furniture: annotation text counter-scales about its anchor and keeps its placement");
-  // VW-41: a rotated label (vellum's `matrix(...) rotate(a x y)`) counter-scales
+  // A rotated label (vellum's `matrix(...) rotate(a x y)`) counter-scales
   // about its anchor and keeps its rotation: the whole list is composed.
   const rotT = f.q("text.rot").style.transform;
   ok(/^translate\(0px, ?100px\) scale\(var\(--vw-ix/.test(rotT) && /translate\(-?0px, ?-100px\) matrix\(/.test(rotT),
-    "furniture: a bare rotate() text counter-scales about its rotated anchor (VW-41) [" + rotT + "]");
+    "furniture: a bare rotate() text counter-scales about its rotated anchor [" + rotT + "]");
   const mrot = f.q("text.mrot").style.transform;
   const mm = /matrix\(([^)]*)\)$/.exec(mrot);
   const mv = mm ? mm[1].split(",").map(Number) : [];
   const c40 = Math.cos(40 * Math.PI / 180), s40 = Math.sin(40 * Math.PI / 180);
   ok(/^translate\(60px, ?30px\) scale\(var\(--vw-ix/.test(mrot) && mv.length === 6 &&
      Math.abs(mv[0] - c40) < 1e-9 && Math.abs(mv[1] + s40) < 1e-9 && Math.abs(mv[2] - s40) < 1e-9 && Math.abs(mv[3] - c40) < 1e-9,
-    "furniture: matrix(...) rotate(...) text keeps its rotation under the counter-scale (VW-41)");
+    "furniture: matrix(...) rotate(...) text keeps its rotation under the counter-scale");
   ok(!f.q("text.odd").style.transform, "furniture: text with a transform it can't read is left alone");
   const up = f.q("circle.up");
   ok(/scale\(var\(--vw-ix/.test(up.style.transform) && up.style.transformBox === "fill-box" && !up.hasAttribute("vector-effect"),

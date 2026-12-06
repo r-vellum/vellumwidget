@@ -1,4 +1,7 @@
-test_that("VW-17: zoomed re-ticked gridlines paint over the panel background", {
+# Real-browser checks of zoom: re-ticked axes, max zoom, insets, marginals and
+# facets. Helpers in helper-browser.R.
+
+test_that("zoomed re-ticked gridlines paint over the panel background", {
   skip_browser()
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg, model = rownames(mtcars))
   w <- vellumplot::vplot(df) |>
@@ -28,7 +31,7 @@ test_that("VW-17: zoomed re-ticked gridlines paint over the panel background", {
   expect_gt(as.integer(parts[3]), 0) # re-drawn at the new breaks
 })
 
-test_that("VW-44: wheeling past max_zoom stops at it, with the cursor's point held still", {
+test_that("wheeling past max_zoom stops at it, with the cursor's point held still", {
   skip_browser()
   set.seed(4)
   df <- data.frame(x = runif(200), y = runif(200), id = paste0("p", 1:200))
@@ -75,7 +78,7 @@ test_that("VW-44: wheeling past max_zoom stops at it, with the cursor's point he
   }
 })
 
-test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marginals", {
+test_that("wheel zoom moves every panel of an inset over a plot with marginals", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars), cyl = factor(cyl))
   a <- vellumplot::vplot(mt) |>
@@ -109,7 +112,7 @@ test_that("VW-87: wheel zoom moves every panel of an inset over a plot with marg
   }
 })
 
-test_that("VW-94: marginal strips follow their panel's axis zoom", {
+test_that("marginal strips follow their panel's axis zoom", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
   base <- vellumplot::vplot(mt) |>
@@ -162,7 +165,7 @@ test_that("VW-94: marginal strips follow their panel's axis zoom", {
   }
 })
 
-test_that("VW-94: raster mode with no keyed marks zooms by axis", {
+test_that("raster mode with no keyed marks zooms by axis", {
   skip_browser()
   p <- vellumplot::vplot(faithful) |>
     vellumplot::mark_point(x = eruptions, y = waiting)
@@ -183,7 +186,7 @@ test_that("VW-94: raster mode with no keyed marks zooms by axis", {
   expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", tf)), 1.1)
 })
 
-test_that("VW-98: marginal strips carry no keyed marks to hit-test under zoom", {
+test_that("marginal strips carry no keyed marks to hit-test under zoom", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
   p <- vellumplot::vplot(mt) |>
@@ -219,7 +222,7 @@ test_that("VW-98: marginal strips carry no keyed marks to hit-test under zoom", 
   }
 })
 
-test_that("VW-100: re-ticked labels keep the plot's labeller, or its static ticks", {
+test_that("re-ticked labels keep the plot's labeller, or its static ticks", {
   skip_browser()
   rot <- function(p) {
     vellumplot::theme(
@@ -276,7 +279,7 @@ test_that("VW-100: re-ticked labels keep the plot's labeller, or its static tick
   }
 })
 
-test_that("VW-104: a deep zoom keeps gridlines under a labeller it can't reproduce", {
+test_that("a deep zoom keeps gridlines under a labeller it can't reproduce", {
   skip_browser()
   p <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
@@ -306,7 +309,7 @@ test_that("VW-104: a deep zoom keeps gridlines under a labeller it can't reprodu
   }
 })
 
-test_that("VW-86: a brush in the facet gap under axis zoom clears the selection", {
+test_that("a brush in the facet gap under axis zoom clears the selection", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
   p <- vellumplot::vplot(mt) |>
@@ -399,7 +402,7 @@ test_that("VW-86: a brush in the facet gap under axis zoom clears the selection"
   }
 })
 
-test_that("VW-92: a panel missing from the scene model leaves the others zooming", {
+test_that("a panel missing from the scene model leaves the others zooming", {
   skip_browser()
   mt <- transform(mtcars, id = rownames(mtcars))
   a <- vellumplot::vplot(mt) |>
@@ -461,7 +464,7 @@ test_that("VW-92: a panel missing from the scene model leaves the others zooming
   expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", main)), 1.1)
 })
 
-test_that("VP-362: secondary-axis ticks keep each re-tick on its own edge", {
+test_that("secondary-axis ticks keep each re-tick on its own edge", {
   skip_browser()
   p <- vellumplot::vplot(mtcars, width = 5, height = 4) |>
     vellumplot::mark_point(x = wt, y = mpg) |>

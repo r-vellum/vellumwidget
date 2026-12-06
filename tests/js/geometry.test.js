@@ -1,7 +1,9 @@
+// Pure geometry helpers: rectangles, brushes, nearest keys and viewBoxes
+// (srcts/geometry.ts, srcts/viewbox.ts).
 "use strict";
 const { ok, T, finish } = require("./harness");
 
-// ===================== Phase 4: geometry helpers (pure) =====================
+// ===================== geometry helpers (pure) =====================
 ok(!!T, "pure geometry helpers exposed for testing");
 
 ok(T.rectsIntersect({ x0: 0, y0: 0, x1: 2, y1: 2 }, { x0: 1, y0: 1, x1: 3, y1: 3 }), "rectsIntersect: overlap");

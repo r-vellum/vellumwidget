@@ -1,5 +1,5 @@
-# Raster mode uses vellum's split render when the installed vellum has it
-# (VW-14). Tests of the single-image fallback shell pin that path explicitly, so
+# Raster mode uses vellum's split render when the installed vellum has it.
+# Tests of the single-image fallback shell pin that path explicitly, so
 # they hold against both an old and a new vellum.
 local_single_raster <- function(env = parent.frame()) {
   testthat::local_mocked_bindings(
@@ -31,7 +31,7 @@ local_single_raster <- function(env = parent.frame()) {
   out
 }
 
-# The key column's integer differences, whatever their form (VW-40).
+# The key column's integer differences, whatever their form.
 .key_deltas_r <- function(key) {
   if (is.null(key$db)) {
     return(key$delta)

@@ -1,7 +1,9 @@
+// Scale binds: bind_scale() overview + detail and select_interval(bind =
+// "scales") (srcts/features/bindScales.ts, srcts/binds.ts).
 "use strict";
 const { ok, untype, window, document, widgetDef, T, firePointer, finish } = require("./harness");
 
-// ============ scale binds: bind_scale() overview + detail, bind = "scales" (F-15) ============
+// ============ scale binds: bind_scale() overview + detail, bind = "scales" ============
 {
   const T = window.__vellumwidgetTest;
   const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -95,27 +97,27 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   iOD._test.brushInterval({ x0: 300, y0: 20, x1: 340, y1: 80 });
   ok(tOf(iOD, "cell-2-panel-1-1") === "matrix(4 0 0 1 -820 0)" && iOD._test.intervals().br.range.panel === "cell-1-panel-1-1",
     "bind_scale: brushing the detail cell does not re-drive its own bind");
-  // VW-18: with binds each cell zooms on its own. A zoom in the overview (the
+  // With binds each cell zooms on its own. A zoom in the overview (the
   // active cell) leaves the detail's unbound y alone ...
   iOD._test.setView({ x: 50, y: 25, w: 200, h: 50 });
   ok(tOf(iOD, "cell-2-panel-1-1") === "matrix(4 0 0 1 -820 0)",
-    "VW-18: zooming the overview cell leaves the bound detail's unbound axis alone (" + tOf(iOD, "cell-2-panel-1-1") + ")");
-  ok(/^matrix\(2 0 0 2 /.test(tOf(iOD, "cell-1-panel-1-1")), "VW-18: the overview cell zooms itself");
+    "zooming the overview cell leaves the bound detail's unbound axis alone (" + tOf(iOD, "cell-2-panel-1-1") + ")");
+  ok(/^matrix\(2 0 0 2 /.test(tOf(iOD, "cell-1-panel-1-1")), "the overview cell zooms itself");
   // ... and a zoom in the detail moves only its unbound y (the bound x holds),
   // leaving the overview's zoom where it was.
   iOD._test.focusCell("cell-2");
   ok(iOD._test.activeCell() === "cell-2" && iOD._test.getView().w === 400,
-    "VW-18: focusing the detail cell hands it its own (full) view");
+    "focusing the detail cell hands it its own (full) view");
   iOD._test.setView({ x: 0, y: 25, w: 400, h: 50 });
   const tz = tOf(iOD, "cell-2-panel-1-1");
-  ok(/^matrix\(4 0 0 2 -820 /.test(tz), "VW-18: the bound x holds while y follows the detail cell's zoom (" + tz + ")");
-  ok(/^matrix\(2 0 0 2 /.test(tOf(iOD, "cell-1-panel-1-1")), "VW-18: the overview keeps its own zoom");
+  ok(/^matrix\(4 0 0 2 -820 /.test(tz), "the bound x holds while y follows the detail cell's zoom (" + tz + ")");
+  ok(/^matrix\(2 0 0 2 /.test(tOf(iOD, "cell-1-panel-1-1")), "the overview keeps its own zoom");
   iOD._test.focusCell("cell-1");
-  ok(iOD._test.getView().w === 200, "VW-18: re-focusing the overview restores its parked view");
-  ok(/^matrix\(4 0 0 2 -820 /.test(tOf(iOD, "cell-2-panel-1-1")), "VW-18: the detail keeps its parked view");
+  ok(iOD._test.getView().w === 200, "re-focusing the overview restores its parked view");
+  ok(/^matrix\(4 0 0 2 -820 /.test(tOf(iOD, "cell-2-panel-1-1")), "the detail keeps its parked view");
   iOD._test.resetZoom();
   ok(tOf(iOD, "cell-1-panel-1-1") === "matrix(1 0 0 1 0 0)" && tOf(iOD, "cell-2-panel-1-1") === "matrix(4 0 0 1 -820 0)",
-    "VW-18: reset returns every cell to its full view (the bound x stays bound)");
+    "reset returns every cell to its full view (the bound x stays bound)");
   iOD._test.clearSelection();
   ok(tOf(iOD, "cell-2-panel-1-1") === "matrix(1 0 0 1 0 0)", "bind_scale: clearing the brush resets the detail's zoom");
   const z2 = captured["bindod_zoom"];
@@ -147,17 +149,17 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
     "bind = scales: the detail (its own 0..200 scale) zooms to 25..75 (" + tOf(iSc, "cell-2-panel-1-1") + ")");
   const zd = captured["bindsc_zoom"].panels["cell-2-panel-1-1"];
   ok(zd && near(zd.x[0], 25) && near(zd.x[1], 75), "bind = scales: the detail reports the linked range");
-  // VW-18: a y zoom on the source view does not reach the detail's unbound y.
+  // A y zoom on the source view does not reach the detail's unbound y.
   iSc._test.setView({ x: 50, y: 25, w: 200, h: 50 });
   ok(tOf(iSc, "cell-2-panel-1-1") === "matrix(4 0 0 1 -740 0)",
-    "VW-18: zooming the scales-bound source moves only the detail's bound axis (" + tOf(iSc, "cell-2-panel-1-1") + ")");
+    "zooming the scales-bound source moves only the detail's bound axis (" + tOf(iSc, "cell-2-panel-1-1") + ")");
   iSc._test.setView({ x: 50, y: 0, w: 200, h: 100 });
   iSc._test.clearSelection(); // an empty-space click keeps the view-driven selection
   ok(iSc._test.intervals().z, "bind = scales: clearing the selection does not drop the view-driven interval");
   iSc._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   ok(!iSc._test.intervals().z && tOf(iSc, "cell-2-panel-1-1") === "matrix(1 0 0 1 0 0)",
     "bind = scales: resetting the zoom empties the selection and unbinds the detail");
-  // VW-83: under multi-panel axis zoom a band across both cells is drawn once
+  // Under multi-panel axis zoom a band across both cells is drawn once
   // per panel (each through its own transform), and a band in one cell once.
   const iX = mountOD("vw83az", {
     selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }],
@@ -167,13 +169,13 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   const bandsX = iX._test.intervalBands();
   ok(rX && rX.fields.intervals.length === 2 && JSON.stringify(rX.fields.intervals[0].x) === "[50,100]" &&
     JSON.stringify(rX.fields.intervals[1].x) === "[0,50]",
-    "VW-83: an axis-zoom brush across two cells takes each cell's own range");
+    "an axis-zoom brush across two cells takes each cell's own range");
   ok(bandsX.length === 2 && bandsX[0].x === 100 && bandsX[0].w === 80 && bandsX[1].x === 220 && bandsX[1].w === 80,
-    "VW-83: the band is drawn once per cell, clipped to it (" + JSON.stringify(bandsX) + ")");
+    "the band is drawn once per cell, clipped to it (" + JSON.stringify(bandsX) + ")");
   ok(JSON.stringify(rX.keys.slice().sort()) === '["d1","o2"]',
-    "VW-83: a shared brush picks each cell's own marks");
+    "a shared brush picks each cell's own marks");
   iX._test.brushInterval({ x0: 60, y0: 20, x1: 100, y1: 80 });
-  ok(iX._test.intervalBands().length === 1, "VW-83: a brush in one cell draws one band");
+  ok(iX._test.intervalBands().length === 1, "a brush in one cell draws one band");
   // Zoom cell 1 2x about its left edge (its x now shows 0..50), cell 2 stays.
   // A brush from base x 100 (cell 1, data 25) to 300 (cell 2, data 50): each
   // part goes through its own panel's transform.
@@ -183,21 +185,21 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   const dataAt = (name, px0, bx) => { const m = mtx(name); return ((bx - m[4]) / m[0] - px0) / 160 * 100; };
   const e1 = [dataAt("cell-1-panel-1-1", 20, 100), dataAt("cell-1-panel-1-1", 20, 180)];
   const e2 = [dataAt("cell-2-panel-1-1", 220, 220), dataAt("cell-2-panel-1-1", 220, 300)];
-  ok(mtx("cell-1-panel-1-1")[0] === 2, "VW-83: the fixture is zoomed 2x in x (" + tOf(iX, "cell-1-panel-1-1") + ")");
+  ok(mtx("cell-1-panel-1-1")[0] === 2, "the fixture is zoomed 2x in x (" + tOf(iX, "cell-1-panel-1-1") + ")");
   const sceneRect = { x0: 60, y0: 20, x1: 300, y1: 80 }; // corners mapped through different panels: meaningless across them
   const rZ = iX._test.brushInterval(sceneRect, { x0: 100, y0: 20, x1: 300, y1: 80 });
   ok(rZ && near(rZ.fields.intervals[0].x[0], e1[0]) && near(rZ.fields.intervals[0].x[1], e1[1]) &&
     near(rZ.fields.intervals[1].x[0], e2[0]) && near(rZ.fields.intervals[1].x[1], e2[1]),
-    "VW-83: zoomed, each cell's range goes through its own transform (" + JSON.stringify(rZ && rZ.fields.intervals) + " vs " + JSON.stringify([e1, e2]) + ")");
+    "zoomed, each cell's range goes through its own transform (" + JSON.stringify(rZ && rZ.fields.intervals) + " vs " + JSON.stringify([e1, e2]) + ")");
   const fZ = iX._test.brushDataFieldsBase(sceneRect, { x0: 100, y0: 20, x1: 300, y1: 80 });
   ok(fZ.panels.length === 2 && near(fZ.panels[0].x0d, e1[0]) && near(fZ.panels[1].x1d, e2[1]),
-    "VW-83: _brush panels follow the zoom too");
+    "_brush panels follow the zoom too");
   // pan cell 1 (a pure translation) and check again
   iX._test.setView({ x: 60, y: 0, w: 200, h: 100 });
   const e1p = [dataAt("cell-1-panel-1-1", 20, 100), dataAt("cell-1-panel-1-1", 20, 180)];
   const rP = iX._test.brushInterval(sceneRect, { x0: 100, y0: 20, x1: 300, y1: 80 });
   ok(rP && near(rP.fields.intervals[0].x[0], e1p[0]) && near(rP.fields.intervals[0].x[1], e1p[1]) && !near(e1p[0], e1[0]),
-    "VW-83: after a pan the ranges follow the new transform");
+    "after a pan the ranges follow the new transform");
   // A real lasso across both (zoomed) cells: its `panels` go through each
   // cell's own transform, from the lasso's bounds in the base frame.
   iX._test.setMode("lasso");
@@ -213,12 +215,12 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   ok(lz && lz.lasso === true && lz.panels && lz.panels.length === 2 &&
     near(lz.panels[0].x0d, e1p[0]) && near(lz.panels[0].x1d, e1p[1]) &&
     near(lz.panels[1].x0d, e2p[0]) && near(lz.panels[1].x1d, e2p[1]),
-    "VW-83: a lasso across zoomed cells reports each cell's range through its own transform (" + JSON.stringify(lz && lz.panels) + ")");
+    "a lasso across zoomed cells reports each cell's range through its own transform (" + JSON.stringify(lz && lz.panels) + ")");
   iX._test.setMode("brush");
   iX._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   iX._test.brushInterval({ x0: 100, y0: 20, x1: 300, y1: 80 });
   iX._test.clearSelection();
-  ok(iX._test.intervalBands().length === 0, "VW-83: clearing removes every band rect");
+  ok(iX._test.intervalBands().length === 0, "clearing removes every band rect");
   window.Shiny = savedShiny; window.HTMLWidgets.shinyMode = savedMode;
 }
 

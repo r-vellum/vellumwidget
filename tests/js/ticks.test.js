@@ -1,7 +1,9 @@
+// Axis tick generation and labeller reproduction for re-ticked axes
+// (srcts/ticks.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
-// VW-100: the re-ticker writes its labels as the plot's labeller did, or keeps
+// The re-ticker writes its labels as the plot's labeller did, or keeps
 // the static ticks when it can't.
 {
   const TK = window.__vellumwidgetTest;
@@ -12,44 +14,45 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const plain = TK.labelFormat(ax(["2", "3", "4", "5"]));
-  ok(plain && plain.mult === 1 && !plain.prefix && !plain.suffix && !plain.comma, "VW-100: default labels are plain");
+  ok(plain && plain.mult === 1 && !plain.prefix && !plain.suffix && !plain.comma, "default labels are plain");
   const pct = TK.labelFormat(axb([0.2, 0.3, 0.4], ["20%", "30%", "40%"]));
-  ok(pct && pct.mult === 100 && pct.suffix === "%" && !pct.intOnly, "VW-100: a percent labeller is found (" + JSON.stringify(pct) + ")");
-  ok(TK.labelFormat(ax(["a", "b", "c", "d"])) === null, "VW-100: a labeller with no numbers can't be reproduced");
-  ok(TK.labelFormat(ax(["2", "3", "5", "4"])) === null, "VW-100: labels that are not their breaks can't be reproduced");
+  ok(pct && pct.mult === 100 && pct.suffix === "%" && !pct.intOnly, "a percent labeller is found (" + JSON.stringify(pct) + ")");
+  ok(TK.labelFormat(ax(["a", "b", "c", "d"])) === null, "a labeller with no numbers can't be reproduced");
+  ok(TK.labelFormat(ax(["2", "3", "5", "4"])) === null, "labels that are not their breaks can't be reproduced");
   const dol = axb([0.2, 0.3, 0.4, 0.5], ["$0.2", "$0.3", "$0.4", "$0.5"]);
   ok(lab(dol, 0.2, 0.3).every((l) => /^\$0\.\d+$/.test(l)) && lab(dol, 0.2, 0.3).length > 2,
-    "VW-100: re-ticked labels keep a prefix (" + lab(dol, 0.2, 0.3) + ")");
+    "re-ticked labels keep a prefix (" + lab(dol, 0.2, 0.3) + ")");
   const t = axb([0.2, 0.3, 0.4, 0.5], ["0.2 t", "0.3 t", "0.4 t", "0.5 t"]);
   ok(same(lab(t, 0.2, 0.3), ["0.2 t", "0.22 t", "0.24 t", "0.26 t", "0.28 t", "0.3 t"]),
-    "VW-100: re-ticked labels keep a suffix (" + lab(t, 0.2, 0.3) + ")");
+    "re-ticked labels keep a suffix (" + lab(t, 0.2, 0.3) + ")");
   ok(same(lab(ax(["2,000", "3,000", "4,000", "5,000"]), 2, 3).slice(0, 2), ["2,000", "2,200"]),
-    "VW-100: a scaled labeller with thousands commas is carried");
+    "a scaled labeller with thousands commas is carried");
   ok(same(lab(ax(["a", "b", "c", "d"]), 1.5, 4.5), ["a", "b", "c"]),
-    "VW-100: an unreproducible labeller keeps the static ticks in view");
-  // review: European separators can't be read for sure -> static ticks
+    "an unreproducible labeller keeps the static ticks in view");
+  // European separators can't be read for sure -> static ticks
   ok(TK.labelFormat(axb([0, 1000, 2000, 3000], ["0", "1.000", "2.000", "3.000"])) === null,
-    "VW-100: '1.000' for a thousand (big.mark '.') is not read as one");
+    "'1.000' for a thousand (big.mark '.') is not read as one");
   ok(TK.labelFormat(axb([0, 0.25, 0.5, 0.75, 1], ["0,000", "0,250", "0,500", "0,750", "1,000"])) === null,
-    "VW-100: '0,250' (decimal mark ',') is not read as 250");
+    "'0,250' (decimal mark ',') is not read as 250");
   // integer-coded breaks under a word stay on whole numbers
   const q = axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"]);
   ok(same(lab(q, 1.5, 3.5), ["Q2", "Q3"]) && same(lab(q, 1.8, 2.2), ["Q2"]),
-    "VW-100: 'Q1'..'Q4' re-tick on whole numbers (" + lab(q, 1.5, 3.5) + " / " + lab(q, 1.8, 2.2) + ")");
-  ok(same(lab(axb([1, 2, 3], ["Week 1", "Week 2", "Week 3"]), 2.5, 3.7), ["Week 3"]), "VW-100: 'Week 3', never 'Week 3.6'");
+    "'Q1'..'Q4' re-tick on whole numbers (" + lab(q, 1.5, 3.5) + " / " + lab(q, 1.8, 2.2) + ")");
+  ok(same(lab(axb([1, 2, 3], ["Week 1", "Week 2", "Week 3"]), 2.5, 3.7), ["Week 3"]), "'Week 3', never 'Week 3.6'");
   // a dollar labeller across zero ("-$4") and a fixed number of decimals
   const sd = axb([-4, 0, 4], ["-$4", "$0", "$4"]);
   ok(TK.labelFormat(sd) && same(lab(sd, -3, 3).filter((l) => l.charAt(0) === "-").slice(0, 1), ["-$3"]),
-    "VW-100: label_dollar's sign before the prefix (" + lab(sd, -3, 3) + ")");
+    "label_dollar's sign before the prefix (" + lab(sd, -3, 3) + ")");
   const cents = axb([0.5, 1, 1.5], ["$0.50", "$1.00", "$1.50"]);
-  ok(same(lab(cents, 0.5, 1), ["$0.50", "$0.60", "$0.70", "$0.80", "$0.90", "$1.00"]), "VW-100: cents keep two decimals (" + lab(cents, 0.5, 1) + ")");
+  ok(same(lab(cents, 0.5, 1), ["$0.50", "$0.60", "$0.70", "$0.80", "$0.90", "$1.00"]), "cents keep two decimals (" + lab(cents, 0.5, 1) + ")");
   // the unicode minus is kept
   const um = axb([-0.2, 0, 0.2], ["\u22120.2", "0.0", "0.2"]);
   ok(lab(um, -0.2, 0).some((l) => l.charAt(0) === "\u2212") && !lab(um, -0.2, 0).some((l) => l.charAt(0) === "-"),
-    "VW-100: a unicode minus stays (" + lab(um, -0.2, 0) + ")");
+    "a unicode minus stays (" + lab(um, -0.2, 0) + ")");
 }
 
-// VW-102 to VW-105: re-tick follow-ups.
+// Re-ticked labels: unreproducible labellers, currencies, units, scaled
+// multipliers and date formats.
 {
   const TK = window.__vellumwidgetTest;
   const axb = (breaks, labels, extra) => Object.assign({ type: "continuous", transform: "identity", data_lo: Math.min.apply(null, breaks) - 10,
@@ -58,7 +61,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const B = [50, 75, 100, 125, 150];
-  // VW-104: zoomed between two static breaks of a labeller the re-ticker
+  // Zoomed between two static breaks of a labeller the re-ticker
   // can't reproduce: unlabelled gridlines, never an empty panel
   for (const [nm, labels] of [["x + 1900", ["1950", "1975", "2000", "2025", "2050"]],
     ["label_bytes", ["50 B", "75 B", "100 kB", "125 kB", "150 MB"]],
@@ -67,84 +70,84 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     const a = axb(B, labels);
     const deep = TK.axisTicks(a, 101, 102, 5);
     ok(TK.labelFormat(a) === null && deep.length >= 2 && deep.every((t) => t.label === ""),
-      "VW-104: " + nm + " between two breaks keeps unlabelled gridlines (" + deep.length + " ticks)");
-    ok(same(lab(a, 60, 110), [labels[1], labels[2]]), "VW-104: " + nm + " still shows its static breaks in view");
+      "" + nm + " between two breaks keeps unlabelled gridlines (" + deep.length + " ticks)");
+    ok(same(lab(a, 60, 110), [labels[1], labels[2]]), "" + nm + " still shows its static breaks in view");
   }
   const lg = axb([0, 1, 2], ["one", "ten", "hundred"], { transform: "log10" });
   const lgDeep = TK.axisTicks(lg, 0.2, 0.25, 5);
-  ok(lgDeep.length >= 2 && lgDeep.every((t) => t.label === ""), "VW-104: a log axis between two breaks keeps unlabelled gridlines");
-  // VW-103: a word-prefixed currency is a quantity, with cents
+  ok(lgDeep.length >= 2 && lgDeep.every((t) => t.label === ""), "a log axis between two breaks keeps unlabelled gridlines");
+  // A word-prefixed currency is a quantity, with cents
   for (const pre of ["CHF ", "USD ", "EUR ", "US$", "\u20ac"]) {
     const a = axb(B, B.map((b) => pre + b));
     const f = TK.labelFormat(a);
-    ok(f && !f.intOnly && f.currency, "VW-103: '" + pre + "' is a currency, not a count");
-    ok(same(lab(a, 101, 102).slice(0, 2), [pre + "101.00", pre + "101.20"]), "VW-103: '" + pre + "' re-ticks with cents (" + lab(a, 101, 102) + ")");
-    ok(same(lab(a, 60, 70).slice(0, 2), [pre + "60", pre + "62"]), "VW-103: '" + pre + "' keeps whole units on a whole step");
+    ok(f && !f.intOnly && f.currency, "'" + pre + "' is a currency, not a count");
+    ok(same(lab(a, 101, 102).slice(0, 2), [pre + "101.00", pre + "101.20"]), "'" + pre + "' re-ticks with cents (" + lab(a, 101, 102) + ")");
+    ok(same(lab(a, 60, 70).slice(0, 2), [pre + "60", pre + "62"]), "'" + pre + "' keeps whole units on a whole step");
   }
-  ok(same(lab(axb(B, B.map((b) => "$" + b)), 101, 101.5).slice(0, 2), ["$101.00", "$101.10"]), "VW-103: label_dollar writes cents");
-  ok(TK.labelFormat(axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"])).intOnly, "VW-103: 'Q1' still counts");
-  ok(TK.labelFormat(axb([1, 2, 3], ["Lap 1", "Lap 2", "Lap 3"])).intOnly, "VW-103: 'Lap 1' still counts");
-  // VW-105: whole-number labels can't pin a fractional multiplier
-  ok(TK.labelFormat(axb([0, 10, 20, 30], ["0", "22", "44", "66"])) === null, "VW-105: round(x * 2.20462) is not read as x 2.2");
+  ok(same(lab(axb(B, B.map((b) => "$" + b)), 101, 101.5).slice(0, 2), ["$101.00", "$101.10"]), "label_dollar writes cents");
+  ok(TK.labelFormat(axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"])).intOnly, "'Q1' still counts");
+  ok(TK.labelFormat(axb([1, 2, 3], ["Lap 1", "Lap 2", "Lap 3"])).intOnly, "'Lap 1' still counts");
+  // Whole-number labels can't pin a fractional multiplier
+  ok(TK.labelFormat(axb([0, 10, 20, 30], ["0", "22", "44", "66"])) === null, "round(x * 2.20462) is not read as x 2.2");
   const kg = axb([0, 10, 20, 30], ["0", "22", "44", "66"]);
-  ok(same(lab(kg, 5, 25), ["22", "44"]), "VW-105: it keeps its static ticks (" + lab(kg, 5, 25) + ")");
+  ok(same(lab(kg, 5, 25), ["22", "44"]), "it keeps its static ticks (" + lab(kg, 5, 25) + ")");
   const pc = TK.labelFormat(axb([0.25, 0.5, 0.75], ["25%", "50%", "75%"]));
-  ok(pc && pc.mult === 100, "VW-105: a percent (whole multiplier) is still read");
+  ok(pc && pc.mult === 100, "a percent (whole multiplier) is still read");
   const k = TK.labelFormat(axb([1000, 2000, 3000], ["1k", "2k", "3k"]));
-  ok(k && Math.abs(k.mult - 0.001) < 1e-12, "VW-105: a power-of-ten scale ('2k') is still read");
+  ok(k && Math.abs(k.mult - 0.001) < 1e-12, "a power-of-ten scale ('2k') is still read");
   const half = TK.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
-  ok(half && Math.abs(half.mult - 2.2) < 1e-12, "VW-105: labels with decimals still pin x 2.2");
-  // VW-102: a date labeller no format matches keeps its static ticks
+  ok(half && Math.abs(half.mult - 2.2) < 1e-12, "labels with decimals still pin x 2.2");
+  // A date labeller no format matches keeps its static ticks
   const dAx = { type: "date", transform: "identity", time_unit: "day", data_lo: 18250, data_hi: 18340, native_lo: 18250, native_hi: 18340,
     breaks: [18262, 18293, 18322], labels: ["Jan '20", "Feb '20", "Mar '20"] };
-  ok(TK.detectTimeFormat(dAx).fmt === null, "VW-102: the labeller matches no known format");
-  ok(same(lab(dAx, 18255, 18335), ["Jan '20", "Feb '20", "Mar '20"]), "VW-102: its static ticks stay (" + lab(dAx, 18255, 18335) + ")");
-  ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "VW-102: re-positioned when zoomed");
+  ok(TK.detectTimeFormat(dAx).fmt === null, "the labeller matches no known format");
+  ok(same(lab(dAx, 18255, 18335), ["Jan '20", "Feb '20", "Mar '20"]), "its static ticks stay (" + lab(dAx, 18255, 18335) + ")");
+  ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "re-positioned when zoomed");
   const dDeep = lab(dAx, 18270, 18276);
-  ok(dDeep.length >= 2 && dDeep.every((l) => /^2020-01-\d\d$/.test(l)), "VW-102: between two breaks, calendar re-ticks (" + dDeep + ")");
-  // review: three capital letters are a currency only as an ISO 4217 code
+  ok(dDeep.length >= 2 && dDeep.every((l) => /^2020-01-\d\d$/.test(l)), "between two breaks, calendar re-ticks (" + dDeep + ")");
+  // three capital letters are a currency only as an ISO 4217 code
   for (const pre of ["LAP ", "ABC ", "DAY ", "SKU "]) {
     const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
     ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency && same(lab(a, 2.2, 2.8), []),
-      "VW-103: '" + pre + "' still counts (" + lab(a, 2.2, 2.8) + ")");
+      "'" + pre + "' still counts (" + lab(a, 2.2, 2.8) + ")");
   }
   for (const suf of [" MPH", " PSI", " RPM"]) {
     const a = axb([20, 30, 40], [20, 30, 40].map((v) => v + suf));
     ok(!TK.labelFormat(a).currency && same(lab(a, 30, 31).slice(0, 2), ["30" + suf, "30.2" + suf]),
-      "VW-103: '" + suf + "' is a unit, not a currency (" + lab(a, 30, 31) + ")");
+      "'" + suf + "' is a unit, not a currency (" + lab(a, 30, 31) + ")");
   }
-  ok(TK.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "VW-103: a code as a suffix is a currency");
-  // review: no cents under a scale
+  ok(TK.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "a code as a suffix is a currency");
+  // no cents under a scale
   const mil = axb([2e6, 3e6, 4e6], ["$2M", "$3M", "$4M"]);
-  ok(same(lab(mil, 2e6, 3e6).slice(0, 2), ["$2M", "$2.2M"]), "VW-103: '$2M' (a scale) gets no cents (" + lab(mil, 2e6, 3e6) + ")");
+  ok(same(lab(mil, 2e6, 3e6).slice(0, 2), ["$2M", "$2.2M"]), "'$2M' (a scale) gets no cents (" + lab(mil, 2e6, 3e6) + ")");
   const ek = axb([30000, 40000, 50000], ["EUR 30k", "EUR 40k", "EUR 50k"]);
-  ok(same(lab(ek, 30000, 31000).slice(0, 2), ["EUR 30k", "EUR 30.2k"]), "VW-103: 'EUR 30k' gets no cents (" + lab(ek, 30000, 31000) + ")");
-  // review: pretty()'s "%S" labels on a sub-minute datetime axis are the
+  ok(same(lab(ek, 30000, 31000).slice(0, 2), ["EUR 30k", "EUR 30.2k"]), "'EUR 30k' gets no cents (" + lab(ek, 30000, 31000) + ")");
+  // pretty()'s "%S" labels on a sub-minute datetime axis are the
   // default format, not a custom labeller
   const t0 = Date.UTC(2020, 0, 15, 3, 17, 0) / 1000;
   const sAx = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0 - 2, data_hi: t0 + 32, native_lo: t0 - 2, native_hi: t0 + 32,
     breaks: [0, 5, 10, 15, 20, 25, 30].map((k) => t0 + k), labels: ["00", "05", "10", "15", "20", "25", "30"] };
-  ok(TK.detectTimeFormat(sAx).fmt === "%S", "VW-102: a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
+  ok(TK.detectTimeFormat(sAx).fmt === "%S", "a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
   const sl = lab(sAx, t0 + 11, t0 + 19);
-  ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "VW-102: it re-ticks by the second (" + sl + ")");
-  // review: a zoom out past the static format's coarsest unit switches format
+  ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "it re-ticks by the second (" + sl + ")");
+  // a zoom out past the static format's coarsest unit switches format
   const sOut = lab(sAx, t0 - 300, t0 + 300), hOut = lab(sAx, t0 - 3600, t0 + 3600);
   ok(TK.detectTimeFormat(sAx).off === 0 && !TK.detectTimeFormat(sAx).tz && sOut[0] === "03:12",
-    "VW-102: '%S' labels name no zone, so it stays UTC as before (" + sOut[0] + ")");
+    "'%S' labels name no zone, so it stays UTC as before (" + sOut[0] + ")");
   ok(sOut.length >= 3 && new Set(sOut).size === sOut.length && hOut.length >= 3 && new Set(hOut).size === hOut.length,
-    "VW-102: a '%S' axis zoomed out to minutes / hours reads distinct labels (" + sOut + " / " + hOut + ")");
+    "a '%S' axis zoomed out to minutes / hours reads distinct labels (" + sOut + " / " + hOut + ")");
   const hm = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0, data_hi: t0 + 4 * 3600, native_lo: t0, native_hi: t0 + 4 * 3600,
     breaks: [1, 2, 3, 4].map((k) => Math.floor(t0 / 3600) * 3600 + k * 3600), labels: ["04:00", "05:00", "06:00", "07:00"] };
   const hm10 = lab(hm, t0 - 5 * 86400, t0 + 5 * 86400);
   ok(TK.detectTimeFormat(hm).fmt === "%H:%M" && hm10.length >= 3 && new Set(hm10).size === hm10.length,
-    "VW-102: a '%H:%M' axis at a 10-day view reads distinct labels (" + hm10 + ")");
+    "a '%H:%M' axis at a 10-day view reads distinct labels (" + hm10 + ")");
   for (const pre of ["TOP ", "ALL ", "TRY "]) {
     const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
-    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency, "VW-103: '" + pre + "' (a code that is a word) still counts");
+    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency, "'" + pre + "' (a code that is a word) still counts");
   }
   const isoAx = Object.assign({}, dAx, { labels: ["2020-01-01", "2020-02-01", "2020-03-01"] });
   ok(lab(isoAx, 18270, 18300).length >= 3 && lab(isoAx, 18270, 18300).every((l) => /^2020-0[12]-\d\d$/.test(l)),
-    "VW-102: a known format still re-ticks (" + lab(isoAx, 18270, 18300) + ")");
+    "a known format still re-ticks (" + lab(isoAx, 18270, 18300) + ")");
 }
 
 // ============ axis-zoom tick generators: log / date / discrete / multi-panel ============
@@ -228,7 +231,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     "datetime ticks: hour ticks land on the axis's own (UTC+1) wall clock");
   // A Central-European datetime axis whose static breaks straddle DST: one fixed
   // offset cannot reproduce them all, so a zone is detected and every tick gets
-  // its own offset (VW-10c).
+  // its own offset.
   const cetAx = {
     type: "datetime", transform: "identity", time_unit: "second",
     breaks: [1577833200, 1585692000, 1593554400], labels: ["2020-01-01", "2020-04-01", "2020-07-01"]
@@ -346,7 +349,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(wl && wl.getAttribute("text-anchor") === "middle" && wl.querySelector("tspan").textContent === "2020-01-01",
     "axis_zoom datetime: wrapped labels are centred, date on the first line");
 
-  // VW-41: rotated static tick labels (element_text(angle = 45, hjust = 1))
+  // Rotated static tick labels (element_text(angle = 45, hjust = 1))
   // re-tick rotated about their anchor, with vellum's own end anchoring.
   const rotSvg = svgOne.replace(
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">x</text></g>',
@@ -365,9 +368,9 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const rtr = rl.length ? rl[0].getAttribute("transform") : "";
   ok(rl.length > 0 && rl.every((t) => /^rotate\(-45 [-\d.e]+ 94\)$/.test(t.getAttribute("transform") || "") &&
        (t.getAttribute("transform") || "").indexOf(" " + t.getAttribute("x") + " ") > 0),
-    "axis_zoom: rotated static tick labels re-tick rotated about their own anchor (VW-41) [" + rtr + "]");
+    "axis_zoom: rotated static tick labels re-tick rotated about their own anchor [" + rtr + "]");
   ok(rl.length > 0 && rl[0].getAttribute("text-anchor") === "end" && rl[0].getAttribute("dominant-baseline") === "text-before-edge",
-    "axis_zoom: rotated tick labels keep vellum's anchoring (VW-41)");
+    "axis_zoom: rotated tick labels keep vellum's anchoring");
 
   // --- integration: multi-panel (facets) zoom together, each re-ticked
   const facetSvg =
@@ -434,11 +437,11 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   fw.inst._test.setView({ x: 0, y: 0, w: 400, h: 100 });
   ok(fw.inst._test.panTransforms().every((p) => p.transform === "matrix(1 0 0 1 0 0)"),
     "axis_zoom facets: reset restores identity on every panel");
-  // VW-92: a pannable group with no described panel is skipped: the described
+  // A pannable group with no described panel is skipped: the described
   // panel zooms, the other keeps its static view
   const one = mountFacet(facetSvg, [facetPanels[0]]);
   ok(one.inst._test.axisZoomActive() === true && one.inst._test.panTransforms().length === 1,
-    "axis_zoom facets: an undescribed pannable panel is skipped, the other zooms (VW-92)");
+    "axis_zoom facets: an undescribed pannable panel is skipped, the other zooms");
 }
 
 finish();

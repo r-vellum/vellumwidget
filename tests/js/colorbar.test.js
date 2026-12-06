@@ -1,3 +1,4 @@
+// The continuous colorbar filter (srcts/features/colorbar.ts).
 "use strict";
 const { ok, document, widgetDef, fireOn, finish } = require("./harness");
 

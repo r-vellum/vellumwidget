@@ -1,7 +1,9 @@
+// The toolbar, wheel/pinch/keyboard zoom wiring and SVG export
+// (srcts/features/toolbar.ts, srcts/features/viewport.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, firePointer, finish } = require("./harness");
 
-// ===================== Phase 4: toolbar + zoom DOM wiring =====================
+// ===================== toolbar + zoom DOM wiring =====================
 const el3 = document.createElement("div");
 document.body.appendChild(el3);
 const inst3 = widgetDef.factory(el3, 200, 100);
@@ -72,7 +74,7 @@ ok(svg3.getAttribute("viewBox") === before, "key 0 resets the viewBox");
 ok(!el3.querySelector('.vellumwidget-toolbar [data-act="copy"]'), "copy button absent when the Clipboard API is unavailable");
 ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download button always present");
 
-// ============ VW-28: SVG-mode export keeps class-based state styles ============
+// ============ SVG-mode export keeps class-based state styles ============
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
@@ -112,30 +114,30 @@ ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download 
   }
   const s1 = e.querySelector('[data-key="s1"]'), s2 = e.querySelector('[data-key="s2"]');
   ok(s1.classList.contains("vellumwidget-selected") && s2.classList.contains("vellumwidget-cond-dim"),
-    "VW-28 setup: s1 selected, s2 condition-dimmed");
+    "setup: s1 selected, s2 condition-dimmed");
   const doc = exportSvgS('[data-act="svg"]');
   const x1 = doc.querySelector('[data-key="s1"]'), x2 = doc.querySelector('[data-key="s2"]'),
     x3 = doc.querySelector('[data-key="s3"]'), x4 = doc.querySelector('[data-key="s4"]');
-  ok(x2 && parseFloat(x2.style.opacity) === 0.28, "VW-28 export: a condition-dimmed node carries its opacity inline");
+  ok(x2 && parseFloat(x2.style.opacity) === 0.28, "export: a condition-dimmed node carries its opacity inline");
   ok(x3 && parseFloat(x3.style.opacity) === 0.28 && x3.getAttribute("opacity") === "0.5",
-    "VW-28 export: the dim overrides an opacity attribute, as the stylesheet does on screen");
+    "export: the dim overrides an opacity attribute, as the stylesheet does on screen");
   ok(x1 && !x1.style.opacity && x1.style.stroke !== "" && parseFloat(x1.style.strokeWidth) === 1.4,
-    "VW-28 export: the selected node keeps its outline (stroke + width) and is not dimmed");
-  ok(x4 && x4.style.display === "none", "VW-28 export: a filtered node is hidden in the export");
+    "export: the selected node keeps its outline (stroke + width) and is not dimmed");
+  ok(x4 && x4.style.display === "none", "export: a filtered node is hidden in the export");
   // A themed dim opacity (custom property on the root) is resolved on the live node.
   e.style.setProperty("--vellumwidget-dim-opacity", "0.5");
   const themed = exportSvgS('[data-act="svg"]').querySelector('[data-key="s2"]');
   const cv = window.getComputedStyle(s2).getPropertyValue("--vellumwidget-dim-opacity").trim();
   ok(parseFloat(themed.style.opacity) === (cv ? parseFloat(cv) : 0.28),
-    "VW-28 export: the dim opacity follows the theme's custom property where it resolves");
+    "export: the dim opacity follows the theme's custom property where it resolves");
   e.style.removeProperty("--vellumwidget-dim-opacity");
   // the live DOM is untouched
-  ok(!s2.style.opacity && !s1.style.stroke, "VW-28 export: the on-screen nodes are not restyled");
+  ok(!s2.style.opacity && !s1.style.stroke, "export: the on-screen nodes are not restyled");
   // clearing the selection: nothing left inline
   inst._call("clearSelection");
   const cleared = exportSvgS('[data-act="svg"]');
   ok(!cleared.querySelector('[data-key="s2"]').style.opacity && !cleared.querySelector('[data-key="s1"]').style.stroke,
-    "VW-28 export: with no selection the nodes export unstyled");
+    "export: with no selection the nodes export unstyled");
 }
 
 finish();

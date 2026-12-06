@@ -1,4 +1,4 @@
-# VR-16 / VR-19: per-element meta arrives as columns (`scene_model(meta =
+# Per-element meta arrives as columns (`scene_model(meta =
 # "columns")`) and is read by `.meta_chr()` and friends. These pin the result to
 # the obvious per-element `m[[field]]` reading of the same records.
 
@@ -141,7 +141,7 @@ test_that("the element table needs the columnar scene model", {
   expect_error(els(vellum::scene_model(sc)), "columns")
 })
 
-# Regression (VR-19): keys, tooltips and legend membership reach the widget
+# Keys, tooltips and legend membership reach the widget
 # payload the same whether a scene's meta is records or a data frame, in both
 # render modes.
 test_that("records and columnar meta give the same widget elements", {
@@ -186,7 +186,7 @@ test_that("records and columnar meta give the same widget elements", {
   expect_identical(els$hover_color[i], c("#ff0000", "#ff0000", NA))
 })
 
-test_that("raster mode builds single-valued ragged columns flat (VW-39)", {
+test_that("raster mode builds single-valued ragged columns flat", {
   # The wire encoding must be identical whether the ragged columns (legend,
   # cond, filt) arrive as list-columns or are built flat.
   model_of <- function(meta) {
@@ -250,7 +250,7 @@ test_that("raster mode builds single-valued ragged columns flat (VW-39)", {
   expect_type(.vellumwidget_elements(m)$legend, "list")
 })
 
-test_that("a ragged column with several values ships as a dictionary of sets (VW-62)", {
+test_that("a ragged column with several values ships as a dictionary of sets", {
   # Two legend aesthetics: every element carries two series. The sets are
   # few, so they ship once each with a code per element, and decode to the
   # very arrays the list form carried.
@@ -292,7 +292,7 @@ test_that("a ragged column with several values ships as a dictionary of sets (VW
   )
 })
 
-test_that("two legend aesthetics no longer ship the list form in raster mode (VW-62)", {
+test_that("two legend aesthetics ship a dictionary, not the list form, in raster mode", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(62)
   df <- data.frame(
@@ -311,7 +311,7 @@ test_that("two legend aesthetics no longer ship the list form in raster mode (VW
   expect_true(all(lengths(lg$levels) == 2L))
 })
 
-test_that("row keys compact into integer runs (X-15)", {
+test_that("row keys compact into integer runs", {
   expand <- function(toks) {
     unlist(lapply(toks, function(t) {
       if (is.list(t)) paste0(t[[1]], t[[2]] + seq_len(t[[3]]) - 1) else t
@@ -338,7 +338,7 @@ test_that("row keys compact into integer runs (X-15)", {
   # each run is exact: no leading zeros, at most 9 digits
   odd <- c("a0", "a1", "a01", "a02", "b999999999", "b1000000000")
   expect_setequal(expand(.compact_row_keys(odd)), odd)
-  # a set: shuffled ids pack into the same runs as ordered ones (F3)
+  # a set: shuffled ids pack into the same runs as ordered ones
   set.seed(2)
   expect_identical(
     .compact_row_keys(sample(paste0("r", 1:500))),
@@ -360,7 +360,7 @@ test_that("row keys compact into integer runs (X-15)", {
   expect_identical(json, '{"at":[1,3],"v":[[["r",11,10]],["a","b"]]}')
 })
 
-test_that("a line series ships the keys of the rows it draws (X-15)", {
+test_that("a line series ships the keys of the rows it draws", {
   skip_if_not_installed("vellumplot")
   d <- data.frame(
     id = paste0("r", 1:30),
@@ -378,7 +378,7 @@ test_that("a line series ships the keys of the rows it draws (X-15)", {
   model <- vellum::scene_model(vellum::as_vellum_scene(p), meta = "columns")
   skip_if(
     !"row_keys" %in% names(model$elements$meta),
-    "vellumplot without row_keys (X-15)"
+    "vellumplot without row_keys"
   )
   for (mode in c("svg", "raster")) {
     w <- as_widget(p, render = render_options(mode = mode))
@@ -404,7 +404,7 @@ test_that("a line series ships the keys of the rows it draws (X-15)", {
   }
 })
 
-test_that(".uint_column() round-trips in every form (VW-38)", {
+test_that(".uint_column() round-trips in every form", {
   set.seed(2)
   for (top in c(1L, 2L, 7L, 200L, 255L, 256L, 1800L, 65535L, 70000L, 2^30)) {
     top <- as.integer(top)
@@ -412,7 +412,7 @@ test_that(".uint_column() round-trips in every form (VW-38)", {
     x[1] <- top
     for (pack in c(FALSE, TRUE)) {
       col <- .uint_column(x, pack = pack)
-      # `.dl_col()` reads the packed form too (VW-64); a u32 comes back double
+      # `.dl_col()` reads the packed form too; a u32 comes back double
       expect_equal(.dl_col(col), x)
       if (pack || top <= 65535L) {
         expect_identical(.dl_col(col), x)
@@ -427,7 +427,7 @@ test_that(".uint_column() round-trips in every form (VW-38)", {
   expect_identical(r$rle$values, c(3L, 0L))
 })
 
-test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
+test_that("tooltip columns encode compactly and decode byte for byte", {
   set.seed(4)
   n <- 2000
   ids <- sample(1e6, n)
@@ -444,7 +444,7 @@ test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
       paste0("<b>pt ", 1:n, "</b><br>of ", n),
       "key+vb"
     ),
-    # (VW-40: binary values)
+    # (binary values)
     values = list(as.character(1:n), paste0("pt ", ids), "vb"),
     html = list(
       as.character(1:n),
@@ -457,7 +457,7 @@ test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
       "key"
     ),
     leading_zero = list(as.character(1:n), sprintf("id %06d", ids), NULL),
-    # every number zero-padded: a template with a fixed width (VW-40)
+    # every number zero-padded: a template with a fixed width
     all_leading_zero = list(as.character(1:n), sprintf("id 0%06d", ids), NULL),
     free_text = list(
       as.character(1:n),
@@ -504,7 +504,7 @@ test_that("tooltip columns encode compactly and decode byte for byte (VW-38)", {
   }
 })
 
-test_that("zero-padded and decimal numbers template byte for byte (VW-40)", {
+test_that("zero-padded and decimal numbers template byte for byte", {
   set.seed(40)
   n <- 3000
   ids <- sample(1e6, n)
@@ -616,7 +616,7 @@ test_that("zero-padded and decimal numbers template byte for byte (VW-40)", {
   )
 })
 
-test_that("integer keys ship their differences as a binary column (VW-40)", {
+test_that("integer keys ship their differences as a binary column", {
   set.seed(41)
   n <- 3000
   enc <- function(k) .encode_elements(list(key = k))$key
@@ -669,7 +669,7 @@ test_that("integer keys ship their differences as a binary column (VW-40)", {
   expect_identical(.decode_keys_r(enc(big)), big)
 })
 
-test_that("raster payload tooltips match the scene's (VW-38)", {
+test_that("raster payload tooltips match the scene's", {
   skip_if_not_installed("vellumplot")
   set.seed(6)
   n <- 3000

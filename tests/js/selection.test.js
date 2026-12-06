@@ -1,3 +1,5 @@
+// Click, brush and lasso selection, and marks a filter or legend has hidden
+// (srcts/features/selection.ts).
 "use strict";
 const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
 
@@ -47,12 +49,12 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(iNL._test.availableModes().indexOf("lasso") === -1, "lasso=false: lasso is excluded from the mode cycle");
 }
 
-// ===================== bugfix: cross-filtered / legend-hidden marks are inert =====================
+// ===================== cross-filtered / legend-hidden marks are inert =====================
 // A display-tier filter (crosstalk / vw_filter) or a legend-"hide" toggle sets
-// display:none, but the marks stay in the spatial index. Regression guard: they
-// must be skipped by nearest-hover, brush, lasso and click-snap — not just
-// visually hidden. (Previously a brush would re-select filtered-out points and a
-// nearest-hover could tooltip a hidden one.)
+// display:none, but the marks stay in the spatial index. They must be skipped
+// by nearest-hover, brush, lasso and click-snap — not just visually hidden: a
+// brush must not re-select filtered-out points, nor a nearest-hover tooltip a
+// hidden one.
 {
   const svgF =
     '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
@@ -131,26 +133,26 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   );
 }
 
-// ============ VW-19: a brush does not select a partly covered line ============
+// ============ a brush does not select a partly covered line ============
 // The overview of an overview + detail is one keyed line spanning the whole x
-// range. A partial brush used to select it, and the selected style restroked
-// the line in the selection colour (near-white in a dark scheme). It stays a
+// range. A partial brush must not select it (the selected style would restroke
+// the line in the selection colour, near-white in a dark scheme). It stays a
 // member of the interval (conditions, filters, `_brush`) but is not selected;
-// points keep today's selection.
+// points are selected as usual.
 {
   const T = window.__vellumwidgetTest;
   const L = { key: "L", mark: "line", x0: 20, y0: 20, x1: 380, y1: 80, ix: 0, ixh: 100, iy: 5, iyh: 45 };
   const P1 = { key: "p1", mark: "point", x0: 109, y0: 49, x1: 111, y1: 51, ix: 25, iy: 25 };
   ok(T.isSeriesElem(L) && !T.isSeriesElem(P1) && !T.isSeriesElem({ key: "s", mark: "segment", ix: 0, ixh: 9 }),
-    "VW-19: isSeriesElem: a spanning line is a series; points and segments are not");
-  ok(!T.isSeriesElem({ key: "z", mark: "line", ix: 3, ixh: 3 }), "VW-19: isSeriesElem: a zero-span line is not a series");
+    "isSeriesElem: a spanning line is a series; points and segments are not");
+  ok(!T.isSeriesElem({ key: "z", mark: "line", ix: 3, ixh: 3 }), "isSeriesElem: a zero-span line is not a series");
   const inside = (e) => e.x0 >= 0 && e.x1 <= 200;
   ok(JSON.stringify(T.dropPartialSeries([L, P1], ["L", "p1"], inside)) === '["p1"]',
-    "VW-19: dropPartialSeries drops a partly covered line, keeps the point");
+    "dropPartialSeries drops a partly covered line, keeps the point");
   ok(JSON.stringify(T.dropPartialSeries([L, P1], ["L", "p1"], () => true)) === '["L","p1"]',
-    "VW-19: dropPartialSeries keeps a line the region covers in full");
+    "dropPartialSeries keeps a line the region covers in full");
   const area = Object.assign({}, L, { key: "A", mark: "polygon" });
-  ok(JSON.stringify(T.dropPartialSeries([area], ["A"], inside)) === "[]", "VW-19: an area (polygon series) is dropped too");
+  ok(JSON.stringify(T.dropPartialSeries([area], ["A"], inside)) === "[]", "an area (polygon series) is dropped too");
 
   const el19 = document.createElement("div");
   document.body.appendChild(el19);
@@ -173,12 +175,12 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   const q = (k) => el19.querySelector('[data-key="' + k + '"]');
   const res = i19._test.brushInterval({ x0: 92, y0: 20, x1: 200, y1: 80 }); // data 20..50
   ok(res && res.keys.indexOf("L") >= 0 && res.keys.indexOf("p1") >= 0,
-    "VW-19: the partly brushed line is still a member of the interval");
-  ok(!q("L").classList.contains("vellumwidget-selected"), "VW-19: the partly brushed line is not restyled as selected");
+    "the partly brushed line is still a member of the interval");
+  ok(!q("L").classList.contains("vellumwidget-selected"), "the partly brushed line is not restyled as selected");
   ok(q("p1").classList.contains("vellumwidget-selected") && !q("p2").classList.contains("vellumwidget-selected"),
-    "VW-19: points keep today's selection under the brush");
+    "points keep today's selection under the brush");
   i19._test.brushInterval({ x0: 15, y0: 20, x1: 385, y1: 80 }); // the whole range
-  ok(q("L").classList.contains("vellumwidget-selected"), "VW-19: a brush covering the whole line still selects it");
+  ok(q("L").classList.contains("vellumwidget-selected"), "a brush covering the whole line still selects it");
 }
 
 finish();

@@ -1,3 +1,5 @@
+// The view report (_zoom) and the maximum zoom on every zoom path
+// (srcts/features/viewport.ts).
 "use strict";
 const { ok, untype, window, document, widgetDef, T, firePointer, finish } = require("./harness");
 
@@ -31,7 +33,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   window.HTMLWidgets.shinyMode = savedMode;
 }
 
-// ============ maximum zoom (VW-44): every zoom path stops at maxZoom ============
+// ============ maximum zoom: every zoom path stops at maxZoom ============
 {
   const T = window.__vellumwidgetTest;
   const near = (a, b, e) => Math.abs(a - b) < (e || 1e-9);

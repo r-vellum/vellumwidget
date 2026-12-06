@@ -1,4 +1,4 @@
-# --- WI-3: true geometry in the payload ---------------------------------------
+# as_widget() ships each keyed element's true geometry for exact hit-testing.
 
 test_that("the payload carries each keyed element's true geometry", {
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>

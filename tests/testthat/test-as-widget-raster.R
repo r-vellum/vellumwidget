@@ -1,3 +1,6 @@
+# Raster mode in as_widget(): the base image, split render, display list,
+# flagged runs and the fallback-dot payload.
+
 test_that("mode = 'raster' ships a base image with the element index (no per-element SVG)", {
   local_single_raster()
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
@@ -22,7 +25,7 @@ test_that("mode = 'raster' ships a base image with the element index (no per-ele
   expect_true(is.numeric(w$width) && w$width > 0)
 })
 
-test_that("raster mode ships the element index in the compact encoding (VW-13)", {
+test_that("raster mode ships the element index in the compact encoding", {
   encode <- getFromNamespace(".encode_elements", "vellumwidget")
   n <- 40L
   cols <- list(
@@ -46,7 +49,7 @@ test_that("raster mode ships the element index in the compact encoding (VW-13)",
   expect_identical(e$legend$rv, c(0L, -1L))
   expect_identical(e$legend$rl, c(n - 1L, 1L))
   # without long runs the codes ship one per element, as a typed column of
-  # code + 1, bit-packed (VW-38)
+  # code + 1, bit-packed
   alt <- encode(list(key = cols$key, g = rep(c("a", "b"), n / 2)))
   expect_identical(alt$g$cb$bits, 2L)
   expect_identical(.dl_col(alt$g$cb), rep(1:2, n / 2))
@@ -57,7 +60,7 @@ test_that("raster mode ships the element index in the compact encoding (VW-13)",
   expect_identical(k$at, 2L)
   expect_identical(k$v, "legend:a")
   expect_identical(encode(list(key = c("a", "b", "c")))$key, c("a", "b", "c"))
-  # prefixed integer keys (vellumplot default keys, VP-55): prefixes as runs
+  # prefixed integer keys (vellumplot's default keys): prefixes as runs
   pk <- c(
     paste0("p1-1:l1:", 1:30),
     "legend:color:a",
@@ -82,7 +85,7 @@ test_that("raster mode ships the element index in the compact encoding (VW-13)",
   # a ragged multi-value list-column that is mostly empty goes sparse
   expect_identical(e$cond$at, 0L)
   # high-cardinality strings that are the keys' integers: a template whose
-  # one number stream is the key (VW-38); free text stays plain
+  # one number stream is the key; free text stays plain
   expect_identical(e$join$tn, list("key"))
   expect_identical(.decode_column_r(e$join, n, cols$key), cols$join)
   words <- vapply(
@@ -157,7 +160,7 @@ test_that("the raster shell is the same size as the SVG mode's, at any page size
   }
 })
 
-test_that("raster mode uses the split render when vellum has it (VW-14)", {
+test_that("raster mode uses the split render when vellum has it", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   set.seed(1)
   df <- data.frame(
@@ -197,7 +200,7 @@ test_that("raster mode uses the split render when vellum has it (VW-14)", {
   expect_match(wr$x$marks$href, "^data:image/png;base64,")
 })
 
-test_that("every legend panel stays in the furniture (VW-84, VP-222)", {
+test_that("every legend panel stays in the furniture", {
   # a legend is any panel with a "legend" name segment, scoped or not
   el <- data.frame(
     key = c("a", "b", "s1", "s2", "s3", "s4", "s5", "c"),
@@ -227,7 +230,7 @@ test_that("every legend panel stays in the furniture (VW-84, VP-222)", {
   expect_match(w$x$svg, 'data-key="legend:', fixed = TRUE)
 })
 
-test_that("a marginal plot's strips stay in the furniture (VW-87)", {
+test_that("a marginal plot's strips stay in the furniture", {
   # their keyed marks have no pan group to be placed in
   el <- data.frame(
     key = c("a", "m1", "m2", "m3", "b"),
@@ -262,7 +265,7 @@ test_that("a marginal plot's strips stay in the furniture (VW-87)", {
   }
 })
 
-test_that("a plot with no keyed mark still places its mark layer in the panels (VW-94)", {
+test_that("a plot with no keyed mark still places its mark layer in the panels", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   # no tooltip or id: nothing is keyed, but the (empty) mark layer goes into
   # the panels' pan groups, so the runtime zooms by axis, not by viewBox
@@ -292,7 +295,7 @@ test_that("a plot with no keyed mark still places its mark layer in the panels (
   )))
 })
 
-test_that("raster mode falls back to one image with an older vellum (VW-14)", {
+test_that("raster mode falls back to one image with an older vellum", {
   local_single_raster()
   df <- data.frame(x = 1:30, y = 1:30, id = 1:30)
   p <- vellumplot::vplot(df) |>
@@ -302,7 +305,7 @@ test_that("raster mode falls back to one image with an older vellum (VW-14)", {
   expect_match(w$x$svg, "data:image/png;base64,", fixed = TRUE)
 })
 
-test_that("raster mode splits the furniture by paint order when vellum can (VW-21)", {
+test_that("raster mode splits the furniture by paint order when vellum can", {
   skip_if_not(.paint_order_supported(), "vellum without the paint-order split")
   set.seed(1)
   df <- data.frame(x = runif(60), y = runif(60), id = 1:60)
@@ -339,7 +342,7 @@ test_that(".svg_drawn_or_null() keeps only an SVG that draws something", {
   expect_identical(.svg_drawn_or_null(drawn), drawn)
 })
 
-test_that("raster mode ships the marks-only display list when vellum has it (VW-15)", {
+test_that("raster mode ships the marks-only display list when vellum has it", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(.display_list_supported(), "vellum without the display list")
   set.seed(1)
@@ -380,7 +383,7 @@ test_that("raster mode ships the marks-only display list when vellum has it (VW-
   expect_length(.decode_keys_r(w2$x$elements$key), 62L)
 })
 
-test_that("above max_marks each element ships its mark colour for the dots (VW-50)", {
+test_that("above max_marks each element ships its mark colour for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_keys_supported(),
@@ -426,7 +429,7 @@ test_that("above max_marks each element ships its mark colour for the dots (VW-5
   expect_null(as_widget(p, render = render_options(mode = "svg"))$x$markColors)
 })
 
-test_that("above max_marks each element ships its point marker for the dots (VW-58)", {
+test_that("above max_marks each element ships its point marker for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_keys_supported(),
@@ -474,7 +477,7 @@ test_that("above max_marks each element ships its point marker for the dots (VW-
   expect_null(wq$x$markColors$shape)
 })
 
-test_that("above max_marks hollow marks are flagged for the dots (VW-63)", {
+test_that("above max_marks hollow marks are flagged for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_keys_supported(),
@@ -512,7 +515,7 @@ test_that("above max_marks hollow marks are flagged for the dots (VW-63)", {
   expect_null(wq$x$markColors$hollow)
 })
 
-test_that("raster geometry leaves the listed keys to the display list (VW-49)", {
+test_that("raster geometry leaves the listed keys to the display list", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_keys_supported(),
@@ -591,7 +594,7 @@ test_that("raster geometry leaves the listed keys to the display list (VW-49)", 
   expect_identical(.drop_listed_geometry(geom, NULL, geom$key), geom)
 })
 
-test_that("a big bbox index ships as integers on the 1/100 px grid (VW-43)", {
+test_that("a big bbox index ships as integers on the 1/100 px grid", {
   encode <- getFromNamespace(".encode_elements", "vellumwidget")
   set.seed(43)
   n <- 5000L
@@ -663,7 +666,7 @@ test_that("a big bbox index ships as integers on the 1/100 px grid (VW-43)", {
   expect_identical(ce$x0$at, setdiff(0:9, 6L))
 })
 
-test_that("covered bboxes are dropped only for exactly listed marks (VW-15)", {
+test_that("covered bboxes are dropped only for exactly listed marks", {
   cols <- list(
     key = c("1", "2", "3"),
     x0 = 1:3 + 0,
@@ -692,7 +695,7 @@ test_that("covered bboxes are dropped only for exactly listed marks (VW-15)", {
   expect_identical(.drop_listed_bboxes(cols, NULL), cols)
 })
 
-test_that("pick-only records count as exactly listed (VW-23)", {
+test_that("pick-only records count as exactly listed", {
   cols <- list(
     key = c("1", "2"),
     x0 = c(1, 2),
@@ -716,7 +719,7 @@ test_that("pick-only records count as exactly listed (VW-23)", {
   expect_identical(is.na(out$x0), c(TRUE, FALSE))
 })
 
-test_that("raster mode asks for display list v2 when vellum has it (VW-23)", {
+test_that("raster mode asks for display list v2 when vellum has it", {
   skip_if_not_installed("vellumplot")
   skip_if_not(
     .split_render_supported() && .display_list_supported(),
@@ -763,7 +766,7 @@ test_that("raster mode asks for display list v2 when vellum has it (VW-23)", {
     vellum::draw(vellum::text_grob("lab", x = 0.8, y = 0.8, key = "t"))
 }
 
-test_that("raster mode ships one PNG per flagged run when vellum has the layer (VW-30)", {
+test_that("raster mode ships one PNG per flagged run when vellum has the layer", {
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
     "vellum without layer = 'keyed_flagged'"
@@ -775,7 +778,7 @@ test_that("raster mode ships one PNG per flagged run when vellum has the layer (
   expect_length(f$runs, 2L)
   expect_true(all(startsWith(f$runs, "data:image/png;base64,")))
   expect_identical(c(f$width, f$height), c(w$x$marks$width, w$x$marks$height))
-  # each run also as SVG, its marks keyed, for restyling in the browser (VW-33)
+  # each run also as SVG, its marks keyed, for restyling in the browser
   expect_length(f$svg, 2L)
   expect_true(all(grepl("<svg", f$svg, fixed = TRUE)))
   expect_true(
@@ -798,7 +801,7 @@ test_that("raster mode ships one PNG per flagged run when vellum has the layer (
   )
 })
 
-test_that("the flagged layer falls back to the PNG path when it can't be used (VW-30)", {
+test_that("the flagged layer falls back to the PNG path when it can't be used", {
   # an older vellum
   local({
     local_mocked_bindings(.flagged_layer_supported = function() FALSE)
@@ -822,14 +825,14 @@ test_that("the flagged layer falls back to the PNG path when it can't be used (V
   expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks))
   dl$record$run <- list(type = "u8", n = 1L, const = 1)
   dl$runs <- .MAX_FLAGGED_RUNS + 1L
-  # too many runs: NULL, with a message saying the state won't show (VW-68)
+  # too many runs: NULL, with a message saying the state won't show
   expect_message(
     expect_null(.raster_flagged(.flagged_scene(), NULL, dl, marks)),
     "will not show on any mark"
   )
   # a blend-mode mark (flag 32) can't be composited from its own raster
   # without the run's blend mode (an older vellum), or with one the runtime
-  # doesn't know (VW-32)
+  # doesn't know
   dl$runs <- 1L
   dl$record$flags <- list(type = "u8", n = 1L, const = 36)
   expect_message(
@@ -859,7 +862,7 @@ test_that("the flagged layer falls back to the PNG path when it can't be used (V
   ))
 })
 
-test_that("a blend-mode mark ships its run with the run's blend mode (VW-32)", {
+test_that("a blend-mode mark ships its run with the run's blend mode", {
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
     "vellum without layer = 'keyed_flagged'"
@@ -879,7 +882,7 @@ test_that("a blend-mode mark ships its run with the run's blend mode (VW-32)", {
   }
 })
 
-test_that("a blend root inside a plain group gets the mixed tier with a vellum that doesn't isolate it (VR-21)", {
+test_that("a blend root inside a plain group gets the mixed tier with a vellum that doesn't isolate it", {
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
     "vellum without layer = 'keyed_flagged'"
@@ -912,7 +915,7 @@ test_that("a blend root inside a plain group gets the mixed tier with a vellum t
   skip_if(is.null(rb), "vellum without run_blend")
   w <- as_widget(blend, render = render_options(mode = "raster"))
   if (identical(rb, "")) {
-    # vellum before VR-21 isolates the plain group: not compositable, the PNG path
+    # an older vellum isolates the plain group: not compositable, the PNG path
     expect_null(w$x$flagged)
   } else {
     expect_identical(w$x$displayList$run_blend, "multiply")
@@ -920,7 +923,7 @@ test_that("a blend root inside a plain group gets the mixed tier with a vellum t
   }
 })
 
-test_that("the flagged runs' SVGs are dropped past the size cap, with a message (VW-33)", {
+test_that("the flagged runs' SVGs are dropped past the size cap, with a message", {
   skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
     "vellum without layer = 'keyed_flagged'"
@@ -934,7 +937,7 @@ test_that("the flagged runs' SVGs are dropped past the size cap, with a message 
   expect_null(w$x$flagged$svg)
 })
 
-test_that("render_options(detail_marks) reaches the runtime (VW-16)", {
+test_that("render_options(detail_marks) reaches the runtime", {
   expect_equal(render_options()$detail_marks, 3000)
   expect_error(render_options(detail_marks = -1), "at least 0")
   expect_error(render_options(detail_marks = NA), "detail_marks")
@@ -947,7 +950,7 @@ test_that("render_options(detail_marks) reaches the runtime (VW-16)", {
   expect_equal(w$x$options$detailMarks, 500)
 })
 
-test_that("render_options(max_zoom) reaches the runtime in SVG and raster mode (VW-44)", {
+test_that("render_options(max_zoom) reaches the runtime in SVG and raster mode", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
   expect_identical(as_widget(scene)$x$options$maxZoom, 100)
@@ -1028,7 +1031,7 @@ test_that("text is ignored (with a warning) in raster mode", {
   expect_no_warning(as_widget(scene, render = render_options(mode = "raster")))
 })
 
-test_that("the display list indexes the element table's keys (VR-22)", {
+test_that("the display list indexes the element table's keys", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_keys_supported(),
@@ -1044,7 +1047,7 @@ test_that("the display list indexes the element table's keys (VR-22)", {
   df$lbl <- paste0("pt ", df$id)
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = lbl)
-  # (f32 coordinates: an older vellum's list has no compact form, VR-18.)
+  # (f32 coordinates: an older vellum's list has no compact form.)
   ro <- render_options(mode = "raster", precision = "f32")
   w <- as_widget(p, render = ro)
   dl <- w$x$displayList
@@ -1074,7 +1077,7 @@ test_that("the display list indexes the element table's keys (VR-22)", {
   expect_identical(strip(dl), strip(dl_old))
 })
 
-test_that("the display list ships compact coordinates by default (VR-18)", {
+test_that("the display list ships compact coordinates by default", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
   skip_if_not(
     .display_list_precision_supported(),
@@ -1129,7 +1132,7 @@ test_that("the display list ships compact coordinates by default (VR-18)", {
   )
 })
 
-test_that(".dl_col() decodes quantised columns (VR-18)", {
+test_that(".dl_col() decodes quantised columns", {
   u <- c(0L, 1L, 300L, 65535L)
   col <- list(
     type = "u16",

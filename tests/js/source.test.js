@@ -1,3 +1,5 @@
+// Click-to-source: inspect_source() payloads, the popover and per-mark source
+// tables (srcts/features/source.ts).
 "use strict";
 const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = require("./harness");
 
@@ -28,7 +30,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = requ
     provenance: {
       on: "click",
       // g3's rows is a SCALAR, not an array: htmlwidgets auto-unboxes a
-      // single-element group. The runtime must still handle it (regression).
+      // single-element group. The runtime must still handle it.
       byId: { "layer-1-point-g1": [1, 3, 5], "layer-1-point-g2": [2, 4], "layer-1-point-g3": 2 },
       fields: ["wt", "mpg"],
       values: [
@@ -78,8 +80,8 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = requ
 }
 
 // --- click-to-source popover: data is shown as text, never parsed as HTML ---
-// Regression (XSS): the popover used to be built via innerHTML with only a
-// tag-stripping regex, which an UNTERMINATED tag slips past.
+// No XSS: the popover is never built through innerHTML, where a
+// tag-stripping regex would let an UNTERMINATED tag slip past.
 {
   const eX = document.createElement("div");
   eX.id = "wid_src_xss";

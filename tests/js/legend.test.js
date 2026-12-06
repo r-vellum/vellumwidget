@@ -1,3 +1,5 @@
+// Legend interaction: hover, click-to-hide/isolate, double-click and cross-
+// filters (srcts/features/legend.ts).
 "use strict";
 const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, slowChecks, finish } = require("./harness");
 
@@ -39,7 +41,7 @@ ok(
 );
 ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-selected"), "other series is not selected");
 
-// ===================== VW-67: a cross-filter leaves the legend alone =====================
+// ===================== a cross-filter leaves the legend alone =====================
 {
   const el67 = mount({
     svg:
@@ -60,24 +62,24 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const q = (k) => el67.querySelector('[data-key="' + k + '"]');
   const filt = new window.crosstalk.FilterHandle("VW67");
   filt.set(["p1", "p2"]); // a crosstalk filter keeping series s
-  ok(q("q1").classList.contains("vellumwidget-filtered"), "VW-67: the filter hides the dropped series' mark");
-  ok(!q("p1").classList.contains("vellumwidget-filtered"), "VW-67: the filter keeps the kept series' marks");
+  ok(q("q1").classList.contains("vellumwidget-filtered"), "the filter hides the dropped series' mark");
+  ok(!q("p1").classList.contains("vellumwidget-filtered"), "the filter keeps the kept series' marks");
   ok(!q("legend:color:s").classList.contains("vellumwidget-filtered") && !q("legend:color:t").classList.contains("vellumwidget-filtered"),
-    "VW-67: no legend swatch is hidden by the filter (kept or dropped series)");
+    "no legend swatch is hidden by the filter (kept or dropped series)");
   // Legend hide still works under the filter: clicking the s swatch hides p1/p2
   // and dims (not hides) the swatch.
   fireOn(el67.querySelector("svg"), "click", q("legend:color:s"));
   ok(q("p1").classList.contains("vellumwidget-legend-hidden") && q("legend:color:s").classList.contains("vellumwidget-legend-off") &&
     !q("legend:color:s").classList.contains("vellumwidget-filtered"),
-    "VW-67: a legend click under a filter hides its series and dims its swatch");
+    "a legend click under a filter hides its series and dims its swatch");
   fireOn(el67.querySelector("svg"), "click", q("legend:color:s"));
   filt.set(null);
-  ok(!q("legend:color:t").classList.contains("vellumwidget-legend-empty"), "VW-67: clearing the filter un-dims every swatch");
+  ok(!q("legend:color:t").classList.contains("vellumwidget-legend-empty"), "clearing the filter un-dims every swatch");
   ok(!q("q1").classList.contains("vellumwidget-filtered") && !q("p1").classList.contains("vellumwidget-legend-hidden"),
-    "VW-67: clearing the filter and the legend toggle restores every mark");
+    "clearing the filter and the legend toggle restores every mark");
 }
 
-// ===================== VW-67: a swatch whose whole series is filtered out is inert =====================
+// ===================== a swatch whose whole series is filtered out is inert =====================
 {
   function setup67(policy, group) {
     return mount({
@@ -107,33 +109,33 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const filt = new window.crosstalk.FilterHandle("VW67b");
   filt.set(["p1", "p2"]);
   ok(q("legend:color:t").classList.contains("vellumwidget-legend-empty") && !q("legend:color:s").classList.contains("vellumwidget-legend-empty"),
-    "VW-67: only the swatch of a fully filtered series is dimmed");
+    "only the swatch of a fully filtered series is dimmed");
   fireOn(svgE, "pointermove", q("legend:color:t"), { clientX: 72, clientY: 14 });
-  ok(!el.classList.contains("vellumwidget-hovering"), "VW-67: hovering an emptied swatch dims nothing");
+  ok(!el.classList.contains("vellumwidget-hovering"), "hovering an emptied swatch dims nothing");
   fireOn(svgE, "click", q("legend:color:t"), { clientX: 72, clientY: 14 });
   ok(!q("q1").classList.contains("vellumwidget-selected") && sent === null,
-    "VW-67: clicking an emptied swatch selects no hidden rows and broadcasts nothing");
+    "clicking an emptied swatch selects no hidden rows and broadcasts nothing");
   // a partly filtered series: hover and select touch only its visible marks
   filt.set(["p1", "q1"]);
   ok(!q("legend:color:s").classList.contains("vellumwidget-legend-empty") && !q("legend:color:t").classList.contains("vellumwidget-legend-empty"),
-    "VW-67: a partly filtered series keeps its swatch live");
+    "a partly filtered series keeps its swatch live");
   fireOn(svgE, "pointermove", q("legend:color:s"), { clientX: 72, clientY: 3 });
   ok(q("p1").classList.contains("vellumwidget-hl") && !q("p2").classList.contains("vellumwidget-hl"),
-    "VW-67: hovering a partly filtered series' swatch highlights only its visible marks");
+    "hovering a partly filtered series' swatch highlights only its visible marks");
   fireOn(svgE, "pointerleave", svgE);
   fireOn(svgE, "click", q("legend:color:s"), { clientX: 72, clientY: 3 });
   ok(q("p1").classList.contains("vellumwidget-selected") && sent && sent.indexOf("p1") >= 0 && sent.indexOf("p2") < 0,
-    "VW-67: clicking it selects and broadcasts only the visible rows (" + JSON.stringify(sent) + ")");
+    "clicking it selects and broadcasts only the visible rows (" + JSON.stringify(sent) + ")");
   filt.set(null);
   // hide policy: an emptied swatch's click does not toggle its series
   const elH = setup67("hide", "VW67c");
   const qh = (k) => elH.querySelector('[data-key="' + k + '"]');
   new window.crosstalk.FilterHandle("VW67c").set(["p1", "p2"]);
   fireOn(elH.querySelector("svg"), "click", qh("legend:color:t"), { clientX: 72, clientY: 14 });
-  ok(!qh("legend:color:t").classList.contains("vellumwidget-legend-off"), "VW-67: under legend_click = 'hide' an emptied swatch's click is a no-op");
+  ok(!qh("legend:color:t").classList.contains("vellumwidget-legend-off"), "under legend_click = 'hide' an emptied swatch's click is a no-op");
 }
 
-// ===================== VW-73: a legend swatch key never leaves the widget =====================
+// ===================== a legend swatch key never leaves the widget =====================
 {
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
@@ -159,11 +161,11 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   peer.on("change", (ev) => { if (ev.sender !== peer) ct = ev.value; });
   const sw = e.querySelector('[data-key="legend:color:s"]');
   fireOn(e.querySelector("svg"), "click", sw, { clientX: 72, clientY: 3 });
-  ok(e.querySelector('[data-key="p1"]').classList.contains("vellumwidget-selected"), "VW-73 setup: a swatch click selects its series");
-  ok(sw.classList.contains("vellumwidget-selected"), "VW-73: the swatch keeps its own selected styling");
-  ok(JSON.stringify(ct) === '["p1"]', "VW-73: crosstalk gets the series' data keys only (" + JSON.stringify(ct) + ")");
+  ok(e.querySelector('[data-key="p1"]').classList.contains("vellumwidget-selected"), "setup: a swatch click selects its series");
+  ok(sw.classList.contains("vellumwidget-selected"), "the swatch keeps its own selected styling");
+  ok(JSON.stringify(ct) === '["p1"]', "crosstalk gets the series' data keys only (" + JSON.stringify(ct) + ")");
   const sel = calls.filter((c) => c.id === "vw73_selected").pop();
-  ok(sel && JSON.stringify(sel.v) === '["p1"]', "VW-73: input$<id>_selected carries no legend key (" + JSON.stringify(sel && sel.v) + ")");
+  ok(sel && JSON.stringify(sel.v) === '["p1"]', "input$<id>_selected carries no legend key (" + JSON.stringify(sel && sel.v) + ")");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
 }
@@ -265,7 +267,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   );
 }
 
-// VW-62: a legend column with two aesthetics ships as a dictionary of value
+// A legend column with two aesthetics ships as a dictionary of value
 // sets (`{levels, rv, rl}` or `{levels, cb}`, each level the element's array),
 // which decodes to the same per-element arrays as the list form, so legend
 // hover, hide and mute behave identically.
@@ -285,9 +287,9 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const plain = Object.assign({}, base, { legend: legList });
   const dec = (c) => T.normalizeElements(c).map((e) => JSON.stringify(e.legend || null));
   const want = dec(plain);
-  ok(JSON.stringify(dec(runs)) === JSON.stringify(want), "VW-62: run-coded legend sets decode as the list form");
-  ok(JSON.stringify(dec(typed)) === JSON.stringify(want), "VW-62: typed-code legend sets decode as the list form");
-  ok(JSON.parse(want[0]).length === 2 && JSON.parse(want[3]) === null, "VW-62: two series per mark, none on a swatch");
+  ok(JSON.stringify(dec(runs)) === JSON.stringify(want), "run-coded legend sets decode as the list form");
+  ok(JSON.stringify(dec(typed)) === JSON.stringify(want), "typed-code legend sets decode as the list form");
+  ok(JSON.parse(want[0]).length === 2 && JSON.parse(want[3]) === null, "two series per mark, none on a swatch");
   const svg62 = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
     '<path data-key="s1" d="M1 1h5v5z"/><path data-key="s2" d="M10 1h5v5z"/><path data-key="t1" d="M20 1h5v5z"/>' +
     '<path data-key="legend:color:s" d="M70 1h5v5z"/><path data-key="legend:color:t" d="M70 12h5v5z"/></svg>';
@@ -305,13 +307,13 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   };
   for (const policy of ["hide", "mute"]) {
     const ref = state(policy, plain);
-    ok(/legend-(hidden|muted)/.test(ref), "VW-62: the list form " + policy + "s the clicked series (" + ref + ")");
+    ok(/legend-(hidden|muted)/.test(ref), "the list form " + policy + "s the clicked series (" + ref + ")");
     ok(state(policy, runs) === ref && state(policy, typed) === ref,
-      "VW-62: legend " + policy + " is identical with the encoded sets");
+      "legend " + policy + " is identical with the encoded sets");
   }
 }
 
-// ============ VW-89: a double-click isolates without first hiding ============
+// ============ a double-click isolates without first hiding ============
 {
   const svg89 =
     '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
@@ -331,7 +333,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   // a single click toggles once the double-click window has passed
   const e1 = mk("hide");
   fireOn(e1.querySelector("svg"), "click", e1.querySelector('[data-key="legend:color:s"]'), { detail: 1 });
-  ok(!hidden(e1, "s1"), "VW-89: a swatch's single click waits out the double-click window");
+  ok(!hidden(e1, "s1"), "a swatch's single click waits out the double-click window");
   // a double-click never hides the series it isolates
   const e2 = mk("hide");
   const sw2 = e2.querySelector('[data-key="legend:color:s"]');
@@ -339,7 +341,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   fireOn(e2.querySelector("svg"), "click", sw2, { detail: 2 });
   const blink = hidden(e2, "s1");
   fireOn(e2.querySelector("svg"), "dblclick", sw2, { detail: 2 });
-  ok(!blink && !hidden(e2, "s1") && hidden(e2, "t1"), "VW-89: a double-click isolates the series without hiding it first");
+  ok(!blink && !hidden(e2, "s1") && hidden(e2, "t1"), "a double-click isolates the series without hiding it first");
   // mute: a double-click on the isolated series restores every series
   const e3 = mk("mute");
   const sw3 = e3.querySelector('[data-key="legend:color:t"]');
@@ -353,18 +355,18 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     !e3.querySelector('[data-key="t1"]').classList.contains("vellumwidget-legend-muted");
   dbl();
   ok(iso3 && e3.querySelectorAll(".vellumwidget-legend-muted").length === 0,
-    "VW-89 (mute): double-click isolates, a second one restores every series");
+    "mute: double-click isolates, a second one restores every series");
   // two quick clicks on two swatches toggle both
   const e4 = mk("hide");
   fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:s"]'), { detail: 1 });
   fireOn(e4.querySelector("svg"), "click", e4.querySelector('[data-key="legend:color:t"]'), { detail: 1 });
-  ok(hidden(e4, "s1") && !hidden(e4, "t1"), "VW-89: a click on another swatch toggles the pending series at once");
+  ok(hidden(e4, "s1") && !hidden(e4, "t1"), "a click on another swatch toggles the pending series at once");
   slowChecks.push(new Promise(function (resolve) {
     setTimeout(function () {
-      ok(hidden(e4, "s1") && hidden(e4, "t1"), "VW-89: two quick clicks on two swatches toggle both");
-      ok(hidden(e1, "s1"), "VW-89: the single click toggles the series once the window has passed");
-      ok(!hidden(e2, "s1") && hidden(e2, "t1"), "VW-89: no stale single-click toggle fires after a double-click");
-      ok(e3.querySelectorAll(".vellumwidget-legend-muted").length === 0, "VW-89 (mute): no stale toggle after two double-clicks");
+      ok(hidden(e4, "s1") && hidden(e4, "t1"), "two quick clicks on two swatches toggle both");
+      ok(hidden(e1, "s1"), "the single click toggles the series once the window has passed");
+      ok(!hidden(e2, "s1") && hidden(e2, "t1"), "no stale single-click toggle fires after a double-click");
+      ok(e3.querySelectorAll(".vellumwidget-legend-muted").length === 0, "mute: no stale toggle after two double-clicks");
       resolve();
     }, 500);
   }));
