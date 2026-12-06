@@ -588,8 +588,12 @@ export interface LabelFormat {
 const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false, sci: false };
 // A byte size ("50 B", "2 kB", "1.5 MiB"): scales::label_bytes() picks a
 // unit per value and rounds to whole units, so a re-tick written under a
-// fixed " B" suffix ("101.2 B") is no label it would write.
-const BYTE_SUFFIX = /^[\s\u00a0]?(?:[kKMGTPEZY]i?)?B$/;
+// fixed " B" suffix ("101.2 B") is no label it would write. It always puts
+// a space before the unit; "1.5B" (billions, cut_short_scale()) is no byte.
+// The multiplier mantissas a whole-number labeller may scale by besides a
+// whole number or a power of ten: x 1.5, x 2.5 (x 0.25) and x 5 (x 0.5).
+const HALF_STEPS = [1.5, 2.5, 5];
+const BYTE_SUFFIX = /^[\s\u00a0](?:[kKMGTPEZY]i?)?B$/;
 const CURRENCY_SYMBOL = /\p{Sc}/u;
 // ISO 4217 codes in use: only these read as a currency, so a count under a
 // three-letter word ("LAP 3", "SKU 12") or a unit (" MPH", " PSI") does not.
@@ -701,23 +705,40 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   // 2.20462) on breaks 10, 20, 30 writes 22, 44, 66, which reads as exactly
   // 2.2, and every decimal re-tick would be 0.2% off. Such labels prove a
   // whole-number multiplier (a percent, x 60), a power of ten ("2k" for
-  // 2000), or a quarter step of one (x 2.5, x 0.5, x 1.5, x 0.25) that every
-  // break times it writes exactly: a conversion factor rounded to whole
-  // labels is seldom one.
+  // 2000), or a half step of one (x 2.5, x 0.5, x 1.5, x 0.25) that every
+  // break times it writes exactly, on at least three non-zero breaks with a
+  // label of 50 or more: only then does a label's rounding pin the
+  // multiplier to 1%, so round(x * 2.54) on 2, 4, 6 ("5", "10", "15") or
+  // round(x * 0.3048) on 0, 4, 8 is not read as x 2.5 or x 0.25.
   if (mult !== 1 && wholeLabels) {
     const p10 = Math.log10(Math.abs(mult));
     if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) {
       const mant = Math.abs(mult) / Math.pow(10, Math.floor(p10 + 1e-9));
-      if (Math.abs(mant * 4 - Math.round(mant * 4)) > 1e-9) return null;
+      if (!HALF_STEPS.some(function (h) { return Math.abs(mant - h) < 1e-9; })) return null;
+      let nonzero = 0, top = 0;
       for (let i = 0; i < d.length; i++) {
         if (Math.abs(vals[i] - d[i] * mult) > 1e-9 * Math.max(1, Math.abs(vals[i]))) return null;
+        if (d[i] !== 0) nonzero++;
+        top = Math.max(top, Math.abs(vals[i]));
       }
+      if (nonzero < 3 || top < 50) return null;
     }
   }
   const pre = prefix || "";
   // Plain numbers, as the default labels write them ("2", "2.5", "1e+05"):
   // the re-ticker's own formatting, as before.
-  const sci = sciLabels && !comma;
+  // Scientific only when fmtSci() writes every label back ("1e5" or
+  // "1E+05" is not R's form): else they are plain numbers, as before.
+  let sci = false;
+  if (sciLabels && !comma) {
+    const back = fmtSci(d.map(function (x) { return x * mult; }));
+    sci = true;
+    for (let i = 0; i < d.length && sci; i++) {
+      const sg = back[i].charAt(0) === "-";
+      const body = sg ? back[i].slice(1) : back[i];
+      sci = l[i] === (sg ? (minus || "-") : "") + pre + body + suffix || l[i] === pre + (sg ? (minus || "-") : "") + body + suffix;
+    }
+  }
   if (mult === 1 && !pre && !suffix && !comma && !sci && minus !== "\u2212") return PLAIN_FORMAT;
   let integer = true;
   for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;

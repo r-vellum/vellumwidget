@@ -382,6 +382,7 @@ as_widget <- function(
   }
 
   interactions <- .vellumwidget_interactions(x)
+  panels <- .vellumwidget_panels(model)
 
   payload <- list(
     svg = svg,
@@ -399,8 +400,8 @@ as_widget <- function(
       dlist,
       elements$key
     ),
-    panels = .vellumwidget_panels(model),
-    panelRects = .vellumwidget_panel_rects(model),
+    panels = panels,
+    panelRects = .vellumwidget_panel_rects(model, panels),
     colorbar = .vellumwidget_colorbar(model),
     # The split render's mark layer (raster mode), or NULL.
     marks = marks,
@@ -2029,35 +2030,40 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   if (!length(out)) NULL else out
 }
 
-# Every panel of the scene model with a finite, non-empty device-px rect, as
-# columns, whether or not `.vellumwidget_panels()` describes it (a polar or
-# scale-less panel). Axis-aware zoom skips such a panel and finds it by this
-# rect, not by its drawn background, which a blank `panel.background` leaves
-# out. NULL when there is none.
-.vellumwidget_panel_rects <- function(model) {
+# The panels of the scene model that `.vellumwidget_panels()` leaves out (a
+# polar or scale-less panel, which axis-aware zoom skips), with their finite,
+# non-empty device-px rects to 0.01 px, as columns. Axis-aware zoom finds a
+# skipped panel by this rect, not by its drawn background, which a blank
+# `panel.background` leaves out. The plot background and the strips are no
+# panels an axis belongs to. NULL when there is none.
+.vellumwidget_panel_rects <- function(model, described = NULL) {
   p <- model$panels
   if (is.null(p) || !nrow(p) || is.null(p$px0)) {
     return(NULL)
   }
+  name <- as.character(p$name)
   px0 <- as.numeric(p$px0)
   py0 <- as.numeric(p$py0)
   px1 <- as.numeric(p$px1)
   py1 <- as.numeric(p$py1)
+  known <- vapply(described, function(d) as.character(d$name), "")
   ok <- is.finite(px0) &
     is.finite(py0) &
     is.finite(px1) &
     is.finite(py1) &
     px1 > px0 &
-    py1 > py0
+    py1 > py0 &
+    !name %in% known &
+    !grepl("(^|-)(plot-background|strip-[0-9]+-[0-9]+)$", name)
   if (!any(ok)) {
     return(NULL)
   }
   list(
-    name = I(as.character(p$name[ok])),
-    px0 = I(px0[ok]),
-    py0 = I(py0[ok]),
-    px1 = I(px1[ok]),
-    py1 = I(py1[ok])
+    name = I(name[ok]),
+    px0 = I(round(px0[ok], 2)),
+    py0 = I(round(py0[ok], 2)),
+    px1 = I(round(px1[ok], 2)),
+    py1 = I(round(py1[ok], 2))
   )
 }
 

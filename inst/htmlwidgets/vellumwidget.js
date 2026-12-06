@@ -1880,7 +1880,8 @@
     });
   }
   var PLAIN_FORMAT = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false, sci: false };
-  var BYTE_SUFFIX = /^[\s\u00a0]?(?:[kKMGTPEZY]i?)?B$/;
+  var HALF_STEPS = [1.5, 2.5, 5];
+  var BYTE_SUFFIX = /^[\s\u00a0](?:[kKMGTPEZY]i?)?B$/;
   var CURRENCY_SYMBOL = /\p{Sc}/u;
   var ISO_4217 = function() {
     const out = {};
@@ -1981,14 +1982,31 @@
       const p10 = Math.log10(Math.abs(mult));
       if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) {
         const mant = Math.abs(mult) / Math.pow(10, Math.floor(p10 + 1e-9));
-        if (Math.abs(mant * 4 - Math.round(mant * 4)) > 1e-9) return null;
+        if (!HALF_STEPS.some(function(h) {
+          return Math.abs(mant - h) < 1e-9;
+        })) return null;
+        let nonzero = 0, top = 0;
         for (let i = 0; i < d.length; i++) {
           if (Math.abs(vals[i] - d[i] * mult) > 1e-9 * Math.max(1, Math.abs(vals[i]))) return null;
+          if (d[i] !== 0) nonzero++;
+          top = Math.max(top, Math.abs(vals[i]));
         }
+        if (nonzero < 3 || top < 50) return null;
       }
     }
     const pre = prefix || "";
-    const sci = sciLabels && !comma;
+    let sci = false;
+    if (sciLabels && !comma) {
+      const back = fmtSci(d.map(function(x) {
+        return x * mult;
+      }));
+      sci = true;
+      for (let i = 0; i < d.length && sci; i++) {
+        const sg = back[i].charAt(0) === "-";
+        const body = sg ? back[i].slice(1) : back[i];
+        sci = l[i] === (sg ? minus || "-" : "") + pre + body + suffix || l[i] === pre + (sg ? minus || "-" : "") + body + suffix;
+      }
+    }
     if (mult === 1 && !pre && !suffix && !comma && !sci && minus !== "\u2212") return PLAIN_FORMAT;
     let integer = true;
     for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;

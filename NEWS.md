@@ -167,9 +167,9 @@
 * Wheel and pinch zoom, pan and the brush are off for animated widgets, so
   the page scrolls over them.
 
-* Axis zoom reads a labeller that scales by a quarter step (`x 2.5`,
-  `x 0.5`) from whole-number labels and re-ticks the axis in its units,
-  instead of keeping the static ticks.
+* Axis zoom reads a labeller that scales by a half step (`x 2.5`, `x 0.5`)
+  from whole-number labels and re-ticks the axis in its units, instead of
+  keeping the static ticks.
 
 * `label_bytes()` axes keep their static ticks under zoom instead of
   re-ticking as `"101.2 B"`.
@@ -185,9 +185,10 @@
   a lone tick; a date axis switches to calendar re-ticks.
 
 * Screen readers call a heatmap's tiles "tile" (a `mark_rect()` "rect", a
-  box plot's box "box") instead of "bar", and name the layer when two layers
-  draw the same kind of mark ("point 1, layer 3"). A legend series reads as
-  the aesthetic its tag names, so a fill legend tagged `fill:` reads "fill v".
+  box plot's box "box") instead of "bar".
+
+* Screen readers name the layer when two layers draw the same kind of mark
+  ("point 1, layer 3"), so their marks no longer share a name.
 
 * Partial axis zoom finds a skipped panel by its rect in the payload, so a
   blank `panel.background` no longer lets a label-less axis of that panel

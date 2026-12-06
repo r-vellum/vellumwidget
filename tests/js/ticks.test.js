@@ -95,16 +95,20 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(k && Math.abs(k.mult - 0.001) < 1e-12, "a power-of-ten scale ('2k') is still read");
   const half = T.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
   ok(half && Math.abs(half.mult - 2.2) < 1e-12, "labels with decimals still pin x 2.2");
-  // A quarter-step multiplier every break writes exactly is read from
-  // whole-number labels, so the axis re-ticks instead of keeping its breaks
-  const x25 = axb([2, 4, 6, 8], ["5", "10", "15", "20"]);
+  // A half-step multiplier every break writes exactly is read from
+  // whole-number labels large enough to pin it, so the axis re-ticks
+  // instead of keeping its breaks
+  const x25 = axb([20, 40, 60, 80], ["50", "100", "150", "200"]);
   ok(T.labelFormat(x25) && T.labelFormat(x25).mult === 2.5, "x 2.5 on whole-number labels is read");
-  const z25 = lab(x25, 4.1, 5.9);
-  ok(same(z25, ["11", "12", "13", "14"]), "and re-ticks between its breaks, on steps of its labels (" + z25 + ")");
-  ok(T.axisTicks(x25, 4.1, 5.9, 5).every((t) => Math.abs(t.n * 2.5 - Number(t.label)) < 1e-9), "each at the break its label names");
-  const x05 = T.labelFormat(axb([20, 40, 60], ["10", "20", "30"]));
+  const z25 = lab(x25, 41, 59);
+  ok(same(z25, ["110", "120", "130", "140"]), "and re-ticks between its breaks, on steps of its labels (" + z25 + ")");
+  ok(T.axisTicks(x25, 41, 59, 5).every((t) => Math.abs(t.n * 2.5 - Number(t.label)) < 1e-9), "each at the break its label names");
+  const x05 = T.labelFormat(axb([200, 400, 600], ["100", "200", "300"]));
   ok(x05 && x05.mult === 0.5, "x 0.5 on whole-number labels is read");
-  ok(T.labelFormat(axb([1, 3, 5], ["2", "8", "12"])) === null, "a quarter step the breaks only round to is not");
+  ok(T.labelFormat(axb([1, 3, 5], ["2", "8", "12"])) === null, "a half step the breaks only round to is not");
+  ok(T.labelFormat(axb([2, 4, 6], ["5", "10", "15"])) === null, "round(x * 2.54) on 2, 4, 6 is not read as x 2.5");
+  ok(T.labelFormat(axb([0, 4, 8], ["0", "1", "2"])) === null, "round(x * 0.3048) on 0, 4, 8 is not read as x 0.25");
+  ok(T.labelFormat(axb([20, 40, 60, 80], ["55", "110", "165", "220"])) === null, "x 2.75 (no half step) is not read");
   // label_bytes(): a unit per value, whole units -- never a fixed " B" suffix
   const by = axb(B, ["50 B", "75 B", "100 B", "125 B", "150 B"]);
   ok(T.labelFormat(by) === null, "'50 B' is not read as a ' B' suffix");
@@ -112,6 +116,11 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(T.labelFormat(axb(B, B.map((b) => b + " kB"))) === null && T.labelFormat(axb(B, B.map((b) => b + " MiB"))) === null,
     "nor ' kB' or ' MiB'");
   ok(T.labelFormat(axb(B, B.map((b) => b + " t"))).suffix === " t", "an other unit still is");
+  // billions ("1.5B", cut_short_scale()) have no space: no bytes
+  const bn = axb([1e9, 1.5e9, 2e9, 2.5e9, 3e9], ["1.0B", "1.5B", "2.0B", "2.5B", "3.0B"]);
+  ok(same(lab(bn, 1.6e9, 1.9e9).slice(0, 2), ["1.6B", "1.65B"]), "'1.5B' billions still re-tick (" + lab(bn, 1.6e9, 1.9e9) + ")");
+  const dbn = axb([1e9, 2e9, 3e9], ["$1B", "$2B", "$3B"]);
+  ok(lab(dbn, 1.6e9, 1.9e9).length >= 2 && lab(dbn, 1.6e9, 1.9e9).every((l) => /^\$1\.\d+B$/.test(l)), "'$1B' still re-ticks (" + lab(dbn, 1.6e9, 1.9e9) + ")");
   // label_scientific(): re-ticks stay in scientific notation
   const sc = axb([0, 25000, 50000], ["0.0e+00", "2.5e+04", "5.0e+04"]);
   const scf = T.labelFormat(sc);
@@ -119,6 +128,13 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const scl = lab(sc, 25000, 35000);
   ok(scl.length >= 2 && scl.every((l) => /^\d\.\de\+04$/.test(l)) && scl.indexOf("3.0e+04") >= 0,
     "and re-tick in scientific notation (" + scl + ")");
+  // exponents R would not write ("1e5", "1E+05") stay plain numbers
+  for (const labs of [["1e5", "2e5", "3e5"], ["1E+05", "2E+05", "3E+05"]]) {
+    const a = axb([1e5, 2e5, 3e5], labs);
+    const f = T.labelFormat(a);
+    ok(f && !f.sci && f.mult === 1 && !f.suffix, "'" + labs[0] + "' labels read as plain numbers");
+    ok(same(lab(a, 150000, 170000).slice(0, 2), ["150000", "155000"]), "and re-tick as before (" + lab(a, 150000, 170000) + ")");
+  }
   ok(T.fmtSci([0, 1e5, 2e5]).join(",") === "0e+00,1e+05,2e+05" && T.fmtSci([2.5e-5, 3e-5]).join(",") === "2.5e-05,3.0e-05",
     "fmtSci writes R's common mantissa decimals and two-digit exponents");
   // One static break of an unreproducible labeller in view: it stays,

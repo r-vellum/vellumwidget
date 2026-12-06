@@ -408,35 +408,41 @@ test_that("each composition cell's panel carries its gridline flags", {
   expect_identical(p[[2]]$y$grid, list(major = FALSE, minor = FALSE))
 })
 
-test_that("the payload carries every panel's rect, described or not", {
-  skip_if_not_installed("vellumplot")
-  a <- vellumplot::vplot(mtcars) |>
-    vellumplot::mark_point(x = wt, y = mpg) |>
-    vellumplot::facet_wrap(~am)
-  w <- as_widget(a)
-  r <- w$x$panelRects
-  described <- vapply(w$x$panels, `[[`, "", "name")
-  # every described panel, plus the scene's other rects (strips, background)
-  expect_true(all(described %in% r$name))
-  expect_gt(length(r$name), length(described))
-  i <- match(described[1], r$name)
-  expect_equal(
-    c(r$px0[i], r$py0[i], r$px1[i], r$py1[i]),
-    c(
-      w$x$panels[[1]]$px0,
-      w$x$panels[[1]]$py0,
-      w$x$panels[[1]]$px1,
-      w$x$panels[[1]]$py1
+test_that("the payload carries the rects of panels it does not describe", {
+  model <- list(
+    panels = data.frame(
+      name = c(
+        "plot-background",
+        "panel-1-1",
+        "strip-1-1",
+        "cell-2-panel-1-1",
+        "panel-1-2"
+      ),
+      px0 = c(0, 10, 10, 200.123456, 300),
+      py0 = c(0, 20, 5, 20, 20),
+      px1 = c(400, 190, 190, 380.987654, 300),
+      py1 = c(300, 280, 20, 280, 280)
     )
   )
-  expect_true(all(r$px1 > r$px0 & r$py1 > r$py0))
-  # a one-panel scene keeps arrays, not scalars
-  one <- as_widget(
-    vellumplot::vplot(mtcars) |> vellumplot::mark_point(x = wt, y = mpg)
-  )
-  expect_s3_class(one$x$panelRects$name, "AsIs")
-  # no panels, no rects
+  described <- list(list(name = "panel-1-1"))
+  r <- vellumwidget:::.vellumwidget_panel_rects(model, described)
+  # a described panel, the plot background, a strip and an empty rect are
+  # left out; the rest is rounded to 0.01 px and stays an array
+  expect_identical(as.character(r$name), "cell-2-panel-1-1")
+  expect_s3_class(r$name, "AsIs")
+  expect_equal(as.numeric(r$px0), 200.12)
+  expect_equal(as.numeric(r$px1), 380.99)
+  # every panel described, or none at all: nothing to ship
+  model$panels <- model$panels[2, ]
+  expect_null(vellumwidget:::.vellumwidget_panel_rects(model, described))
   expect_null(vellumwidget:::.vellumwidget_panel_rects(list(panels = NULL)))
+  skip_if_not_installed("vellumplot")
+  w <- as_widget(
+    vellumplot::vplot(mtcars) |>
+      vellumplot::mark_point(x = wt, y = mpg) |>
+      vellumplot::facet_wrap(~am)
+  )
+  expect_null(w$x$panelRects)
 })
 
 test_that("invalid interaction declarations are errors, not dropped", {

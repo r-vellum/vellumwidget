@@ -14,6 +14,11 @@ name: browser-tests.yaml
 
 permissions: read-all
 
+# A new push to the same PR or branch cancels the run it replaces.
+concurrency:
+  group: browser-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -49,7 +54,7 @@ jobs:
       # vellumplot's own `Remotes:` names vellum's main); this step then
       # installs that ref over them. The description is read live, so editing
       # it and re-running the job picks the change up. Without the line, on
-      # pushes and nightly, or when the ref no longer exists (the branch was
+      # pushes and manual runs, or when the ref no longer exists (the branch was
       # merged and deleted), nothing changes. See .github/CONTRIBUTING.md.
       # (The same step as in R-CMD-check.yaml.)
       - name: Dependency refs from the PR description
