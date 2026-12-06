@@ -254,6 +254,31 @@ test_that("screen readers and the data table never read a made-up key", {
     "JSON.stringify([].map.call(document.querySelectorAll('#w1 svg [aria-label]'),function(n){return n.getAttribute('aria-label')}).concat([].map.call(document.querySelectorAll('#w1 table.vellumwidget-data-table th, #w1 table.vellumwidget-data-table td'),function(n){return n.textContent})))"
   ))
   expect_false(any(grepl("p1-1:l[0-9]+:", texts)))
-  expect_true("bar 2, x b, y 0 to 5, color v" %in% texts)
+  # (a fill legend's series reads "fill v"; a vellumplot that tags fill
+  # legends "color:" reads "color v")
+  expect_true(any(
+    c("bar 2, x b, y 0 to 5, fill v", "bar 2, x b, y 0 to 5, color v") %in%
+      texts
+  ))
   expect_true("point 1, x a, y 3" %in% texts)
+})
+
+test_that("screen readers call tiles tiles and name the layer of a repeated kind", {
+  skip_browser()
+  d <- data.frame(x = c("a", "b"), y = c("p", "q"), g = c("u", "v"))
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_tile(x = x, y = y, fill = g) |>
+    vellumplot::mark_point(x = x, y = y) |>
+    vellumplot::mark_point(x = x, y = y, shape = 2) |>
+    vellumplot::select_point("s")
+  b <- open_widget(as_widget(p, elementId = "w1"))
+  texts <- jsonlite::fromJSON(
+    b$Runtime$evaluate(
+      "JSON.stringify([].map.call(document.querySelectorAll('#w1 svg [aria-label]'),function(n){return n.getAttribute('aria-label')}))"
+    )$result$value
+  )
+  expect_true(any(grepl("^tile 1, x a, y p, (fill|color) u$", texts)))
+  expect_false(any(grepl("^bar ", texts)))
+  expect_true("point 1, layer 2, x a, y p" %in% texts)
+  expect_true("point 1, layer 3, x a, y p" %in% texts)
 })

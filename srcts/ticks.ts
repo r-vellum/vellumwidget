@@ -388,13 +388,21 @@ export function timeTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   const defFmt = step.rank >= 5 ? "%Y" : step.rank === 4 ? "%Y-%m" : step.rank === 3 ? "%Y-%m-%d"
     : step.rank === 0 ? "%H:%M:%S" : "%H:%M";
   const useStatic = info.fmt != null && fmtRank(info.fmt) <= step.rank && fmtCoarsest(info.fmt) >= step.rank;
+  // One format for the whole tick set: sub-day ticks that span two or more
+  // days all carry their day, as R's pretty() labels them ("Jan 16 12:00"),
+  // rather than a date at midnight between bare times.
+  let fmt = useStatic ? info.fmt! : defFmt;
+  if (!useStatic && step.rank <= 2) {
+    const inView = walls.filter(function (w) { return w >= slo - 1e-6 && w <= shi + 1e-6; });
+    const DAY = 86400000;
+    if (inView.length && Math.floor(inView[0] / DAY) !== Math.floor(inView[inView.length - 1] / DAY)) {
+      fmt = step.rank === 0 ? "%b %d %H:%M:%S" : "%b %d %H:%M";
+    }
+  }
   const out: Tick[] = [];
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
     if (w < slo - 1e-6 || w > shi + 1e-6) continue;
-    let fmt = useStatic ? info.fmt! : defFmt;
-    // Sub-day steps label each midnight with its date so the day stays readable.
-    if (!useStatic && step.rank <= 2 && w % 86400000 === 0) fmt = "%Y-%m-%d";
     let inst = w - off;
     if (tz) {
       // Wall -> instant: refine once (the offset at the instant may differ from
@@ -465,11 +473,12 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
   if (ax.type === "discrete" || ax.type === "binned") return statics();
   if (ax.time_unit === "day" || ax.time_unit === "second") {
     // A date labeller no known format reproduces keeps the static ticks, as
-    // a numeric one does; zoomed in between two of them, calendar
-    // re-ticks in a format for their step (a date stays a date).
+    // a numeric one does; zoomed in until fewer than two are in view (one
+    // would leave a lone tick), calendar re-ticks in a format for their
+    // step (a date stays a date).
     if (detectTimeFormat(ax).fmt === null && hasStaticBreaks(ax)) {
       const s = statics();
-      if (s.length) return s;
+      if (s.length >= 2) return s;
     }
     return timeTicks(ax, lo, hi, n);
   }
@@ -483,7 +492,7 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     // uses the linear formatter for its step.
     const step = t.length > 1 ? t[1].d - t[0].d : 1;
     const ds = t.map(function (x) { return x.d * f.mult; });
-    const labs = lt.linear ? ds.map(function (d) { return fmtTick(d, step * f.mult); }) : fmtRNum(ds);
+    const labs = f.sci ? fmtSci(ds) : lt.linear ? ds.map(function (d) { return fmtTick(d, step * f.mult); }) : fmtRNum(ds);
     return t.map(function (x, i) { return { n: x.n, label: decorate(labs[i], f) }; });
   }
   if (NICE_TRANSFORMS[ax.transform]) {
@@ -492,36 +501,68 @@ export function axisTicks(ax: AxisScale, lo: number, hi: number, n: number): Tic
     const sq = ax.transform === "sqrt";
     const a = nativeToData(ax, sq ? Math.max(lo, 0) : lo), b = nativeToData(ax, sq ? Math.max(hi, 0) : hi);
     const dlo = Math.min(a, b), dhi = Math.max(a, b);
-    let ticks = niceTicks(dlo, dhi, n);
     const f = labelFormat(ax);
     if (f === null) {
-      return staticsOrBare(statics(), ticks.map(function (d) { return { n: dataToNative(ax, d), d: d }; }));
+      return staticsOrBare(statics(), niceTicks(dlo, dhi, n).map(function (d) { return { n: dataToNative(ax, d), d: d }; }));
     }
-    let step = ticks.length > 1 ? ticks[1] - ticks[0] : dhi - dlo;
+    // Nice steps in the labels' own units, which is what a reader sees: under
+    // x 2.5 a data step of 0.5 would write 11.25 as "11".
+    const m = f.mult;
+    const llo = Math.min(dlo * m, dhi * m), lhi = Math.max(dlo * m, dhi * m);
+    let vals = niceTicks(llo, lhi, n);
+    let step = vals.length > 1 ? vals[1] - vals[0] : lhi - llo;
     // Integer-coded breaks under a word ("Q1", "Week 3") stay on whole
     // numbers: "Q2.5" is no label the plot could have shown.
     if (f.intOnly && !(step >= 1)) {
-      ticks = [];
-      for (let v = Math.ceil(dlo - 1e-9); v <= dhi + 1e-9; v++) ticks.push(v);
+      vals = [];
+      for (let v = Math.ceil(llo - 1e-9); v <= lhi + 1e-9; v++) vals.push(v);
       step = 1;
     }
     // A currency labeller writes cents once a value has any, as
     // scales::label_currency() does: "CHF 3.20", not "CHF 3.2". Not under a
     // scale ("$2.2M", "EUR 30.2k"): its decimals are millions, not cents.
-    const ff = f.currency && f.mult === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
-    return ticks.map(function (d) { return { n: dataToNative(ax, d), label: decorate(fmtTick(d * f.mult, step * f.mult), ff) }; });
+    const ff = f.currency && m === 1 && f.minDec === 0 && step < 1 && step >= 0.01 ? Object.assign({}, f, { minDec: 2 }) : f;
+    const labs = f.sci ? fmtSci(vals) : vals.map(function (v) { return fmtTick(v, step); });
+    return vals.map(function (v, i) { return { n: dataToNative(ax, v / m), label: decorate(labs[i], ff) }; });
   }
   return statics();
 }
 
 // The static ticks of an axis whose labeller the re-ticker can't reproduce;
-// when none is in view (a zoom between two of them), the re-ticked
-// positions as unlabelled ticks and gridlines, so the panel keeps
-// its grid. No label: a number the plot's labeller never wrote (85 on an axis
-// labelled x + 1900) would misread the data.
+// when fewer than two are in view (a zoom between two of them, or onto
+// one), the re-ticked positions as unlabelled ticks and gridlines, so the
+// panel keeps its grid, with the one static tick in view, labelled, in place
+// of the re-ticks nearest it. No label on a re-tick: a number the plot's
+// labeller never wrote (85 on an axis labelled x + 1900) would misread the
+// data.
 function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
-  if (statics.length) return statics;
-  return ticks.map(function (t) { return { n: t.n, label: "" }; });
+  if (statics.length >= 2) return statics;
+  const bare = ticks.map(function (t) { return { n: t.n, label: "" }; });
+  if (!statics.length) return bare;
+  const s = statics[0];
+  // (re-ticks closer than half their step to it would crowd its label)
+  const half = bare.length > 1 ? Math.abs(bare[1].n - bare[0].n) / 2 : 0;
+  const out = bare.filter(function (t) { return Math.abs(t.n - s.n) > half * (1 - 1e-9); });
+  out.push(s);
+  out.sort(function (a, b) { return a.n - b.n; });
+  return out;
+}
+
+// R's `format(x, scientific = TRUE)` for a vector of tick values, as
+// scales::label_scientific() writes them: one common number of mantissa
+// decimals (the fewest that write every value exactly, at most 14) and a
+// signed exponent of at least two digits ("2.5e+04", "3.0e+04", "0.0e+00").
+export function fmtSci(vals: number[]): string[] {
+  let k = 0;
+  const exact = function (v: number, d: number): boolean {
+    const back = Number(v.toExponential(d));
+    return Math.abs(back - v) <= 1e-9 * Math.max(Math.abs(v), 1e-300);
+  };
+  while (k < 14 && vals.some(function (v) { return isFinite(v) && !exact(v, k); })) k++;
+  return vals.map(function (v) {
+    if (!isFinite(v)) return String(v);
+    return v.toExponential(k).replace(/e([-+])(\d)$/, "e$10$2");
+  });
 }
 
 // --- custom labellers ---
@@ -537,11 +578,18 @@ function staticsOrBare(statics: Tick[], ticks: { n: number }[]): Tick[] {
 // `currency`: a currency symbol ("$", "\u20ac", "US$") or a three-letter
 // code ("CHF ", " EUR") in the prefix or suffix: a quantity, not a
 // count, re-ticked with cents.
+// `sci`: every label in scientific notation ("2.5e+04", label_scientific()),
+// so re-ticks are written in it too rather than as "30000".
 export interface LabelFormat {
   prefix: string; suffix: string; comma: boolean; mult: number;
   minDec: number; minus: string; signOutside: boolean; intOnly: boolean; currency: boolean;
+  sci: boolean;
 }
-const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false };
+const PLAIN_FORMAT: LabelFormat = { prefix: "", suffix: "", comma: false, mult: 1, minDec: 0, minus: "-", signOutside: false, intOnly: false, currency: false, sci: false };
+// A byte size ("50 B", "2 kB", "1.5 MiB"): scales::label_bytes() picks a
+// unit per value and rounds to whole units, so a re-tick written under a
+// fixed " B" suffix ("101.2 B") is no label it would write.
+const BYTE_SUFFIX = /^[\s\u00a0]?(?:[kKMGTPEZY]i?)?B$/;
 const CURRENCY_SYMBOL = /\p{Sc}/u;
 // ISO 4217 codes in use: only these read as a currency, so a count under a
 // three-letter word ("LAP 3", "SKU 12") or a unit (" MPH", " PSI") does not.
@@ -603,7 +651,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   }
   if (!d.length) return PLAIN_FORMAT;
   let prefix: string | null = null, suffix = "", comma = false, minus = "", outside: boolean | null = null;
-  let minDec = Infinity, wholeLabels = true;
+  let minDec = Infinity, wholeLabels = true, sciLabels = true;
   const vals: number[] = [];
   for (let i = 0; i < l.length; i++) {
     const m = LABEL_RE.exec(l[i]);
@@ -620,6 +668,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
     }
     const num = m[4];
     if (/[.eE]/.test(num)) wholeLabels = false;
+    if (!/[eE]/.test(num)) sciLabels = false;
     if (num.indexOf(",") >= 0) comma = true;
     const mant = num.replace(/[eE].*$/, "");
     const dot = mant.indexOf(".");
@@ -629,6 +678,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
     vals.push(v);
   }
   if (!isFinite(minDec)) minDec = 0;
+  if (BYTE_SUFFIX.test(suffix)) return null;
   // The multiplier, from the break farthest from zero, rounded to 6
   // significant digits (100, 1000, 0.001, ...); all-zero breaks need none.
   let at = 0;
@@ -650,23 +700,32 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   // Whole-number labels pin a multiplier only to their rounding: round(x *
   // 2.20462) on breaks 10, 20, 30 writes 22, 44, 66, which reads as exactly
   // 2.2, and every decimal re-tick would be 0.2% off. Such labels prove a
-  // whole-number multiplier (a percent, x 60) or a power of ten ("2k" for
-  // 2000), never a fractional one.
+  // whole-number multiplier (a percent, x 60), a power of ten ("2k" for
+  // 2000), or a quarter step of one (x 2.5, x 0.5, x 1.5, x 0.25) that every
+  // break times it writes exactly: a conversion factor rounded to whole
+  // labels is seldom one.
   if (mult !== 1 && wholeLabels) {
     const p10 = Math.log10(Math.abs(mult));
-    if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) return null;
+    if (Math.abs(mult - Math.round(mult)) > 1e-9 && Math.abs(p10 - Math.round(p10)) > 1e-9) {
+      const mant = Math.abs(mult) / Math.pow(10, Math.floor(p10 + 1e-9));
+      if (Math.abs(mant * 4 - Math.round(mant * 4)) > 1e-9) return null;
+      for (let i = 0; i < d.length; i++) {
+        if (Math.abs(vals[i] - d[i] * mult) > 1e-9 * Math.max(1, Math.abs(vals[i]))) return null;
+      }
+    }
   }
   const pre = prefix || "";
   // Plain numbers, as the default labels write them ("2", "2.5", "1e+05"):
   // the re-ticker's own formatting, as before.
-  if (mult === 1 && !pre && !suffix && !comma && minus !== "\u2212") return PLAIN_FORMAT;
+  const sci = sciLabels && !comma;
+  if (mult === 1 && !pre && !suffix && !comma && !sci && minus !== "\u2212") return PLAIN_FORMAT;
   let integer = true;
   for (let i = 0; i < d.length && integer; i++) integer = Math.abs(d[i] - Math.round(d[i])) < 1e-9;
   const currency = isCurrency(pre, suffix);
   const f: LabelFormat = {
     prefix: pre, suffix: suffix, comma: comma, mult: mult, minDec: minDec,
     minus: minus || "-", signOutside: outside === true, intOnly: integer && /[A-Za-z]/.test(pre) && !currency,
-    currency: currency
+    currency: currency, sci: sci
   };
   // A decorated format holds only if it writes every static label back
   // exactly: "1.000" read as one (mult 0.001) or "0,250" as 250 (mult 1000)
@@ -677,7 +736,7 @@ function findLabelFormat(ax: AxisScale): LabelFormat | null {
   while (k < 15 && d.some(function (x) { const v = x * mult * Math.pow(10, k); return Math.abs(v - Math.round(v)) > 1e-6 * Math.max(1, Math.abs(v)); })) k++;
   const step = Math.pow(10, -k);
   const logAx = ax.transform === "log10";
-  const nums = logAx ? fmtRNum(d.map(function (x) { return x * mult; })) : null;
+  const nums = sci ? fmtSci(d.map(function (x) { return x * mult; })) : logAx ? fmtRNum(d.map(function (x) { return x * mult; })) : null;
   for (let i = 0; i < d.length; i++) {
     const s = nums ? nums[i] : fmtTick(d[i] * mult, step);
     if (decorate(s, f) !== l[i]) return null;

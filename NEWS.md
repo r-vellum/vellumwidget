@@ -167,6 +167,32 @@
 * Wheel and pinch zoom, pan and the brush are off for animated widgets, so
   the page scrolls over them.
 
+* Axis zoom reads a labeller that scales by a quarter step (`x 2.5`,
+  `x 0.5`) from whole-number labels and re-ticks the axis in its units,
+  instead of keeping the static ticks.
+
+* `label_bytes()` axes keep their static ticks under zoom instead of
+  re-ticking as `"101.2 B"`.
+
+* `label_scientific()` axes re-tick in scientific notation (`"3.0e+04"`)
+  instead of plain numbers.
+
+* Datetime re-ticks finer than a day use one format: across several days
+  every tick shows its day (`"Jan 16 12:00"`), within one day only times.
+
+* Zoomed onto a single static break of a labeller the widget can't
+  reproduce, the axis keeps that break among unlabelled gridlines instead of
+  a lone tick; a date axis switches to calendar re-ticks.
+
+* Screen readers call a heatmap's tiles "tile" (a `mark_rect()` "rect", a
+  box plot's box "box") instead of "bar", and name the layer when two layers
+  draw the same kind of mark ("point 1, layer 3"). A legend series reads as
+  the aesthetic its tag names, so a fill legend tagged `fill:` reads "fill v".
+
+* Partial axis zoom finds a skipped panel by its rect in the payload, so a
+  blank `panel.background` no longer lets a label-less axis of that panel
+  hide with the zoomed one.
+
 ## Documentation
 
 * `?as_widget` says what a double-click slower than the 300 ms window does

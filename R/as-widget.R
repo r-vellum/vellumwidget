@@ -400,6 +400,7 @@ as_widget <- function(
       elements$key
     ),
     panels = .vellumwidget_panels(model),
+    panelRects = .vellumwidget_panel_rects(model),
     colorbar = .vellumwidget_colorbar(model),
     # The split render's mark layer (raster mode), or NULL.
     marks = marks,
@@ -2026,6 +2027,38 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     ))
   }
   if (!length(out)) NULL else out
+}
+
+# Every panel of the scene model with a finite, non-empty device-px rect, as
+# columns, whether or not `.vellumwidget_panels()` describes it (a polar or
+# scale-less panel). Axis-aware zoom skips such a panel and finds it by this
+# rect, not by its drawn background, which a blank `panel.background` leaves
+# out. NULL when there is none.
+.vellumwidget_panel_rects <- function(model) {
+  p <- model$panels
+  if (is.null(p) || !nrow(p) || is.null(p$px0)) {
+    return(NULL)
+  }
+  px0 <- as.numeric(p$px0)
+  py0 <- as.numeric(p$py0)
+  px1 <- as.numeric(p$px1)
+  py1 <- as.numeric(p$py1)
+  ok <- is.finite(px0) &
+    is.finite(py0) &
+    is.finite(px1) &
+    is.finite(py1) &
+    px1 > px0 &
+    py1 > py0
+  if (!any(ok)) {
+    return(NULL)
+  }
+  list(
+    name = I(as.character(p$name[ok])),
+    px0 = I(px0[ok]),
+    py0 = I(py0[ok]),
+    px1 = I(px1[ok]),
+    py1 = I(py1[ok])
+  )
 }
 
 # Pixel width/height declared on the emitted <svg> (its intrinsic size), used to
