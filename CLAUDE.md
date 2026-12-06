@@ -276,3 +276,6 @@ ship floats.
 - Renaming a test file or description renames its `_snaps/` file or
   entry; move snapshots with their tests and keep their content
   unchanged.
+- Source comments in `R/` and `srcts/` explain why; they cite no tracker
+  ids, sprints or review rounds (those belong in NEWS.md and commit
+  messages).

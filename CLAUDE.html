@@ -100,6 +100,7 @@
 <li>Name every <code>test_that()</code> / <code>ok()</code> and write every comment after the behaviour it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, …); a GitHub issue link (<code>#123</code>) may stay where it explains why a test exists.</li>
 <li>Shared R setup lives in <code>tests/testthat/helper-*.R</code>; shared JS setup (jsdom, the bundle, <code>mount()</code>, <code>fireOn()</code>, the crosstalk stand-in) in <code>tests/js/harness.js</code>. Don’t redefine a helper locally.</li>
 <li>Renaming a test file or description renames its <code>_snaps/</code> file or entry; move snapshots with their tests and keep their content unchanged.</li>
+<li>Source comments in <code>R/</code> and <code>srcts/</code> explain why; they cite no tracker ids, sprints or review rounds (those belong in NEWS.md and commit messages).</li>
 </ul></div>
 </div>
 

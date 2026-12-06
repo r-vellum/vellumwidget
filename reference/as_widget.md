@@ -73,9 +73,9 @@ as_widget(
 
   Show the on-hover toolbar (default `TRUE`). Hover tooltip, highlight,
   click-select, brush, lasso, pan/zoom, and axis-aware zoom are **on by
-  default** (interactive-by-default) and no longer have per-widget
-  toggles; per-mark hover/select styling and selection-driven behaviour
-  are declared in the plot spec instead (see
+  default** (interactive-by-default) and have no per-widget toggles;
+  per-mark hover/select styling and selection-driven behaviour are
+  declared in the plot spec instead (see
   [`vellumplot::condition()`](https://r-vellum.github.io/vellumplot/reference/condition.html)
   /
   [`vellumplot::select_point()`](https://r-vellum.github.io/vellumplot/reference/select_point.html)).
