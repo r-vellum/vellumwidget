@@ -1,7 +1,9 @@
 // Raster mode: the base image, split render, crisp-zoom canvas, export and
 // fallback dots (srcts/features/raster.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, fireOn, slowChecks, f32, u8, installCrosstalk, finish } = require("./harness");
+
+installCrosstalk();
 
 // ===================== raster mode without a display list ignores a cross-filter =====================
 {
@@ -88,15 +90,14 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
 
 // ============ crisp-zoom canvas layer (raster mode) ============
 {
-  const T2 = window.__vellumwidgetTest;
   // pure helpers
-  ok(T2.isZoomedIn({ x: 0, y: 0, w: 50, h: 50 }, { x: 0, y: 0, w: 100, h: 100 }) === true,
+  ok(T.isZoomedIn({ x: 0, y: 0, w: 50, h: 50 }, { x: 0, y: 0, w: 100, h: 100 }) === true,
     "canvas: isZoomedIn true when the view is narrower than the original");
-  ok(T2.isZoomedIn({ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 }) === false,
+  ok(T.isZoomedIn({ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 }) === false,
     "canvas: isZoomedIn false at the original extent");
-  ok(T2.isZoomedIn({ x: 0, y: 0, w: 200, h: 200 }, { x: 0, y: 0, w: 100, h: 100 }) === false,
+  ok(T.isZoomedIn({ x: 0, y: 0, w: 200, h: 200 }, { x: 0, y: 0, w: 100, h: 100 }) === false,
     "canvas: isZoomedIn false when zoomed out");
-  const p = T2.userToCanvas({ x: 10, y: 10, w: 20, h: 20 }, 100, 100, 20, 20);
+  const p = T.userToCanvas({ x: 10, y: 10, w: 20, h: 20 }, 100, 100, 20, 20);
   ok(Math.abs(p.px - 50) < 1e-9 && Math.abs(p.py - 50) < 1e-9,
     "canvas: userToCanvas maps a viewBox point into canvas pixels");
 
@@ -246,9 +247,6 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
 
 // ============ conditions / filters in the node-less raster tiers ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   // A recording 2D context: each fill/stroke with its style, alpha and the
   // circle centres traced since the last beginPath.
   function recCtx() {
@@ -496,9 +494,6 @@ const { ok, window, document, widgetDef, T, fireOn, slowChecks, finish } = requi
 
 // ============ raster export draws the marks as currently drawn ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   function recCtx() {
     const log = [];
     let arcs = [];

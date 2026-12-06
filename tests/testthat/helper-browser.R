@@ -49,6 +49,15 @@ wheel_in <- function(b, r, n = 4) {
   Sys.sleep(0.5)
 }
 
+# The page's pixels inside the client rect `r` (left, top, width, height).
+screenshot_png <- function(b, r) {
+  shot <- b$Page$captureScreenshot(
+    format = "png",
+    clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
+  )
+  png::readPNG(jsonlite::base64_dec(shot$data))
+}
+
 # Share of pixels in the panel (inset 3px from its edges) clearly lighter than
 # theme_grey's #ebebeb panel background.
 white_share <- function(b, r) {

@@ -1,7 +1,9 @@
 // Click, brush and lasso selection, and marks a filter or legend has hidden
 // (srcts/features/selection.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, fireOn, installCrosstalk, finish } = require("./harness");
+
+installCrosstalk();
 
 // ===================== lasso select (#8) =====================
 // pure geometry
@@ -140,7 +142,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 // member of the interval (conditions, filters, `_brush`) but is not selected;
 // points are selected as usual.
 {
-  const T = window.__vellumwidgetTest;
   const L = { key: "L", mark: "line", x0: 20, y0: 20, x1: 380, y1: 80, ix: 0, ixh: 100, iy: 5, iyh: 45 };
   const P1 = { key: "p1", mark: "point", x0: 109, y0: 49, x1: 111, y1: 51, ix: 25, iy: 25 };
   ok(T.isSeriesElem(L) && !T.isSeriesElem(P1) && !T.isSeriesElem({ key: "s", mark: "segment", ix: 0, ixh: 9 }),

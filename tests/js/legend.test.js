@@ -1,7 +1,9 @@
 // Legend interaction: hover, click-to-hide/isolate, double-click and cross-
 // filters (srcts/features/legend.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, slowChecks, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, slowChecks, installCrosstalk, finish } = require("./harness");
+
+installCrosstalk();
 
 // ===================== legend interaction =====================
 const elL = mount({

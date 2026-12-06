@@ -1,33 +1,10 @@
-// Headless test for the animated-widget playback controls: load the
-// built bundle into jsdom, render an anim_save()-shaped animated SVG, and drive
+// Headless test for the animated-widget playback controls
+// (srcts/features/anim.ts): render an anim_save()-shaped animated SVG, and drive
 // the play/pause button and the frame scrubber. jsdom has no Web Animations API,
 // so getAnimations() is stubbed where a test needs it.
-// Run with: node tests/js/anim.test.js
 "use strict";
-const fs = require("fs");
-const path = require("path");
-const { JSDOM, VirtualConsole } = require("jsdom");
+const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
-const virtualConsole = new VirtualConsole();
-virtualConsole.on("jsdomError", function (err) {
-  if (!/getContext/.test(String(err && err.message))) console.error(err);
-});
-
-const BUNDLE = path.join(__dirname, "..", "..", "inst", "htmlwidgets", "vellumwidget.js");
-
-let failures = 0;
-function ok(cond, msg) {
-  if (cond) console.log("  ok  - " + msg);
-  else { failures++; console.log("  FAIL- " + msg); }
-}
-
-const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
-  pretendToBeVisual: true,
-  virtualConsole: virtualConsole
-});
-const { window } = dom;
-global.window = window;
-global.document = window.document;
 // rAF is queued, never run on its own: the playback progress loop must not spin.
 let rafQueue = [];
 window.requestAnimationFrame = function (cb) { rafQueue.push(cb); return rafQueue.length; };
@@ -40,11 +17,6 @@ window.matchMedia = function (q) {
   return { matches: /prefers-reduced-motion:\s*reduce/.test(q) ? reduce : false, media: q };
 };
 
-let widgetDef = null;
-const HTMLWidgets = { widget: (def) => (widgetDef = def) };
-window.HTMLWidgets = HTMLWidgets;
-const code = fs.readFileSync(BUNDLE, "utf8");
-new Function("HTMLWidgets", "window", "document", code)(HTMLWidgets, window, window.document);
 ok(widgetDef && widgetDef.name === "vellumwidget", "bundle registers the vellumwidget widget");
 
 // An anim_save()-shaped SVG: n frames, 1.2 s loop, frame i delayed by -(D - i*dt)
@@ -83,7 +55,6 @@ function animPayload(n, still) {
   };
 }
 
-const T = window.__vellumwidgetTest;
 
 // --- a static widget gets no playback controls ---
 {
@@ -308,5 +279,4 @@ const T = window.__vellumwidgetTest;
   ok([0, 1, 2, 3].map((k) => T.animFrameAt(info, T.animTimeOfFrame(info, k))).join(",") === "0,1,2,3", "timeOfFrame round-trips");
 }
 
-console.log(failures === 0 ? "\nALL PASS" : "\n" + failures + " FAILURE(S)");
-process.exit(failures === 0 ? 0 : 1);
+finish();

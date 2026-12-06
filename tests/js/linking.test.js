@@ -1,7 +1,9 @@
 // Cross-widget linking: the widget bus, crosstalk, and lines under linked
 // selections (srcts/linking.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, firePointer, svg2paths, asyncChecks, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, firePointer, svg2paths, asyncChecks, installCrosstalk, finish } = require("./harness");
+
+installCrosstalk();
 
 // ===================== linking: own cross-widget bus (Option group) =====================
 
@@ -66,7 +68,6 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
 
 // ===================== linking lifecycle: group change + removal =====================
 {
-  const TB = window.__vellumwidgetTest;
   const lopts = (group, ct) => {
     const o = linkOpts();
     o.options = Object.assign({}, o.options, { group: group, crosstalk: ct });
@@ -82,11 +83,11 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   const isSel = (w, k) => w.el.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
   const click = (w, k) => fireOn(w.el.querySelector("svg"), "click", w.el.querySelector('[data-key="' + k + '"]'));
   const wA = mk("VW5a"), wB = mk("VW5a"), wC = mk("VW5b");
-  ok(TB.bus.VW5a.length === 2 && TB.bus.VW5b.length === 1, "linking lifecycle: widgets join their groups");
+  ok(T.bus.VW5a.length === 2 && T.bus.VW5b.length === 1, "linking lifecycle: widgets join their groups");
   wB.inst.renderValue(lopts("VW5a")); // same group again: no duplicate membership
-  ok(TB.bus.VW5a.length === 2, "linking lifecycle: a re-render in the same group does not join twice");
+  ok(T.bus.VW5a.length === 2, "linking lifecycle: a re-render in the same group does not join twice");
   wB.inst.renderValue(lopts("VW5b")); // Shiny re-render with a new group
-  ok(TB.bus.VW5a.length === 1 && TB.bus.VW5b.length === 2, "linking lifecycle: a group change leaves the old group and joins the new one");
+  ok(T.bus.VW5a.length === 1 && T.bus.VW5b.length === 2, "linking lifecycle: a group change leaves the old group and joins the new one");
   click(wA, "x");
   ok(!isSel(wB, "x"), "linking lifecycle: the old group's selections no longer reach the widget");
   click(wC, "y");
@@ -105,7 +106,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   wB.el.remove();
   wX.el.remove();
   asyncChecks.push(function () {
-    ok(TB.bus.VW5b.length === 1, "linking lifecycle: a removed widget is dropped from the bus");
+    ok(T.bus.VW5b.length === 1, "linking lifecycle: a removed widget is dropped from the bus");
     ok(window.crosstalk._ch("VW5ct2", "selection").length === 0 && window.crosstalk._ch("VW5ct2", "filter").length === 0,
       "linking lifecycle: a removed widget's crosstalk handles are closed");
     click(wC, "x"); // publishing to the group still works for the remaining member
@@ -113,7 +114,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     wA.el.remove();
   });
   asyncChecks.push(function () {
-    ok(TB.bus.VW5a === undefined, "linking lifecycle: an emptied group is deleted from the bus");
+    ok(T.bus.VW5a === undefined, "linking lifecycle: an emptied group is deleted from the bus");
   });
 }
 
@@ -121,7 +122,6 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
 {
   // three line series keyed by their first row (r1, r11, r21), each listing its
   // rows; plus a point layer sharing the data_id (its r1 shares the a line's key)
-  const T = window.__vellumwidgetTest;
   const rk = (lo, hi) => { const o = []; for (let i = lo; i <= hi; i++) o.push("r" + i); return o; };
   const dec = T && T.decodeRowKeys;
   ok(typeof dec === "function", "decodeRowKeys is exposed for tests");

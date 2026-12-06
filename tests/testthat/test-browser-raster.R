@@ -99,10 +99,7 @@ test_that("a split-render raster widget zooms by axis and re-ticks", {
 
 test_that("the zoomed canvas draws each mark's own colour from the display list", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(4)
   n <- 400L
   df <- data.frame(
@@ -168,10 +165,7 @@ test_that("the zoomed canvas draws each mark's own colour from the display list"
 
 test_that("with many marks in view the exact redraw waits for the zoom to settle", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(5)
   n <- 80000L
   df <- data.frame(x = runif(n), y = runif(n), id = seq_len(n))
@@ -205,10 +199,7 @@ test_that("with many marks in view the exact redraw waits for the zoom to settle
 
 test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -302,10 +293,7 @@ test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
 
 test_that("a condition and filter_by() show in the overview and mid tiers", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -408,10 +396,7 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
 
 test_that("a per-row if_false paints non-members in the raster tiers", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(6)
   n <- 4000L
   df <- data.frame(
@@ -567,10 +552,7 @@ test_that("a reference line added after the points is drawn over them", {
 
 test_that("the toolbar export draws the marks as shown (condition, zoom)", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -668,20 +650,13 @@ test_that("gradient bars (display list v2) reach the detail tier", {
   ))
   # the bars are painted: a gold-to-purple pixel range inside the panel
   r <- panel_rect(b)
-  shot <- b$Page$captureScreenshot(
-    format = "png",
-    clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
-  )
-  img <- png::readPNG(jsonlite::base64_dec(shot$data))
+  img <- screenshot_png(b, r)
   expect_gt(mean(img[,, 1] > 0.8 & img[,, 3] < 0.4), 0.05) # gold-ish
 })
 
 test_that("flagged marks are composited in paint order in the mid and detail tiers", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::circle_grob(
@@ -732,11 +707,7 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
       ),
       ","
     )[[1]])
-    shot <- b$Page$captureScreenshot(
-      format = "png",
-      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
-    )
-    img <- png::readPNG(jsonlite::base64_dec(shot$data))
+    img <- screenshot_png(b, r)
     px <- function(fx, fy) {
       img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
     }
@@ -749,10 +720,7 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
 
 test_that("a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   # cartesian labels last in cell 1 and polar labels first in cell 2 make one
   # run; the polar panel has no pan group, so its <use> goes into the root
   set.seed(1)
@@ -789,10 +757,7 @@ test_that("a run spanning a pan-group panel and a root panel is drawn once in th
 
 test_that("a filter hides a flagged mark in the mid and detail tiers and the export", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::circle_grob(
@@ -845,11 +810,7 @@ test_that("a filter hides a flagged mark in the mid and detail tiers and the exp
       ),
       ","
     )[[1]])
-    shot <- b$Page$captureScreenshot(
-      format = "png",
-      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
-    )
-    img <- png::readPNG(jsonlite::base64_dec(shot$data))
+    img <- screenshot_png(b, r)
     px <- function(fx, fy) {
       img[round(fy * dim(img)[1]), round(fx * dim(img)[2]), 1:3]
     }
@@ -868,10 +829,7 @@ test_that("a filter hides a flagged mark in the mid and detail tiers and the exp
 
 test_that("a blend-mode run blends with the furniture and marks beneath it", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   # unkeyed grey ground (furniture), an exact blue disc, a multiplied yellow disc
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::rect_grob(
@@ -918,11 +876,7 @@ test_that("a blend-mode run blends with the furniture and marks beneath it", {
       ),
       ","
     )[[1]])
-    shot <- b$Page$captureScreenshot(
-      format = "png",
-      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
-    )
-    img <- png::readPNG(jsonlite::base64_dec(shot$data))
+    img <- screenshot_png(b, r)
     # scene -> stage fraction (the view is x 0.25..0.75 when zoomed)
     fx <- function(x) if (dm > 0L) (x - 0.25) / 0.5 else x
     px <- function(x, y) {
@@ -1061,10 +1015,7 @@ test_that("a facet panned past its own data shows none of its neighbour's marks"
 
 test_that("flagged text keeps its pixel size under axis zoom in the mid and detail tiers", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   set.seed(4)
   df <- data.frame(x = runif(200), y = runif(200), id = paste0("p", 1:200))
   lab <- data.frame(x = 0.5, y = 0.5, l = "MMMM", id = "L1")
@@ -1135,10 +1086,7 @@ test_that("flagged text keeps its pixel size under axis zoom in the mid and deta
 
 test_that("a state on one flagged label leaves the other labels' pixels as they were", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   set.seed(8)
   df <- data.frame(x = rnorm(300), y = rnorm(300), id = paste0("p", 1:300))
   lab <- data.frame(
@@ -1167,11 +1115,7 @@ test_that("a state on one flagged label leaves the other labels' pixels as they 
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   grab <- function() {
     r <- panel_rect(b, 1)
-    shot <- b$Page$captureScreenshot(
-      format = "png",
-      clip = list(x = r[1], y = r[2], width = r[3], height = r[4], scale = 1)
-    )
-    png::readPNG(jsonlite::base64_dec(shot$data))[,, 1:3]
+    screenshot_png(b, r)[,, 1:3]
   }
   v <- as.numeric(strsplit(
     ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
@@ -1203,10 +1147,7 @@ test_that("a state on one flagged label leaves the other labels' pixels as they 
 
 test_that("WebGL draws a big display list live, and falls back to the canvas", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   set.seed(5)
   n <- 80000L
   df <- data.frame(

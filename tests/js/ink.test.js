@@ -6,7 +6,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // The selection ring / crosshair / colorbar wash contrast with the background the
 // scene was drawn on, not the OS colour scheme; a user selectedColor still wins.
 {
-  const T = window.__vellumwidgetTest;
   ok(JSON.stringify(T.parseColor("#EBEBEB")) === "[235,235,235,1]" && JSON.stringify(T.parseColor("#fff")) === "[255,255,255,1]",
     "parseColor reads #rrggbb and #rgb");
   ok(JSON.stringify(T.parseColor("rgba(10, 20, 30, 0.5)")) === "[10,20,30,0.5]" && T.parseColor("none") === null,
@@ -54,7 +53,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // vellumplot names a composition cell's plot background "cell-<k>-plot-background";
 // sceneBackgrounds() finds the first one, as it finds a lone plot's.
 {
-  const T = window.__vellumwidgetTest;
   const bg = (inner) => {
     const d = document.createElement("div");
     d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +

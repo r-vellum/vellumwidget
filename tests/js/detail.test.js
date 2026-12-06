@@ -1,13 +1,10 @@
 // The raster detail and mixed tiers: glyph sizes, flagged runs and their
 // fallbacks (srcts/features/detail.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require("./harness");
 
 // ============ the raster detail tier ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   // 4 points in panel-1-1 (20..180 x 10..90): a red circle, a square, a
   // translucent blue circle, and one far right; plus a rect.
   const DL = {
@@ -98,8 +95,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ one glyph-size rule for the mid and detail tiers ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
   function recCtx() {
     const log = [];
     let arcs = [];
@@ -176,9 +171,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ the mixed tier (flagged runs as rasters) ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   function recCtx() {
     const log = [];
     let arcs = [];

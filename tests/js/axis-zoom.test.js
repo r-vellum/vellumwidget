@@ -8,7 +8,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 // DOM wiring: a pannable linear panel gets a transformed pan group + re-ticked
 // axes; non-linear / raster / multi-panel scenes fall back to viewBox zoom.
 {
-  const T = window.__vellumwidgetTest;
   // niceTicks: 1/2/5 * 10^k steps covering the range.
   ok(JSON.stringify(T.niceTicks(0, 100, 5)) === JSON.stringify([0, 20, 40, 60, 80, 100]),
     "niceTicks: [0,100] -> step 20");
@@ -398,7 +397,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ===================== constant-size markers on zoom =====================
 {
-  const T = window.__vellumwidgetTest;
   // normalizeElements decodes the mark kind (columnar + scalar).
   ok(T.normalizeElements({ key: ["a", "b"], mark: ["point", "rect"], x0: [1, 2], y0: [1, 2], x1: [2, 3], y1: [2, 3] })[0].mark === "point",
     "constant-marks: normalizeElements decodes the mark kind");
@@ -511,21 +509,20 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // --- axis_zoom re-ticks a secondary axis through its transform ----
 {
-  const TS = window.__vellumwidgetTest;
-  const pl = TS.parseSecLabels(["$1,000", "$2,500", "$4,000"]);
+  const pl = T.parseSecLabels(["$1,000", "$2,500", "$4,000"]);
   ok(pl && pl.prefix === "$" && pl.comma && pl.vals.join() === "1000,2500,4000", "sec axis: decorated labels parse (prefix, commas)");
-  ok(TS.parseSecLabels(["low", "high"]) === null && TS.parseSecLabels(["1 a", "2 b"]) === null,
+  ok(T.parseSecLabels(["low", "high"]) === null && T.parseSecLabels(["1 a", "2 b"]) === null,
     "sec axis: non-numeric or inconsistently decorated labels decline");
-  const lm = TS.secAxisMap([0, 10, 20], ["32", "50", "68"]);
+  const lm = T.secAxisMap([0, 10, 20], ["32", "50", "68"]);
   ok(lm && lm.linear, "sec axis: collinear pairs give an exact linear map");
-  const lt = TS.secTicks(lm, 0, 100, 5).map((t) => t.label + "@" + Math.round(t.n * 1000) / 1000);
+  const lt = T.secTicks(lm, 0, 100, 5).map((t) => t.label + "@" + Math.round(t.n * 1000) / 1000);
   ok(lt[0] === "50@10" && lt.indexOf("200@93.333") >= 0, "sec axis: linear ticks extrapolate past the static breaks");
-  const ct = TS.secTicks(TS.secAxisMap([0, 1], ["$0", "$1,000"]), 0, 10, 4).map((t) => t.label);
+  const ct = T.secTicks(T.secAxisMap([0, 1], ["$0", "$1,000"]), 0, 10, 4).map((t) => t.label);
   ok(ct.indexOf("$4,000") >= 0 && ct.indexOf("$10,000") >= 0, "sec axis: labels keep the prefix and thousands commas");
-  const nm = TS.secAxisMap([0, 1, 2], ["1", "10", "100"]);
-  ok(nm && !nm.linear && Math.abs(TS.secTicks(nm, 0, 2, 4).filter((t) => t.label === "60")[0].n - (1 + 50 / 90)) < 1e-9,
+  const nm = T.secAxisMap([0, 1, 2], ["1", "10", "100"]);
+  ok(nm && !nm.linear && Math.abs(T.secTicks(nm, 0, 2, 4).filter((t) => t.label === "60")[0].n - (1 + 50 / 90)) < 1e-9,
     "sec axis: a non-linear transform interpolates between the static pairs");
-  ok(TS.secAxisMap([0, 1, 2], ["1", "3", "2"]) === null, "sec axis: non-monotone labels decline");
+  ok(T.secAxisMap([0, 1, 2], ["1", "3", "2"]) === null, "sec axis: non-monotone labels decline");
 
   const secSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +

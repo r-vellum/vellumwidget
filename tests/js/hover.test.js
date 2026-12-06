@@ -133,8 +133,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(e.querySelector('[data-key="lab3"]').classList.contains("vellumwidget-hl") &&
     !e.querySelector('[data-key="bar1"]').classList.contains("vellumwidget-hl"),
     "a label with a data_id is hovered itself, over the bar");
-  const TK = window.__vellumwidgetTest;
-  ok(TK.isAutoKey("p1-1:l2:3") && TK.isAutoKey("cell-2:p1-1:l1:4") && !TK.isAutoKey("lab3") && !TK.isAutoKey("p1"),
+  ok(T.isAutoKey("p1-1:l2:3") && T.isAutoKey("cell-2:p1-1:l1:4") && !T.isAutoKey("lab3") && !T.isAutoKey("p1"),
     "vellumplot's made-up keys are told from data_ids");
 }
 

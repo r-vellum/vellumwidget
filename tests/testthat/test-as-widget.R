@@ -48,13 +48,7 @@ test_that("a plot with no interactivity yields a static widget (no keyed element
 })
 
 test_that("select_mode is validated and passed through", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   expect_equal(
     as_widget(scene, select_mode = "single")$x$options$selectMode,
     "single"
@@ -95,13 +89,7 @@ test_that("a widget sized from its scene follows the plot's height", {
 })
 
 test_that("the toolbar toggle round-trips; interaction is on by default (no flags)", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   o <- as_widget(scene)$x$options
   expect_true(o$toolbar)
   expect_false(as_widget(scene, toolbar = FALSE)$x$options$toolbar)
@@ -317,13 +305,7 @@ test_that("a raw vellum scene (no scales meta) yields no panels payload", {
 
 
 test_that("tooltip behavior options round-trip", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   o <- as_widget(scene)$x$options
   expect_equal(o$tooltipDelay, 0) # defaults
   expect_true(o$tooltipFollow)
@@ -338,13 +320,7 @@ test_that("tooltip behavior options round-trip", {
 })
 
 test_that("navigator options round-trip (default off)", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   expect_false(as_widget(scene)$x$options$navigator) # default FALSE
   o <- as_widget(scene, navigator = navigator_options(height = 80))$x$options
   expect_true(o$navigator)
@@ -352,13 +328,7 @@ test_that("navigator options round-trip (default off)", {
 })
 
 test_that("hover_mode and crosshair are validated and round-trip into the payload", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   o <- as_widget(scene)$x$options
   expect_equal(o$hoverMode, "closest") # default
   expect_false(o$crosshair)
@@ -370,13 +340,7 @@ test_that("hover_mode and crosshair are validated and round-trip into the payloa
 })
 
 test_that("legend_click is validated and round-trips into the payload", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   expect_equal(as_widget(scene)$x$options$legendClick, "select") # default
   expect_equal(
     as_widget(scene, legend_click = "hide")$x$options$legendClick,
@@ -390,13 +354,7 @@ test_that("legend_click is validated and round-trips into the payload", {
 })
 
 test_that("a11y is on by default and round-trips (with alt) into the payload", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   o <- as_widget(scene)$x$options
   expect_true(o$a11y)
   expect_null(o$alt) # defaults to the scene's own title/desc
@@ -419,13 +377,7 @@ test_that("hover_group is carried into the element table", {
 })
 
 test_that("tooltip_style normalises into the payload tip* CSS vars", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   s <- as_widget(
     scene,
     tooltip = tooltip_options(
@@ -448,13 +400,7 @@ test_that("tooltip_style normalises into the payload tip* CSS vars", {
 })
 
 test_that("export_options() round-trips into the payload", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   ex <- as_widget(
     scene,
     export = export_options(filename = "myplot", scale = 2)
@@ -485,13 +431,7 @@ test_that("per-element grammar colours flow into the payload, normalised", {
 })
 
 test_that("group option round-trips for own-bus linking", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   w <- as_widget(scene, group = "mylink")
   expect_equal(w$x$options$group, "mylink")
   expect_null(w$x$options$crosstalk)
@@ -534,13 +474,7 @@ test_that("a composition ships the join crosstalk matches on", {
 })
 
 test_that("crosstalk accepts a bare group name; absent by default", {
-  scene <- vellum::vl_scene(1, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
-      0.5,
-      0.5,
-      gp = vellum::vl_gpar(fill = "red"),
-      key = "a"
-    ))
+  scene <- one_point_scene()
   expect_equal(as_widget(scene, crosstalk = "g")$x$options$crosstalk, "g")
   w0 <- as_widget(scene)
   expect_null(w0$x$options$crosstalk)
@@ -589,8 +523,6 @@ test_that("text = 'native' (default) emits selectable <text>; 'outline' emits gl
   expect_match(svg_outline, "<path", fixed = TRUE)
   expect_no_match(svg_outline, "<text")
 })
-
-`%||%` <- function(a, b) if (is.null(a)) b else a
 
 # Keyed statistical marks (error bars / boxplots) become interactive: each mark's
 # several SVG elements share one data-key, so the widget hovers/selects them as a

@@ -70,8 +70,9 @@ new Function("HTMLWidgets", "window", "document", code)(HTMLWidgets, window, win
 const T = window.__vellumwidgetTest;
 
 // A crosstalk stand-in: selection and filter handles per group, enough for the
-// widget's bridge.
-(function () {
+// widget's bridge. Suites that use crosstalk install it; the others run
+// without window.crosstalk, as a page without crosstalk does.
+function installCrosstalk() {
   const chans = {};
   function ch(group, kind) {
     chans[group] = chans[group] || { selection: [], filter: [] };
@@ -102,7 +103,7 @@ const T = window.__vellumwidgetTest;
     FilterHandle: function (g) { Handle.call(this, g, "filter"); },
     _ch: ch
   };
-})();
+}
 
 // Mount a 100 x 100 widget rendering `opts`; returns its element.
 function mount(opts) {
@@ -135,6 +136,11 @@ const svg2paths =
   '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
   '<path data-key="x" d="M1 1h9v9z"/><path data-key="y" d="M40 1h9v9z"/></svg>';
 
+// Typed columns as the R side ships them: base64 of the raw buffer.
+const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
+const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
+const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
+
 // Checks to run after the synchronous suite: asyncChecks once
 // MutationObserver callbacks (microtasks) have run, slowChecks (promises) once
 // timers have settled the redraws.
@@ -160,5 +166,5 @@ function finish() {
 
 module.exports = {
   ok, untype, window, document: window.document, HTMLWidgets, widgetDef, T,
-  mount, fireOn, firePointer, svg2paths, asyncChecks, slowChecks, finish
+  installCrosstalk, mount, fireOn, firePointer, svg2paths, b64, f32, u8, asyncChecks, slowChecks, finish
 };

@@ -1,7 +1,7 @@
 // Tooltip HTML sanitising and tooltip behaviour: delay, sticky, follow
 // (srcts/tooltip.ts).
 "use strict";
-const { ok, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, document, widgetDef, T, fireOn, slowChecks, finish } = require("./harness");
 
 // ===================== tooltip sanitizer (safe HTML) =====================
 ok(T.sanitizeTip("line1<br>line2") === "line1<br>line2", "sanitizeTip: <br> is allowed");
@@ -67,6 +67,10 @@ ok(
   ok(ds.tip.classList.contains("vellumwidget-show"), "tooltip sticky: shows on hover");
   fireOn(ds.svg, "pointerleave", ds.svg);
   ok(ds.tip.classList.contains("vellumwidget-show"), "tooltip sticky: lingers on hover-out (grace to reach it)");
+  slowChecks.push(new Promise((resolve) => setTimeout(() => {
+    ok(!ds.tip.classList.contains("vellumwidget-show"), "tooltip sticky: hides once the grace period is over");
+    resolve();
+  }, 400)));
 
   // non-sticky: hover-out hides immediately
   const dns = mountTip({});

@@ -6,19 +6,18 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // The re-ticker writes its labels as the plot's labeller did, or keeps
 // the static ticks when it can't.
 {
-  const TK = window.__vellumwidgetTest;
   const axb = (breaks, labels) => ({ type: "continuous", transform: "identity", data_lo: Math.min.apply(null, breaks) - 1,
     data_hi: Math.max.apply(null, breaks) + 1, native_lo: Math.min.apply(null, breaks) - 1, native_hi: Math.max.apply(null, breaks) + 1,
     breaks: breaks, labels: labels });
   const ax = (labels) => axb([2, 3, 4, 5], labels);
-  const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
+  const lab = (a, lo, hi) => T.axisTicks(a, lo, hi, 5).map((t) => t.label);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const plain = TK.labelFormat(ax(["2", "3", "4", "5"]));
+  const plain = T.labelFormat(ax(["2", "3", "4", "5"]));
   ok(plain && plain.mult === 1 && !plain.prefix && !plain.suffix && !plain.comma, "default labels are plain");
-  const pct = TK.labelFormat(axb([0.2, 0.3, 0.4], ["20%", "30%", "40%"]));
+  const pct = T.labelFormat(axb([0.2, 0.3, 0.4], ["20%", "30%", "40%"]));
   ok(pct && pct.mult === 100 && pct.suffix === "%" && !pct.intOnly, "a percent labeller is found (" + JSON.stringify(pct) + ")");
-  ok(TK.labelFormat(ax(["a", "b", "c", "d"])) === null, "a labeller with no numbers can't be reproduced");
-  ok(TK.labelFormat(ax(["2", "3", "5", "4"])) === null, "labels that are not their breaks can't be reproduced");
+  ok(T.labelFormat(ax(["a", "b", "c", "d"])) === null, "a labeller with no numbers can't be reproduced");
+  ok(T.labelFormat(ax(["2", "3", "5", "4"])) === null, "labels that are not their breaks can't be reproduced");
   const dol = axb([0.2, 0.3, 0.4, 0.5], ["$0.2", "$0.3", "$0.4", "$0.5"]);
   ok(lab(dol, 0.2, 0.3).every((l) => /^\$0\.\d+$/.test(l)) && lab(dol, 0.2, 0.3).length > 2,
     "re-ticked labels keep a prefix (" + lab(dol, 0.2, 0.3) + ")");
@@ -30,9 +29,9 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(same(lab(ax(["a", "b", "c", "d"]), 1.5, 4.5), ["a", "b", "c"]),
     "an unreproducible labeller keeps the static ticks in view");
   // European separators can't be read for sure -> static ticks
-  ok(TK.labelFormat(axb([0, 1000, 2000, 3000], ["0", "1.000", "2.000", "3.000"])) === null,
+  ok(T.labelFormat(axb([0, 1000, 2000, 3000], ["0", "1.000", "2.000", "3.000"])) === null,
     "'1.000' for a thousand (big.mark '.') is not read as one");
-  ok(TK.labelFormat(axb([0, 0.25, 0.5, 0.75, 1], ["0,000", "0,250", "0,500", "0,750", "1,000"])) === null,
+  ok(T.labelFormat(axb([0, 0.25, 0.5, 0.75, 1], ["0,000", "0,250", "0,500", "0,750", "1,000"])) === null,
     "'0,250' (decimal mark ',') is not read as 250");
   // integer-coded breaks under a word stay on whole numbers
   const q = axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"]);
@@ -41,7 +40,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(same(lab(axb([1, 2, 3], ["Week 1", "Week 2", "Week 3"]), 2.5, 3.7), ["Week 3"]), "'Week 3', never 'Week 3.6'");
   // a dollar labeller across zero ("-$4") and a fixed number of decimals
   const sd = axb([-4, 0, 4], ["-$4", "$0", "$4"]);
-  ok(TK.labelFormat(sd) && same(lab(sd, -3, 3).filter((l) => l.charAt(0) === "-").slice(0, 1), ["-$3"]),
+  ok(T.labelFormat(sd) && same(lab(sd, -3, 3).filter((l) => l.charAt(0) === "-").slice(0, 1), ["-$3"]),
     "label_dollar's sign before the prefix (" + lab(sd, -3, 3) + ")");
   const cents = axb([0.5, 1, 1.5], ["$0.50", "$1.00", "$1.50"]);
   ok(same(lab(cents, 0.5, 1), ["$0.50", "$0.60", "$0.70", "$0.80", "$0.90", "$1.00"]), "cents keep two decimals (" + lab(cents, 0.5, 1) + ")");
@@ -54,11 +53,10 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // Re-ticked labels: unreproducible labellers, currencies, units, scaled
 // multipliers and date formats.
 {
-  const TK = window.__vellumwidgetTest;
   const axb = (breaks, labels, extra) => Object.assign({ type: "continuous", transform: "identity", data_lo: Math.min.apply(null, breaks) - 10,
     data_hi: Math.max.apply(null, breaks) + 10, native_lo: Math.min.apply(null, breaks) - 10, native_hi: Math.max.apply(null, breaks) + 10,
     breaks: breaks, labels: labels }, extra || {});
-  const lab = (a, lo, hi) => TK.axisTicks(a, lo, hi, 5).map((t) => t.label);
+  const lab = (a, lo, hi) => T.axisTicks(a, lo, hi, 5).map((t) => t.label);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const B = [50, 75, 100, 125, 150];
   // Zoomed between two static breaks of a labeller the re-ticker
@@ -68,39 +66,39 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     ["cut_short_scale", ["50", "75", "100", "125K", "150K"]],
     ["style_positive", ["-50", "0", "+50", "+75", "+100"]]]) {
     const a = axb(B, labels);
-    const deep = TK.axisTicks(a, 101, 102, 5);
-    ok(TK.labelFormat(a) === null && deep.length >= 2 && deep.every((t) => t.label === ""),
+    const deep = T.axisTicks(a, 101, 102, 5);
+    ok(T.labelFormat(a) === null && deep.length >= 2 && deep.every((t) => t.label === ""),
       "" + nm + " between two breaks keeps unlabelled gridlines (" + deep.length + " ticks)");
     ok(same(lab(a, 60, 110), [labels[1], labels[2]]), "" + nm + " still shows its static breaks in view");
   }
   const lg = axb([0, 1, 2], ["one", "ten", "hundred"], { transform: "log10" });
-  const lgDeep = TK.axisTicks(lg, 0.2, 0.25, 5);
+  const lgDeep = T.axisTicks(lg, 0.2, 0.25, 5);
   ok(lgDeep.length >= 2 && lgDeep.every((t) => t.label === ""), "a log axis between two breaks keeps unlabelled gridlines");
   // A word-prefixed currency is a quantity, with cents
   for (const pre of ["CHF ", "USD ", "EUR ", "US$", "\u20ac"]) {
     const a = axb(B, B.map((b) => pre + b));
-    const f = TK.labelFormat(a);
+    const f = T.labelFormat(a);
     ok(f && !f.intOnly && f.currency, "'" + pre + "' is a currency, not a count");
     ok(same(lab(a, 101, 102).slice(0, 2), [pre + "101.00", pre + "101.20"]), "'" + pre + "' re-ticks with cents (" + lab(a, 101, 102) + ")");
     ok(same(lab(a, 60, 70).slice(0, 2), [pre + "60", pre + "62"]), "'" + pre + "' keeps whole units on a whole step");
   }
   ok(same(lab(axb(B, B.map((b) => "$" + b)), 101, 101.5).slice(0, 2), ["$101.00", "$101.10"]), "label_dollar writes cents");
-  ok(TK.labelFormat(axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"])).intOnly, "'Q1' still counts");
-  ok(TK.labelFormat(axb([1, 2, 3], ["Lap 1", "Lap 2", "Lap 3"])).intOnly, "'Lap 1' still counts");
+  ok(T.labelFormat(axb([1, 2, 3, 4], ["Q1", "Q2", "Q3", "Q4"])).intOnly, "'Q1' still counts");
+  ok(T.labelFormat(axb([1, 2, 3], ["Lap 1", "Lap 2", "Lap 3"])).intOnly, "'Lap 1' still counts");
   // Whole-number labels can't pin a fractional multiplier
-  ok(TK.labelFormat(axb([0, 10, 20, 30], ["0", "22", "44", "66"])) === null, "round(x * 2.20462) is not read as x 2.2");
+  ok(T.labelFormat(axb([0, 10, 20, 30], ["0", "22", "44", "66"])) === null, "round(x * 2.20462) is not read as x 2.2");
   const kg = axb([0, 10, 20, 30], ["0", "22", "44", "66"]);
   ok(same(lab(kg, 5, 25), ["22", "44"]), "it keeps its static ticks (" + lab(kg, 5, 25) + ")");
-  const pc = TK.labelFormat(axb([0.25, 0.5, 0.75], ["25%", "50%", "75%"]));
+  const pc = T.labelFormat(axb([0.25, 0.5, 0.75], ["25%", "50%", "75%"]));
   ok(pc && pc.mult === 100, "a percent (whole multiplier) is still read");
-  const k = TK.labelFormat(axb([1000, 2000, 3000], ["1k", "2k", "3k"]));
+  const k = T.labelFormat(axb([1000, 2000, 3000], ["1k", "2k", "3k"]));
   ok(k && Math.abs(k.mult - 0.001) < 1e-12, "a power-of-ten scale ('2k') is still read");
-  const half = TK.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
+  const half = T.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
   ok(half && Math.abs(half.mult - 2.2) < 1e-12, "labels with decimals still pin x 2.2");
   // A date labeller no format matches keeps its static ticks
   const dAx = { type: "date", transform: "identity", time_unit: "day", data_lo: 18250, data_hi: 18340, native_lo: 18250, native_hi: 18340,
     breaks: [18262, 18293, 18322], labels: ["Jan '20", "Feb '20", "Mar '20"] };
-  ok(TK.detectTimeFormat(dAx).fmt === null, "the labeller matches no known format");
+  ok(T.detectTimeFormat(dAx).fmt === null, "the labeller matches no known format");
   ok(same(lab(dAx, 18255, 18335), ["Jan '20", "Feb '20", "Mar '20"]), "its static ticks stay (" + lab(dAx, 18255, 18335) + ")");
   ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "re-positioned when zoomed");
   const dDeep = lab(dAx, 18270, 18276);
@@ -108,15 +106,15 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   // three capital letters are a currency only as an ISO 4217 code
   for (const pre of ["LAP ", "ABC ", "DAY ", "SKU "]) {
     const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
-    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency && same(lab(a, 2.2, 2.8), []),
+    ok(T.labelFormat(a).intOnly && !T.labelFormat(a).currency && same(lab(a, 2.2, 2.8), []),
       "'" + pre + "' still counts (" + lab(a, 2.2, 2.8) + ")");
   }
   for (const suf of [" MPH", " PSI", " RPM"]) {
     const a = axb([20, 30, 40], [20, 30, 40].map((v) => v + suf));
-    ok(!TK.labelFormat(a).currency && same(lab(a, 30, 31).slice(0, 2), ["30" + suf, "30.2" + suf]),
+    ok(!T.labelFormat(a).currency && same(lab(a, 30, 31).slice(0, 2), ["30" + suf, "30.2" + suf]),
       "'" + suf + "' is a unit, not a currency (" + lab(a, 30, 31) + ")");
   }
-  ok(TK.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "a code as a suffix is a currency");
+  ok(T.labelFormat(axb([20, 30, 40], ["20 CHF", "30 CHF", "40 CHF"])).currency, "a code as a suffix is a currency");
   // no cents under a scale
   const mil = axb([2e6, 3e6, 4e6], ["$2M", "$3M", "$4M"]);
   ok(same(lab(mil, 2e6, 3e6).slice(0, 2), ["$2M", "$2.2M"]), "'$2M' (a scale) gets no cents (" + lab(mil, 2e6, 3e6) + ")");
@@ -127,23 +125,23 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const t0 = Date.UTC(2020, 0, 15, 3, 17, 0) / 1000;
   const sAx = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0 - 2, data_hi: t0 + 32, native_lo: t0 - 2, native_hi: t0 + 32,
     breaks: [0, 5, 10, 15, 20, 25, 30].map((k) => t0 + k), labels: ["00", "05", "10", "15", "20", "25", "30"] };
-  ok(TK.detectTimeFormat(sAx).fmt === "%S", "a 30 s axis's '00', '05' labels are recognised (" + TK.detectTimeFormat(sAx).fmt + ")");
+  ok(T.detectTimeFormat(sAx).fmt === "%S", "a 30 s axis's '00', '05' labels are recognised (" + T.detectTimeFormat(sAx).fmt + ")");
   const sl = lab(sAx, t0 + 11, t0 + 19);
   ok(sl.length >= 3 && sl.every((l) => /^\d\d$/.test(l)) && sl.indexOf("12") >= 0, "it re-ticks by the second (" + sl + ")");
   // a zoom out past the static format's coarsest unit switches format
   const sOut = lab(sAx, t0 - 300, t0 + 300), hOut = lab(sAx, t0 - 3600, t0 + 3600);
-  ok(TK.detectTimeFormat(sAx).off === 0 && !TK.detectTimeFormat(sAx).tz && sOut[0] === "03:12",
+  ok(T.detectTimeFormat(sAx).off === 0 && !T.detectTimeFormat(sAx).tz && sOut[0] === "03:12",
     "'%S' labels name no zone, so it stays UTC as before (" + sOut[0] + ")");
   ok(sOut.length >= 3 && new Set(sOut).size === sOut.length && hOut.length >= 3 && new Set(hOut).size === hOut.length,
     "a '%S' axis zoomed out to minutes / hours reads distinct labels (" + sOut + " / " + hOut + ")");
   const hm = { type: "datetime", transform: "identity", time_unit: "second", data_lo: t0, data_hi: t0 + 4 * 3600, native_lo: t0, native_hi: t0 + 4 * 3600,
     breaks: [1, 2, 3, 4].map((k) => Math.floor(t0 / 3600) * 3600 + k * 3600), labels: ["04:00", "05:00", "06:00", "07:00"] };
   const hm10 = lab(hm, t0 - 5 * 86400, t0 + 5 * 86400);
-  ok(TK.detectTimeFormat(hm).fmt === "%H:%M" && hm10.length >= 3 && new Set(hm10).size === hm10.length,
+  ok(T.detectTimeFormat(hm).fmt === "%H:%M" && hm10.length >= 3 && new Set(hm10).size === hm10.length,
     "a '%H:%M' axis at a 10-day view reads distinct labels (" + hm10 + ")");
   for (const pre of ["TOP ", "ALL ", "TRY "]) {
     const a = axb([1, 2, 3, 4], [1, 2, 3, 4].map((v) => pre + v));
-    ok(TK.labelFormat(a).intOnly && !TK.labelFormat(a).currency, "'" + pre + "' (a code that is a word) still counts");
+    ok(T.labelFormat(a).intOnly && !T.labelFormat(a).currency, "'" + pre + "' (a code that is a word) still counts");
   }
   const isoAx = Object.assign({}, dAx, { labels: ["2020-01-01", "2020-02-01", "2020-03-01"] });
   ok(lab(isoAx, 18270, 18300).length >= 3 && lab(isoAx, 18270, 18300).every((l) => /^2020-0[12]-\d\d$/.test(l)),
@@ -152,7 +150,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
 // ============ axis-zoom tick generators: log / date / discrete / multi-panel ============
 {
-  const T = window.__vellumwidgetTest;
   const labelsOf = (ticks) => ticks.map((t) => t.label);
   const near = (a, b, tol) => Math.abs(a - b) < (tol || 1e-6);
 

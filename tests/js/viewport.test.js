@@ -35,7 +35,6 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
 
 // ============ maximum zoom: every zoom path stops at maxZoom ============
 {
-  const T = window.__vellumwidgetTest;
   const near = (a, b, e) => Math.abs(a - b) < (e || 1e-9);
   const vb0 = { x: 0, y: 0, w: 200, h: 100 };
   // pure: the factor is cut so neither axis passes the cap, and lands on it

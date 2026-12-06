@@ -3,13 +3,8 @@
 # deep inside the build or shipping NA / arrays to the runtime. Grouped
 # settings are validated by their option helpers.
 
-.val_scene <- function() {
-  vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
-}
-
 test_that("raster_threshold = NA is a clear error, not an if() crash", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(render_options(raster_threshold = NA), "`raster_threshold`")
   expect_error(render_options(raster_threshold = -1), "at least 0")
   expect_error(
@@ -22,7 +17,7 @@ test_that("raster_threshold = NA is a clear error, not an if() crash", {
 })
 
 test_that("tooltip delay must be a non-negative number", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(tooltip_options(delay = "abc"), "`delay`")
   expect_error(tooltip_options(delay = -5), "`delay`")
   expect_error(tooltip_options(delay = NA_real_), "`delay`")
@@ -34,7 +29,7 @@ test_that("tooltip delay must be a non-negative number", {
 })
 
 test_that("group must be a single string", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(as_widget(s, group = 1:3), "`group`")
   expect_error(as_widget(s, group = c("a", "b")), "`group`")
   expect_error(as_widget(s, group = ""), "`group`")
@@ -42,7 +37,7 @@ test_that("group must be a single string", {
 })
 
 test_that("logical flags must be TRUE or FALSE", {
-  s <- .val_scene()
+  s <- one_point_scene()
   for (arg in c("toolbar", "navigator", "crosshair", "a11y")) {
     args <- list(s, NA)
     names(args) <- c("", arg)
@@ -54,7 +49,7 @@ test_that("logical flags must be TRUE or FALSE", {
 })
 
 test_that("choice arguments report the allowed values and the argument", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(as_widget(s, hover_mode = "diagonal"), "`hover_mode`")
   expect_error(as_widget(s, legend_click = "vanish"), "`legend_click`")
   expect_error(as_widget(s, select_mode = "nope"), "multiple")
@@ -70,7 +65,7 @@ test_that("numeric options are checked", {
 })
 
 test_that("string options are checked", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(as_widget(s, alt = 1), "`alt`")
   expect_error(as_widget(s, alt = NA_character_), "`alt`")
   expect_error(export_options(filename = ""), "`filename`")
@@ -79,7 +74,7 @@ test_that("string options are checked", {
 })
 
 test_that("width and height take pixels or a CSS size string", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(as_widget(s, width = -1), "`width`")
   expect_error(as_widget(s, height = TRUE), "`height`")
   expect_error(as_widget(s, width = c(100, 200)), "`width`")
@@ -88,7 +83,7 @@ test_that("width and height take pixels or a CSS size string", {
 })
 
 test_that("tooltip_options(style) must be a named list of known fields", {
-  s <- .val_scene()
+  s <- one_point_scene()
   expect_error(tooltip_options(style = "red"), "named list")
   expect_error(tooltip_options(style = list("red")), "named list")
   expect_error(tooltip_options(style = list(bg = "red")), "unknown field")
@@ -105,7 +100,7 @@ test_that("tooltip_options(style) must be a named list of known fields", {
 })
 
 test_that("errors are attributed to as_widget()", {
-  s <- .val_scene()
+  s <- one_point_scene()
   err <- tryCatch(as_widget(s, group = 1:3), error = identity)
   expect_identical(as.character(conditionCall(err)[[1]]), "as_widget")
 })

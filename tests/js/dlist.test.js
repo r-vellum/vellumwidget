@@ -1,12 +1,10 @@
 // The marks-only display list: decoding, key indexing and v2 paint
 // (srcts/dlist.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = require("./harness");
 
 // ============ the marks-only display list ============
 {
-  const T3 = window.__vellumwidgetTest;
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
   const col = (type, xs) => ({ type: type, n: xs.length, data: b64(type === "f32" ? Float32Array : type === "u8" ? Uint8Array : type === "u16" ? Uint16Array : Uint32Array, xs) });
   // 2 points (a circle, a square), 1 rect, 1 closed path (two rings), 1 flagged point.
   const DL = {
@@ -27,7 +25,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     keys: { type: "u16", n: 5, data: b64(Uint16Array, [7, 8, 9, 10, 11]) },
     panels: "panel-1-1"
   };
-  const dl = T3.decodeDisplayList(DL);
+  const dl = T.decodeDisplayList(DL);
   ok(dl && dl.n === 5 && dl.keys.join(",") === "7,8,9,10,11", "dlist: decodes the record table and an integer key column");
   ok(dl.paint[1] === 0 && dl.paint[2] === 1 && dl.clip[3] === 1 && dl.key[4] === 4, "dlist: rle / const / seq columns decode");
   ok(dl.paints[1].fill === "#0000ff80" && dl.paints[1].stroke === null && dl.paints[1].dash.join() === "2,1" && !dl.paints[1].opaque && dl.paints[0].opaque,
@@ -36,36 +34,36 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(dl.bx0[0] === 96 && dl.bx1[0] === 104 && dl.by0[2] === 15 && dl.by1[2] === 20 && dl.bx1[3] === 70 && dl.by0[3] === 60,
     "dlist: bboxes from a point's radius, a (negative-height) rect and a path's vertices");
   ok(dl.exact === false && dl.panels[0] === "panel-1-1" && dl.clips[0].x1 === 180, "dlist: a flagged record makes the list inexact");
-  ok(T3.decodeDisplayList({ format: "x", version: 1 }) === null && T3.decodeDisplayList({ format: "vellum-display-list", version: 3 }) === null,
+  ok(T.decodeDisplayList({ format: "x", version: 1 }) === null && T.decodeDisplayList({ format: "vellum-display-list", version: 3 }) === null,
     "dlist: an unknown format or version is ignored");
   // fillBboxes: an element with no bbox takes its records' union; one with a bbox keeps it.
   const els = [{ key: "7" }, { key: "9", x0: 1, y0: 1, x1: 2, y1: 2 }, { key: "zz" }];
-  ok(T3.fillBboxes(els, dl) === 1 && els[0].x0 === 96 && els[0].y1 === 54 && els[1].x0 === 1 && els[2].x0 === undefined,
+  ok(T.fillBboxes(els, dl) === 1 && els[0].x0 === 96 && els[0].y1 === 54 && els[1].x0 === 1 && els[2].x0 === undefined,
     "dlist: bboxes are derived for the covered elements only");
   // tracing: record the path calls on a fake context.
   const calls = [];
   const rec = new Proxy({}, { get: (t, k) => function () { calls.push(k + "(" + [].slice.call(arguments).map((v) => Math.round(v * 100) / 100).join(",") + ")"); } });
-  T3.tracePoint(rec, 1, 10, 10, 2);
+  T.tracePoint(rec, 1, 10, 10, 2);
   ok(calls.join(" ") === "moveTo(8,8) lineTo(12,8) lineTo(12,12) lineTo(8,12) closePath()", "dlist: a square marker traces its ring");
-  calls.length = 0; T3.tracePoint(rec, 0, 10, 10, 2);
+  calls.length = 0; T.tracePoint(rec, 0, 10, 10, 2);
   ok(calls[0] === "moveTo(12,10)" && /^arc\(10,10,2,0,6.28\)$/.test(calls[1]), "dlist: a circle traces an arc");
-  calls.length = 0; T3.tracePoint(rec, 4, 10, 10, 2);
+  calls.length = 0; T.tracePoint(rec, 4, 10, 10, 2);
   ok(calls.join(" ") === "moveTo(10,8) lineTo(10,12) moveTo(8,10) lineTo(12,10)", "dlist: a plus marker traces two arms");
-  calls.length = 0; T3.traceShape(rec, dl, 3, { ax: 2, bx: 1, ay: 2, by: 0 });
+  calls.length = 0; T.traceShape(rec, dl, 3, { ax: 2, bx: 1, ay: 2, by: 0 });
   ok(calls.join(" ") === "moveTo(121,120) lineTo(141,120) lineTo(141,140) closePath() moveTo(123,122) lineTo(125,122) lineTo(125,124) closePath()",
     "dlist: a path traces each ring through the affine, closed");
-  calls.length = 0; T3.traceShape(rec, dl, 2, { ax: 1, bx: 0, ay: 1, by: 0 });
+  calls.length = 0; T.traceShape(rec, dl, 2, { ax: 1, bx: 0, ay: 1, by: 0 });
   ok(calls.join(" ") === "rect(30,20,10,-5)", "dlist: a rect traces as a rect");
   // keys: the delta form with sparse non-integer keys.
-  ok(T3.decodeKeys({ delta: [5, 2, -1], at: [1], v: ["legend:a"] }).join(",") === "5,legend:a,7,6" &&
-     T3.decodeKeys({ delta: [3, 1], at: [], v: [] }).join(",") === "3,4" && T3.decodeKeys(["a", "b"]).join(",") === "a,b",
+  ok(T.decodeKeys({ delta: [5, 2, -1], at: [1], v: ["legend:a"] }).join(",") === "5,legend:a,7,6" &&
+     T.decodeKeys({ delta: [3, 1], at: [], v: [] }).join(",") === "3,4" && T.decodeKeys(["a", "b"]).join(",") === "a,b",
     "keys: the delta encoding decodes (with exceptions), plain keys pass through");
   // keys: prefixed integer keys (vellumplot's default keys) decode with
   // their run-length prefixes; a scalar (auto-unboxed) prefix level works too.
-  ok(T3.decodeKeys({ delta: [1, 1, -1, 1], at: [2], v: ["legend:a"],
+  ok(T.decodeKeys({ delta: [1, 1, -1, 1], at: [2], v: ["legend:a"],
                      pre: { levels: ["p1-1:l1:", "p1-1:l2:"], rv: [0, 1], rl: [2, 2] } }).join(",") ===
        "p1-1:l1:1,p1-1:l1:2,legend:a,p1-1:l2:1,p1-1:l2:2" &&
-     T3.decodeKeys({ delta: [3, 1], at: [], v: [], pre: { levels: "cell-1:p1-1:l1:", rv: 0, rl: 2 } }).join(",") ===
+     T.decodeKeys({ delta: [3, 1], at: [], v: [], pre: { levels: "cell-1:p1-1:l1:", rv: 0, rl: 2 } }).join(",") ===
        "cell-1:p1-1:l1:3,cell-1:p1-1:l1:4",
     "keys: the prefixed delta encoding decodes");
 
@@ -125,10 +123,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ display-list records index the element table's keys ============
 {
-  const T3 = window.__vellumwidgetTest;
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   // The detail-tier scene, but the records index the element table (a legend key
   // first, so the indices are 1..5) and the list ships no keys of its own.
   const mkDl = (keysGiven, key, keys) => ({
@@ -147,15 +141,15 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   });
   const EK = ["legend:a", "p1", "p2", "p3", "p4", "r1"];
   // decode: the table is the element keys, then the keys they lack
-  const d1 = T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 6]), ["x9"]), EK);
+  const d1 = T.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 6]), ["x9"]), EK);
   ok(d1 && d1.keys.join(",") === EK.join(",") + ",x9" && d1.keys[d1.key[4]] === "x9" && d1.keys[d1.key[0]] === "p1",
     "records index the element keys, then the list's own extra keys");
-  const d2 = T3.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
+  const d2 = T.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
   ok(d2 && d2.keys.length === 6 && d2.keys !== EK && d2.keys[d2.key[3]] === "p4", "no extra keys: the element keys alone (copied)");
-  ok(T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), []), EK.slice(1)) === null && T3.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), [])) === null,
+  ok(T.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), []), EK.slice(1)) === null && T.decodeDisplayList(mkDl(6, u8([1, 2, 3, 4, 5]), [])) === null,
     "a list indexing a different (or no) element table is not decoded");
   // without keys_given, the list's own key table, as before
-  const d3 = T3.decodeDisplayList(mkDl(null, { type: "u8", n: 5, seq: [0, 1] }, ["p1", "p2", "p3", "p4", "r1"]), EK);
+  const d3 = T.decodeDisplayList(mkDl(null, { type: "u8", n: 5, seq: [0, 1] }, ["p1", "p2", "p3", "p4", "r1"]), EK);
   ok(d3 && d3.keys.join(",") === "p1,p2,p3,p4,r1", "a list with its own key table ignores the element keys");
 
   const panel = {
@@ -216,19 +210,19 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   };
   const xsq = [60, 64.3, 62.123, 170.98765, 13.5];
   for (const bits of [8, 16, 24]) {
-    const qc = quant(xsq, bits), got = T3.dlColumn(qc);
+    const qc = quant(xsq, bits), got = T.dlColumn(qc);
     ok(got instanceof Float32Array && got.length === 5 && xsq.every((x, i) => Math.abs(got[i] - x) <= qc.step / 2 + 1e-4),
       "a " + qc.type + " quantised column decodes to floats within half a step");
   }
-  ok(T3.dlColumn({ type: "u16", n: 3, lo: 10, step: 0.5, data: b64(Uint16Array, [0, 1, 65535]) }).join() === "10,10.5,32777.5",
+  ok(T.dlColumn({ type: "u16", n: 3, lo: 10, step: 0.5, data: b64(Uint16Array, [0, 1, 65535]) }).join() === "10,10.5,32777.5",
     "lo + u * step, the top of the u16 range included");
-  ok(T3.dlColumn({ type: "u24", n: 2, lo: -1, step: 1, data: Buffer.from([0, 0, 0, 255, 255, 255]).toString("base64") }).join() === "-1,16777214",
+  ok(T.dlColumn({ type: "u24", n: 2, lo: -1, step: 1, data: Buffer.from([0, 0, 0, 255, 255, 255]).toString("base64") }).join() === "-1,16777214",
     "u24 reads three little-endian bytes per value");
   // A list with quantised point and rect columns decodes and hit-tests as the f32 one.
   const qDl = mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []);
   qDl.point.cx = quant([60, 64, 62, 170], 16); qDl.point.cy = quant([50, 50, 54, 50], 16);
   qDl.rect.x = { type: "f32", n: 1, const: 66 };
-  const fq = T3.decodeDisplayList(qDl, EK), ff = T3.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
+  const fq = T.decodeDisplayList(qDl, EK), ff = T.decodeDisplayList(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK);
   ok(fq && ff && Array.from(fq.cx).every((v, i) => Math.abs(v - ff.cx[i]) < 0.002) && Array.from(fq.by1).every((v, i) => Math.abs(v - ff.by1[i]) < 0.002),
     "a quantised list decodes to the f32 list's geometry and bboxes");
   const tq = mountKeyed(qDl, EK, { detailMarks: 4 });
@@ -239,9 +233,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ display list v2 -- gradients, clip paths, opacity groups ============
 {
-  const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
-  const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
-  const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
   // A recording context that also logs gradients, clips, transforms and layer composites.
   function recCtx() {
     const log = [];

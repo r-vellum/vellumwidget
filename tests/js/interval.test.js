@@ -9,7 +9,6 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
 // own data values (`ix`/`iy`, `ixd`/`iyd`) are tested. condition()/filter_by()
 // react exactly as for a point selection; clearing the brush empties it.
 {
-  const TI = window.__vellumwidgetTest;
   // Panel: device px 100..500 (x) maps data 0..100; py 10..410 maps data 50..0.
   const panelI = {
     name: "panel-1-1", px0: 100, py0: 10, px1: 500, py1: 410,
@@ -17,60 +16,60 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50, aes: "y" }
   };
   // --- pure helpers ---
-  ok(JSON.stringify(TI.selEncodings({ name: "b", kind: "interval", on: "x", encodings: "y" })) === '["y"]',
+  ok(JSON.stringify(T.selEncodings({ name: "b", kind: "interval", on: "x", encodings: "y" })) === '["y"]',
     "interval: selEncodings reads an auto-unboxed scalar `encodings`");
-  ok(JSON.stringify(TI.selEncodings({ name: "b", kind: "interval", on: "xy" })) === '["x","y"]',
+  ok(JSON.stringify(T.selEncodings({ name: "b", kind: "interval", on: "xy" })) === '["x","y"]',
     "interval: selEncodings falls back to a legacy `on`");
-  const rX = TI.intervalRangeOf(panelI, { x0: 140, y0: 200, x1: 300, y1: 220 }, ["x"]);
+  const rX = T.intervalRangeOf(panelI, { x0: 140, y0: 200, x1: 300, y1: 220 }, ["x"]);
   ok(rX && Math.abs(rX.x.lo - 10) < 1e-9 && Math.abs(rX.x.hi - 50) < 1e-9 && !rX.y,
     "interval: an x brush resolves to the data range [10, 50] through the scale");
-  const rY = TI.intervalRangeOf(panelI, { x0: 0, y0: 10, x1: 1, y1: 210 }, ["y"]);
+  const rY = T.intervalRangeOf(panelI, { x0: 0, y0: 10, x1: 1, y1: 210 }, ["y"]);
   ok(rY && Math.abs(rY.y.lo - 25) < 1e-9 && Math.abs(rY.y.hi - 50) < 1e-9,
     "interval: a y brush inverts the top-down device axis (py 10..210 -> data 25..50)");
-  ok(TI.inInterval({ key: "a", ix: 20 }, rX) && !TI.inInterval({ key: "b", ix: 60 }, rX),
+  ok(T.inInterval({ key: "a", ix: 20 }, rX) && !T.inInterval({ key: "b", ix: 60 }, rX),
     "interval: membership tests the element's data value");
-  ok(!TI.inInterval({ key: "c" }, rX), "interval: an element with no data value is not a member");
-  ok(TI.inInterval({ key: "s", ix: 0, ixh: 12 }, rX) && !TI.inInterval({ key: "t", ix: 60, ixh: 90 }, rX),
+  ok(!T.inInterval({ key: "c" }, rX), "interval: an element with no data value is not a member");
+  ok(T.inInterval({ key: "s", ix: 0, ixh: 12 }, rX) && !T.inInterval({ key: "t", ix: 60, ixh: 90 }, rX),
     "interval: a series spanning [ix, ixh] is a member when its span overlaps the range");
   // log10 axis: native 0..2 is data 1..100; px 300 (native 1) -> data 10.
   const panelLog = Object.assign({}, panelI, {
     x: { type: "continuous", transform: "log10", data_lo: 1, data_hi: 100, native_lo: 0, native_hi: 2, aes: "x" }
   });
-  const rL = TI.intervalRangeOf(panelLog, { x0: 100, y0: 0, x1: 300, y1: 1 }, ["x"]);
+  const rL = T.intervalRangeOf(panelLog, { x0: 100, y0: 0, x1: 300, y1: 1 }, ["x"]);
   ok(rL && Math.abs(rL.x.lo - 1) < 1e-9 && Math.abs(rL.x.hi - 10) < 1e-9,
     "interval: a log10 axis is inverted to data units (1..10)");
-  ok(TI.inInterval({ key: "a", ix: 5 }, rL) && !TI.inInterval({ key: "b", ix: 50 }, rL),
+  ok(T.inInterval({ key: "a", ix: 5 }, rL) && !T.inInterval({ key: "b", ix: 50 }, rL),
     "interval: log10 membership compares data values");
   // date axis: native/data are day numbers.
   const panelDate = Object.assign({}, panelI, {
     x: { type: "date", transform: "identity", data_lo: 18262, data_hi: 18362, native_lo: 18262, native_hi: 18362, time_unit: "day", aes: "x" }
   });
-  const rD = TI.intervalRangeOf(panelDate, { x0: 100, y0: 0, x1: 140, y1: 1 }, ["x"]);
+  const rD = T.intervalRangeOf(panelDate, { x0: 100, y0: 0, x1: 140, y1: 1 }, ["x"]);
   ok(rD && Math.abs(rD.x.lo - 18262) < 1e-9 && Math.abs(rD.x.hi - 18272) < 1e-9,
     "interval: a date axis resolves to day numbers");
-  ok(TI.inInterval({ key: "a", ix: 18265 }, rD) && !TI.inInterval({ key: "b", ix: 18300 }, rD),
+  ok(T.inInterval({ key: "a", ix: 18265 }, rD) && !T.inInterval({ key: "b", ix: 18300 }, rD),
     "interval: date membership compares the epoch value");
   // discrete axis: 4 levels at native 1..4 over domain 0.5..4.5 (100 px per band).
   const panelCat = Object.assign({}, panelI, {
     x: { type: "discrete", transform: "identity", data_lo: 1, data_hi: 4, native_lo: 0.5, native_hi: 4.5, aes: "x", levels: ["a", "b", "c", "d"] }
   });
   // px 180..360 -> native 1.3..3.1: covers the centres of b (2) and c (3) only.
-  const rC = TI.intervalRangeOf(panelCat, { x0: 180, y0: 0, x1: 360, y1: 1 }, ["x"]);
+  const rC = T.intervalRangeOf(panelCat, { x0: 180, y0: 0, x1: 360, y1: 1 }, ["x"]);
   ok(rC && JSON.stringify(rC.x.levels) === '["b","c"]',
     "interval: a discrete brush selects the levels whose band centre it covers");
-  ok(TI.inInterval({ key: "b", ixd: "b" }, rC) && !TI.inInterval({ key: "a", ixd: "a" }, rC),
+  ok(T.inInterval({ key: "b", ixd: "b" }, rC) && !T.inInterval({ key: "a", ixd: "a" }, rC),
     "interval: discrete membership matches the category label");
-  ok(TI.intervalRangeOf(Object.assign({}, panelCat, { x: Object.assign({}, panelCat.x, { levels: undefined }) }),
+  ok(T.intervalRangeOf(Object.assign({}, panelCat, { x: Object.assign({}, panelCat.x, { levels: undefined }) }),
     { x0: 180, y0: 0, x1: 360, y1: 1 }, ["x"]) === null,
     "interval: a discrete axis without levels declines (caller falls back to pixels)");
   // coord_flip: the vertical axis shows aesthetic x.
   const panelFlip = Object.assign({}, panelI, {
     x: Object.assign({}, panelI.y, { aes: "y" }), y: Object.assign({}, panelI.x, { aes: "x" })
   });
-  const hitF = TI.axisForEncoding(panelFlip, "x");
+  const hitF = T.axisForEncoding(panelFlip, "x");
   ok(hitF && hitF.horizontal === false, "interval: under coord_flip encoding x maps to the vertical axis");
-  const rxy = TI.intervalRangeOf(panelI, { x0: 140, y0: 210, x1: 300, y1: 410 }, ["x", "y"]);
-  ok(TI.intervalKeys([{ key: "in", ix: 20, iy: 10 }, { key: "outy", ix: 20, iy: 40 }, { key: "outx", ix: 80, iy: 10 }], rxy).join() === "in",
+  const rxy = T.intervalRangeOf(panelI, { x0: 140, y0: 210, x1: 300, y1: 410 }, ["x", "y"]);
+  ok(T.intervalKeys([{ key: "in", ix: 20, iy: 10 }, { key: "outy", ix: 20, iy: 40 }, { key: "outx", ix: 80, iy: 10 }], rxy).join() === "in",
     "interval: an xy brush requires both channels inside");
 
   // --- runtime: condition + filter react; clearing empties ---

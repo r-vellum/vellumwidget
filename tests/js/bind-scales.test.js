@@ -5,7 +5,6 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
 
 // ============ scale binds: bind_scale() overview + detail, bind = "scales" ============
 {
-  const T = window.__vellumwidgetTest;
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   const lin = (hi) => ({ type: "continuous", transform: "identity", data_lo: 0, data_hi: hi, native_lo: 0, native_hi: hi, aes: "x" });
   const linY = { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50, aes: "y" };

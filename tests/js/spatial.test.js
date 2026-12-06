@@ -35,7 +35,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 // explicit user-space coordinates, and cross-check against the pure O(n) helpers
 // over the same elements — they must agree.
 {
-  const T2 = window.__vellumwidgetTest;
   // A grid of marks, shipped columnar (as R now does).
   const M = 2500; // > DIM_OVERLAY_MIN, so this also puts the widget in large-dim mode
   const key = [], x0 = [], y0 = [], x1 = [], y1 = [];
@@ -44,7 +43,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     key.push("p" + i); x0.push(gx); y0.push(gy); x1.push(gx + 2); y1.push(gy + 2);
   }
   const cols = { key: key, x0: x0, y0: y0, x1: x1, y1: y1 };
-  const pureEls = T2.normalizeElements(cols);
+  const pureEls = T.normalizeElements(cols);
 
   const eIdx = document.createElement("div");
   document.body.appendChild(eIdx);
@@ -62,13 +61,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   // brush: index result === pure result over the same elements (order-insensitive)
   const rect = { x0: -1, y0: -1, x1: 9, y1: 9 };
   const viaIndex = iIdx._test.brushKeysIn(rect).slice().sort();
-  const viaPure = T2.brushKeys(pureEls, rect).slice().sort();
+  const viaPure = T.brushKeys(pureEls, rect).slice().sort();
   ok(viaIndex.length > 0 && JSON.stringify(viaIndex) === JSON.stringify(viaPure),
     "index: brushKeysIn matches the pure brushKeys over the same region");
 
   // nearest: index result === pure result
   const nIndex = iIdx._test.nearestKeyAt(101, 101, 1000);
-  const nPure = T2.nearestKey(pureEls, 101, 101, 1000);
+  const nPure = T.nearestKey(pureEls, 101, 101, 1000);
   ok(nIndex === nPure, "index: nearestKeyAt matches the pure nearestKey");
   ok(iIdx._test.nearestKeyAt(5000, 5000, 3) === null, "index: nearest returns null beyond maxDist");
 

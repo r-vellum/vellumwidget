@@ -9,6 +9,26 @@ local_single_raster <- function(env = parent.frame()) {
   )
 }
 
+# Skip a test when the installed vellum lacks a raster feature it needs.
+skip_if_no_flagged_layer <- function() {
+  testthat::skip_if_not(
+    .split_render_supported() && .flagged_layer_supported(),
+    "vellum without layer = 'keyed_flagged'"
+  )
+}
+skip_if_no_display_list <- function() {
+  testthat::skip_if_not(
+    .split_render_supported() && .display_list_supported(),
+    "vellum without the display list"
+  )
+}
+skip_if_no_display_list_keys <- function() {
+  testthat::skip_if_not(
+    .display_list_keys_supported(),
+    "vellum without display-list keys"
+  )
+}
+
 # The key column as R strings, whatever its wire form (see `.encode_keys()`).
 .decode_keys_r <- function(key) {
   if (!is.list(key)) {

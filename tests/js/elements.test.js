@@ -50,14 +50,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "error bar: clicking any segment selects the whole bar"
   );
 
-  const TB = window.__vellumwidgetTest;
   const ebEls = [
     { key: "eb1", x0: 25, y0: 20, x1: 35, y1: 80 },
     { key: "eb1", x0: 25, y0: 80, x1: 35, y1: 80 },
     { key: "eb1", x0: 25, y0: 20, x1: 35, y1: 20 },
     { key: "eb2", x0: 85, y0: 30, x1: 95, y1: 70 }
   ];
-  const brushed = TB.brushKeys(ebEls, { x0: 0, y0: 0, x1: 200, y1: 100 });
+  const brushed = T.brushKeys(ebEls, { x0: 0, y0: 0, x1: 200, y1: 100 });
   ok(
     JSON.stringify(brushed.slice().sort()) === JSON.stringify(["eb1", "eb2"]),
     "brushKeys: a key spanning several elements is returned once (no double-count)"
@@ -108,16 +107,15 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 // decodes it back to the same ElemMeta[] via normalizeElements(); a legacy record
 // array (used by the tests above) is still accepted.
 {
-  const T2 = window.__vellumwidgetTest;
-  ok(typeof T2.normalizeElements === "function", "columnar: normalizeElements exposed for testing");
+  ok(typeof T.normalizeElements === "function", "columnar: normalizeElements exposed for testing");
 
   // n = 1: htmlwidgets auto-unboxes a length-1 column to a scalar; must re-wrap.
-  const one = T2.normalizeElements({ key: "a", x0: 1, y0: 2, x1: 3, y1: 4, tooltip: "A" });
+  const one = T.normalizeElements({ key: "a", x0: 1, y0: 2, x1: 3, y1: 4, tooltip: "A" });
   ok(one.length === 1 && one[0].key === "a" && one[0].x0 === 1 && one[0].tooltip === "A",
     "columnar: a single-element (auto-unboxed scalar) payload expands correctly");
 
   // multi-element: sparse tooltip (null where absent) + ragged legend list-column
-  const many = T2.normalizeElements({
+  const many = T.normalizeElements({
     key: ["a", "b", "c"],
     x0: [0, 10, 20], y0: [0, 0, 0], x1: [5, 15, 25], y1: [5, 5, 5],
     tooltip: ["A", null, "C"],
@@ -129,11 +127,11 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(many[0].legend === "color:s" && Array.isArray(many[1].legend) && many[1].legend.length === 2,
     "columnar: legend list-column keeps scalar vs multi-series shape");
   ok(many[2].legend === undefined, "columnar: an empty ([]) legend entry is treated as absent");
-  ok(T2.brushKeys(many, { x0: -1, y0: -1, x1: 6, y1: 6 }).length === 1,
+  ok(T.brushKeys(many, { x0: -1, y0: -1, x1: 6, y1: 6 }).length === 1,
     "columnar: expanded elements carry usable bboxes for hit-testing");
 
   // The compact encoding (raster mode): dictionary {levels, codes} + sparse {at, v}.
-  const enc = T2.normalizeElements({
+  const enc = T.normalizeElements({
     key: ["a", "b", "c", "d"],
     x0: [0, 10, 20, 30], y0: [0, 0, 0, 0], x1: [5, 15, 25, 35], y1: [5, 5, 5, 5],
     mark: { levels: "point", codes: [0, 0, 0, 0] },
@@ -153,9 +151,9 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   ok(enc[0].filter_value === 2.5 && enc[1].filter_value === undefined, "encoded: a sparse numeric column");
   ok(Array.isArray(enc[0].cond) && enc[0].cond[0] === "s:color" && enc[1].cond === undefined,
     "encoded: a flattened one-value cond column is re-wrapped as an array");
-  ok(T2.brushKeys(enc, { x0: -1, y0: -1, x1: 16, y1: 6 }).length === 2, "encoded: bboxes still hit-test");
-  ok(T2.normalizeElements([{ key: "z" }]).length === 1, "columnar: a legacy record array is still accepted");
-  ok(T2.normalizeElements([]).length === 0 && T2.normalizeElements(null).length === 0,
+  ok(T.brushKeys(enc, { x0: -1, y0: -1, x1: 16, y1: 6 }).length === 2, "encoded: bboxes still hit-test");
+  ok(T.normalizeElements([{ key: "z" }]).length === 1, "columnar: a legacy record array is still accepted");
+  ok(T.normalizeElements([]).length === 0 && T.normalizeElements(null).length === 0,
     "columnar: empty / null payloads yield no elements");
 
   // integration: renderValue accepts the columnar payload and hover still works
@@ -174,7 +172,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ compact tooltip columns (typed dictionary codes, templates) ============
 {
-  const T3 = window.__vellumwidgetTest;
   // bit-pack values LSB first, as R's `.uint_column(pack = TRUE)` does
   const pack = (xs, k) => {
     const bytes = new Uint8Array(Math.ceil((xs.length * k) / 8));
@@ -183,41 +180,41 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     return Buffer.from(bytes).toString("base64");
   };
   const xs = [0, 3, 5, 7, 1, 2, 6, 4, 0, 7];
-  ok(Array.from(T3.dlColumn({ type: "u8", n: 10, bits: 3, data: pack(xs, 3) })).join() === xs.join(), "a bit-packed column decodes");
+  ok(Array.from(T.dlColumn({ type: "u8", n: 10, bits: 3, data: pack(xs, 3) })).join() === xs.join(), "a bit-packed column decodes");
   const big = [0, 1800, 77, 1024, 2047];
-  ok(Array.from(T3.dlColumn({ type: "u16", n: 5, bits: 11, data: pack(big, 11) })).join() === big.join(), "11-bit codes decode");
+  ok(Array.from(T.dlColumn({ type: "u16", n: 5, bits: 11, data: pack(big, 11) })).join() === big.join(), "11-bit codes decode");
   // dictionary with typed codes (code + 1, 0 = none)
   const lv = ["north", "<b>south</b>", "日本 é"];
-  const dict = T3.normalizeElements({ key: ["a", "b", "c", "d", "e"], tooltip: { levels: lv, cb: { type: "u8", n: 5, bits: 2, data: pack([1, 0, 3, 2, 3], 2) } } });
+  const dict = T.normalizeElements({ key: ["a", "b", "c", "d", "e"], tooltip: { levels: lv, cb: { type: "u8", n: 5, bits: 2, data: pack([1, 0, 3, 2, 3], 2) } } });
   ok(dict.map((e) => (e.tooltip === undefined ? "-" : e.tooltip)).join("|") === "north|-|日本 é|<b>south</b>|日本 é", "typed dictionary codes decode (0 = none)");
   // template: "key" stream (the key's trailing integer, as text), deltas and values
   const keys = ["p1-1:l2:7", "p1-1:l2:12", "legend:a", "p1-1:l2:0", "p1-1:l2:1005"];
   const tc = { type: "u8", n: 5, data: Buffer.from([1, 2, 0, 1, 3]).toString("base64") };
-  const tpl = T3.normalizeElements({
+  const tpl = T.normalizeElements({
     key: keys,
     tooltip: { tpl: [["<b>pt ", "</b> of ", ""], ["x=", ".", " é"], "plain"], tc: tc, tn: ["key", { d: [40, -38, 3] }] }
   }).map((e) => (e.tooltip === undefined ? "-" : e.tooltip));
   ok(tpl.join("|") === "<b>pt 7</b> of 40|x=12.2 é|-|<b>pt 0</b> of 5|plain", "a template column pastes parts, key integers and number streams back");
-  const tv = T3.normalizeElements({ key: ["1", "2"], tooltip: { tpl: [["n", ""]], tc: { type: "u8", n: 2, const: 1 }, tn: { v: [9, 1000000000] } } });
+  const tv = T.normalizeElements({ key: ["1", "2"], tooltip: { tpl: [["n", ""]], tc: { type: "u8", n: 2, const: 1 }, tn: { v: [9, 1000000000] } } });
   ok(tv[0].tooltip === "n9" && tv[1].tooltip === "n1000000000", "a value stream (auto-unboxed list) decodes");
   // Zero-padded runs carry their width, one for all or one per value
-  const tw = T3.normalizeElements({ key: ["1", "2", "3"], tooltip: { tpl: [["id ", " / ", ".", ""]], tc: { type: "u8", n: 3, const: 1 },
+  const tw = T.normalizeElements({ key: ["1", "2", "3"], tooltip: { tpl: [["id ", " / ", ".", ""]], tc: { type: "u8", n: 3, const: 1 },
     tn: [{ d: [42, 1, 958], w: 5 }, { v: [0, 0, 12] }, { v: [5, 50, 0], w: { type: "u8", n: 3, data: Buffer.from([2, 2, 3]).toString("base64") } }] } });
   ok(tw.map((e) => e.tooltip).join("|") === "id 00042 / 0.05|id 00043 / 0.50|id 01001 / 12.000",
     "template numbers are zero-padded to their width (fixed or per value)");
-  const tb = T3.normalizeElements({ key: ["1", "2", "3", "4"], tooltip: { tpl: [["t = ", ".", " s"]], tc: { type: "u8", n: 4, const: 1 },
+  const tb = T.normalizeElements({ key: ["1", "2", "3", "4"], tooltip: { tpl: [["t = ", ".", " s"]], tc: { type: "u8", n: 4, const: 1 },
     tn: [{ db: { type: "u8", n: 4, rle: { values: [0], lengths: [4] } }, dx: [3], dv: [12] },
          { vb: { type: "u8", n: 4, bits: 7, data: pack([5, 10, 95, 0], 7) }, w: 2 }] } });
   ok(tb.map((e) => e.tooltip).join("|") === "t = 0.05 s|t = 0.10 s|t = 0.95 s|t = 12.00 s",
     "binary difference and value streams decode");
-  const tk = T3.normalizeElements({ key: ["p:7", "p:12", "legend:a", "p:1234567"], tooltip: { tpl: [["id ", ""], "x"], tc: { type: "u8", n: 4, data: Buffer.from([1, 1, 2, 1]).toString("base64") },
+  const tk = T.normalizeElements({ key: ["p:7", "p:12", "legend:a", "p:1234567"], tooltip: { tpl: [["id ", ""], "x"], tc: { type: "u8", n: 4, data: Buffer.from([1, 1, 2, 1]).toString("base64") },
     tn: { key: 1, w: { type: "u8", n: 3, data: Buffer.from([5, 3, 7]).toString("base64") } } } });
   ok(tk.map((e) => e.tooltip).join("|") === "id 00007|id 012|x|id 1234567", "a zero-padded key stream pads each key integer");
   // Binary key differences: a bit-packed column with exceptions at dx
-  const kd = T3.decodeKeys({ db: { type: "u8", n: 6, bits: 3, data: pack([5, 2, 0, 1, 7, 0], 3) }, dx: [2, 5], dv: [-6, 1000000000000],
+  const kd = T.decodeKeys({ db: { type: "u8", n: 6, bits: 3, data: pack([5, 2, 0, 1, 7, 0], 3) }, dx: [2, 5], dv: [-6, 1000000000000],
     at: [3], v: ["legend:a"] });
   ok(kd.join(",") === "5,7,1,legend:a,2,9,1000000000009", "binary key differences decode, exceptions (negative, huge) included");
-  const kr = T3.decodeKeys({ db: { type: "u8", n: 4, rle: { values: [1], lengths: [4] } }, dx: [], dv: [], at: [], v: [],
+  const kr = T.decodeKeys({ db: { type: "u8", n: 4, rle: { values: [1], lengths: [4] } }, dx: [], dv: [], at: [], v: [],
     pre: { levels: "p1-1:l2:", rv: 0, rl: 4 } });
   ok(kr.join(",") === "p1-1:l2:1,p1-1:l2:2,p1-1:l2:3,p1-1:l2:4", "a run-length key column with a prefix decodes");
   // hover in raster mode shows the template tooltip byte for byte
@@ -240,7 +237,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 
 // ============ the integer bbox and sparse bbox columns ============
 {
-  const T = window.__vellumwidgetTest;
   const b64 = (a) => Buffer.from(a).toString("base64");
   const els = T.normalizeElements({
     key: ["a", "b", "c"],

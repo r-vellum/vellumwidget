@@ -385,10 +385,7 @@ test_that("raster mode ships the marks-only display list when vellum has it", {
 
 test_that("above max_marks each element ships its mark colour for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(
-    .display_list_keys_supported(),
-    "vellum without display-list keys"
-  )
+  skip_if_no_display_list_keys()
   set.seed(1)
   df <- data.frame(
     x = rnorm(60),
@@ -431,10 +428,7 @@ test_that("above max_marks each element ships its mark colour for the dots", {
 
 test_that("above max_marks each element ships its point marker for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(
-    .display_list_keys_supported(),
-    "vellum without display-list keys"
-  )
+  skip_if_no_display_list_keys()
   set.seed(58)
   df <- data.frame(
     x = rnorm(60),
@@ -479,10 +473,7 @@ test_that("above max_marks each element ships its point marker for the dots", {
 
 test_that("above max_marks hollow marks are flagged for the dots", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(
-    .display_list_keys_supported(),
-    "vellum without display-list keys"
-  )
+  skip_if_no_display_list_keys()
   set.seed(63)
   df <- data.frame(x = round(rnorm(80), 1), g = rep(c("a", "b"), 40), id = 1:80)
   # a dot plot's transparent fill under a mapped colour: stroke-only dots
@@ -517,10 +508,7 @@ test_that("above max_marks hollow marks are flagged for the dots", {
 
 test_that("raster geometry leaves the listed keys to the display list", {
   skip_if_not(.split_render_supported(), "vellum without the split render")
-  skip_if_not(
-    .display_list_keys_supported(),
-    "vellum without display-list keys"
-  )
+  skip_if_no_display_list_keys()
   set.seed(49)
   d <- data.frame(
     t = rep(1:40, 3),
@@ -721,10 +709,7 @@ test_that("pick-only records count as exactly listed", {
 
 test_that("raster mode asks for display list v2 when vellum has it", {
   skip_if_not_installed("vellumplot")
-  skip_if_not(
-    .split_render_supported() && .display_list_supported(),
-    "vellum without the display list"
-  )
+  skip_if_no_display_list()
   d <- data.frame(g = c("a", "b", "c"), v = c(3, 5, 2), id = 1:3)
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_bar(
@@ -767,10 +752,7 @@ test_that("raster mode asks for display list v2 when vellum has it", {
 }
 
 test_that("raster mode ships one PNG per flagged run when vellum has the layer", {
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   w <- as_widget(.flagged_scene(), render = render_options(mode = "raster"))
   dl <- w$x$displayList
   expect_identical(dl$runs, 2L)
@@ -812,10 +794,7 @@ test_that("the flagged layer falls back to the PNG path when it can't be used", 
       )$x$flagged
     )
   })
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   marks <- list(width = 10, height = 10)
   # a list without runs (older vellum), or too many runs
   dl <- list(
@@ -863,10 +842,7 @@ test_that("the flagged layer falls back to the PNG path when it can't be used", 
 })
 
 test_that("a blend-mode mark ships its run with the run's blend mode", {
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   blend <- vellum::vl_scene(2, 2, dpi = 72) |>
     vellum::draw(vellum::points_grob(0.3, 0.5, key = "a")) |>
     vellum::push(vellum::vl_viewport(blend = "multiply")) |>
@@ -883,10 +859,7 @@ test_that("a blend-mode mark ships its run with the run's blend mode", {
 })
 
 test_that("a blend root inside a plain group gets the mixed tier with a vellum that doesn't isolate it", {
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   # vellum's compile() never opens a group without a mask, opacity, blend or
   # effect; wrap the blend viewport in one by hand (the compiled backend is
   # cached by content id, so the cache is off)
@@ -924,10 +897,7 @@ test_that("a blend root inside a plain group gets the mixed tier with a vellum t
 })
 
 test_that("the flagged runs' SVGs are dropped past the size cap, with a message", {
-  skip_if_not(
-    .split_render_supported() && .flagged_layer_supported(),
-    "vellum without layer = 'keyed_flagged'"
-  )
+  skip_if_no_flagged_layer()
   local_mocked_bindings(.MAX_FLAGGED_SVG_CHARS = 10)
   expect_message(
     w <- as_widget(.flagged_scene(), render = render_options(mode = "raster")),

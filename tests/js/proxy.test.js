@@ -133,6 +133,13 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, svg2paths, finish } = r
   handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["y"] });
   ok(eH.querySelector('[data-key="y"]').classList.contains("vellumwidget-selected"),
     "proxy: a 'vellumwidget-calls' message drives the resolved widget");
+  // a second widget rendering under Shiny does not register the handler again
+  let registered = 0;
+  window.Shiny.addCustomMessageHandler = () => { registered++; };
+  const eH2 = document.createElement("div");
+  document.body.appendChild(eH2);
+  widgetDef.factory(eH2, 60, 30).renderValue({ svg: svg2paths, elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }], options: {} });
+  ok(registered === 0, "proxy: the 'vellumwidget-calls' handler is registered only once");
   delete HTMLWidgets.find;
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
