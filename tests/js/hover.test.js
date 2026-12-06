@@ -93,8 +93,8 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 {
   const e = document.createElement("div");
   document.body.appendChild(e);
-  const i93 = widgetDef.factory(e, 100, 100);
-  i93.renderValue({
+  const iLabel = widgetDef.factory(e, 100, 100);
+  iLabel.renderValue({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
       '<path data-key="bar1" d="M10 10h20v80h-20z"/>' +
       '<text data-key="p1-1:l2:1" x="12" y="50">3</text>' +
@@ -109,27 +109,27 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
   });
-  const s93 = e.querySelector("svg");
-  const t93 = e.querySelector(".vellumwidget-tip");
-  const hover93 = (k, x, y) => {
+  const svgLabel = e.querySelector("svg");
+  const tipLabel = e.querySelector(".vellumwidget-tip");
+  const hoverLabel = (k, x, y) => {
     const ev = new window.MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: y });
     Object.defineProperty(ev, "target", { value: e.querySelector('[data-key="' + k + '"]') });
-    s93.dispatchEvent(ev);
+    svgLabel.dispatchEvent(ev);
   };
   // the mark a tip-less label passes the hover to (jsdom lays nothing out, so
   // the client -> scene step is covered by the browser test)
   const notText = (k) => k.indexOf("p1-1:l2:") === 0;
-  ok(i93._test.markUnder(16, 48, notText) === "bar1", "the bar is under the first label");
-  ok(i93._test.markUnder(64, 48, notText) === null, "nothing is under the second label");
-  ok(i93._test.markUnder(16, 48, () => false) === "p1-1:l2:1", "the topmost mark wins");
-  hover93("p1-1:l2:2", 64, 48);
-  ok(!t93.classList.contains("vellumwidget-show"), "a tip-less label over nothing shows no tooltip");
-  ok(t93.textContent !== "p1-1:l2:2", "its key is never the tooltip");
+  ok(iLabel._test.markUnder(16, 48, notText) === "bar1", "the bar is under the first label");
+  ok(iLabel._test.markUnder(64, 48, notText) === null, "nothing is under the second label");
+  ok(iLabel._test.markUnder(16, 48, () => false) === "p1-1:l2:1", "the topmost mark wins");
+  hoverLabel("p1-1:l2:2", 64, 48);
+  ok(!tipLabel.classList.contains("vellumwidget-show"), "a tip-less label over nothing shows no tooltip");
+  ok(tipLabel.textContent !== "p1-1:l2:2", "its key is never the tooltip");
   ok(e.querySelector('[data-key="p1-1:l2:2"]').classList.contains("vellumwidget-hl"),
     "the label itself is still hovered");
-  hover93("lab3", 18, 68);
-  ok(t93.textContent === "lab3" && t93.classList.contains("vellumwidget-show"),
-    "a label with a data_id shows its key, as before (" + t93.textContent + ")");
+  hoverLabel("lab3", 18, 68);
+  ok(tipLabel.textContent === "lab3" && tipLabel.classList.contains("vellumwidget-show"),
+    "a label with a data_id shows its key, as before (" + tipLabel.textContent + ")");
   ok(e.querySelector('[data-key="lab3"]').classList.contains("vellumwidget-hl") &&
     !e.querySelector('[data-key="bar1"]').classList.contains("vellumwidget-hl"),
     "a label with a data_id is hovered itself, over the bar");

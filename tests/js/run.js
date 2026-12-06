@@ -14,13 +14,25 @@ const suites = args.length
   ? args.map((f) => path.basename(f))
   : fs.readdirSync(dir).filter((f) => /\.test\.js$/.test(f)).sort();
 
+// A suite that has not finished after this long fails as a timeout.
+const TIMEOUT_MS = Number(process.env.VW_JS_TIMEOUT_MS) || 120000;
+
 function runSuite(f) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(dir, f)]);
     let out = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, TIMEOUT_MS);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
-    child.on("close", (status) => resolve({ f, out, pass: status === 0 && /ALL PASS/.test(out) }));
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      if (timedOut) out += "\ntimed out after " + TIMEOUT_MS / 1000 + " s\n";
+      resolve({ f, out, timedOut, pass: !timedOut && status === 0 && /ALL PASS/.test(out) });
+    });
   });
 }
 
@@ -39,9 +51,9 @@ async function main() {
   let checks = 0;
   for (const r of results) {
     checks += (r.out.match(/^ {2}ok {2}- /gm) || []).length;
-    console.log("# " + r.f + (r.pass ? "" : " -- FAILED"));
+    console.log("# " + r.f + (r.pass ? "" : r.timedOut ? " -- FAILED (timeout)" : " -- FAILED"));
     process.stdout.write(r.out.replace(/\n?ALL PASS\n?$/, "\n"));
-    if (!r.pass) failed.push(r.f);
+    if (!r.pass) failed.push(r.f + (r.timedOut ? " (timeout)" : ""));
   }
   console.log("\n" + suites.length + " suites, " + checks + " checks passed");
   // exit once the output is flushed (a pipe is written asynchronously)

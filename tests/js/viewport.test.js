@@ -143,7 +143,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   w1k.inst._test.setView({ x: 100, y: 50, w: 0.01, h: 0.005 });
   ok(near(vbOf(w1k).w, 0.2), "max zoom: maxZoom = 1000 allows 1000x");
   // linked views: a peer that allows more zoom is held to our own cap
-  const g1 = mountZ({ maxZoom: 1000, group: "VW44" }), g2 = mountZ({ maxZoom: 10, group: "VW44" });
+  const g1 = mountZ({ maxZoom: 1000, group: "maxzoomGroup" }), g2 = mountZ({ maxZoom: 10, group: "maxzoomGroup" });
   g1.inst._test.setView({ x: 99, y: 49.5, w: 0.4, h: 0.2 });
   const vg = vbOf(g2);
   ok(near(vbOf(g1).w, 0.4) && near(vg.w, 20) && near(vg.h, 10) && near(vg.x + vg.w / 2, 99.2),

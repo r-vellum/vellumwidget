@@ -82,23 +82,23 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   };
   const isSel = (w, k) => w.el.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
   const click = (w, k) => fireOn(w.el.querySelector("svg"), "click", w.el.querySelector('[data-key="' + k + '"]'));
-  const wA = mk("VW5a"), wB = mk("VW5a"), wC = mk("VW5b");
-  ok(T.bus.VW5a.length === 2 && T.bus.VW5b.length === 1, "linking lifecycle: widgets join their groups");
-  wB.inst.renderValue(lopts("VW5a")); // same group again: no duplicate membership
-  ok(T.bus.VW5a.length === 2, "linking lifecycle: a re-render in the same group does not join twice");
-  wB.inst.renderValue(lopts("VW5b")); // Shiny re-render with a new group
-  ok(T.bus.VW5a.length === 1 && T.bus.VW5b.length === 2, "linking lifecycle: a group change leaves the old group and joins the new one");
+  const wA = mk("lifeA"), wB = mk("lifeA"), wC = mk("lifeB");
+  ok(T.bus.lifeA.length === 2 && T.bus.lifeB.length === 1, "linking lifecycle: widgets join their groups");
+  wB.inst.renderValue(lopts("lifeA")); // same group again: no duplicate membership
+  ok(T.bus.lifeA.length === 2, "linking lifecycle: a re-render in the same group does not join twice");
+  wB.inst.renderValue(lopts("lifeB")); // Shiny re-render with a new group
+  ok(T.bus.lifeA.length === 1 && T.bus.lifeB.length === 2, "linking lifecycle: a group change leaves the old group and joins the new one");
   click(wA, "x");
   ok(!isSel(wB, "x"), "linking lifecycle: the old group's selections no longer reach the widget");
   click(wC, "y");
   ok(isSel(wB, "y"), "linking lifecycle: the new group's selections do");
   // Crosstalk: a changed group closes the old handles and opens new ones.
-  const wX = mk(null, "VW5ct1");
-  const oldSel = window.crosstalk._ch("VW5ct1", "selection")[0];
-  wX.inst.renderValue(lopts(null, "VW5ct2"));
-  ok(oldSel.closed && window.crosstalk._ch("VW5ct1", "selection").length === 0 && window.crosstalk._ch("VW5ct2", "selection").length === 1,
+  const wX = mk(null, "lifeCt1");
+  const oldSel = window.crosstalk._ch("lifeCt1", "selection")[0];
+  wX.inst.renderValue(lopts(null, "lifeCt2"));
+  ok(oldSel.closed && window.crosstalk._ch("lifeCt1", "selection").length === 0 && window.crosstalk._ch("lifeCt2", "selection").length === 1,
     "linking lifecycle: a crosstalk group change closes the old handles and opens new ones");
-  const peerX = new window.crosstalk.SelectionHandle("VW5ct2");
+  const peerX = new window.crosstalk.SelectionHandle("lifeCt2");
   peerX.set(["y"]);
   peerX.close();
   ok(isSel(wX, "y"), "linking lifecycle: the new crosstalk group's selection is applied");
@@ -106,15 +106,15 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   wB.el.remove();
   wX.el.remove();
   asyncChecks.push(function () {
-    ok(T.bus.VW5b.length === 1, "linking lifecycle: a removed widget is dropped from the bus");
-    ok(window.crosstalk._ch("VW5ct2", "selection").length === 0 && window.crosstalk._ch("VW5ct2", "filter").length === 0,
+    ok(T.bus.lifeB.length === 1, "linking lifecycle: a removed widget is dropped from the bus");
+    ok(window.crosstalk._ch("lifeCt2", "selection").length === 0 && window.crosstalk._ch("lifeCt2", "filter").length === 0,
       "linking lifecycle: a removed widget's crosstalk handles are closed");
     click(wC, "x"); // publishing to the group still works for the remaining member
     ok(isSel(wC, "x"), "linking lifecycle: the remaining member keeps working");
     wA.el.remove();
   });
   asyncChecks.push(function () {
-    ok(T.bus.VW5a === undefined, "linking lifecycle: an emptied group is deleted from the bus");
+    ok(T.bus.lifeA === undefined, "linking lifecycle: an emptied group is deleted from the bus");
   });
 }
 
@@ -162,10 +162,10 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     if (shiny) { HTMLWidgets.shinyMode = false; }
     return { el: e, inst: inst, lk: lk };
   }
-  const L = mountLines("X15");
+  const L = mountLines("lineFilter");
   const el = L.el;
   const q = (k) => el.querySelector('[data-key="' + k + '"]');
-  const filt = new window.crosstalk.FilterHandle("X15");
+  const filt = new window.crosstalk.FilterHandle("lineFilter");
   filt.set(["r2", "r3", "r4", "r5", "r11", "r12", "r13"]);
   ok(!q(S("r1")).classList.contains("vellumwidget-filtered"), "a filter keeping r2-r5 keeps the a line (its first row dropped)");
   ok(!q(S("r11")).classList.contains("vellumwidget-filtered"), "a filter keeping r11-r13 keeps the b line");
@@ -178,7 +178,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   filt.set(null);
   // linked selection: a row in a peer selects the line through it; a selected
   // line goes out as all its rows, never its series key
-  const peer = new window.crosstalk.SelectionHandle("X15");
+  const peer = new window.crosstalk.SelectionHandle("lineFilter");
   let sent = null;
   peer.on("change", (e) => { if (e.sender !== peer) sent = e.value; });
   peer.set(["r13"]);
@@ -192,15 +192,15 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   for (const pf of [false, true]) {
     const tag = pf ? "points then line" : "line then points";
     const calls = [];
-    const M = mountLines("X15p" + (pf ? "b" : "a"), true, pf, calls);
+    const M = mountLines("linePeer" + (pf ? "b" : "a"), true, pf, calls);
     const qq = (k) => M.el.querySelector('[data-key="' + k + '"]');
-    const ctf = new window.crosstalk.FilterHandle("X15p" + (pf ? "b" : "a"));
+    const ctf = new window.crosstalk.FilterHandle("linePeer" + (pf ? "b" : "a"));
     ctf.set(["r2", "r3", "r4", "r5"]);
     ok(!qq(M.lk[0]).classList.contains("vellumwidget-filtered") && qq("r1").classList.contains("vellumwidget-filtered") &&
        !qq("r3").classList.contains("vellumwidget-filtered") && qq(M.lk[1]).classList.contains("vellumwidget-filtered"),
       tag + ": keeping r2-r5 keeps line a and points r2-r5 and hides point r1 and line b");
     ctf.set(null);
-    const pp = new window.crosstalk.SelectionHandle("X15p" + (pf ? "b" : "a"));
+    const pp = new window.crosstalk.SelectionHandle("linePeer" + (pf ? "b" : "a"));
     let got = null;
     pp.on("change", (e) => { if (e.sender !== pp) got = e.value; });
     window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true;
@@ -221,16 +221,16 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // row keys, as an old first-row-keyed point would be) doesn't drop them
   {
     const e = document.createElement("div");
-    e.id = "X15u"; document.body.appendChild(e);
+    e.id = "lineHost"; document.body.appendChild(e);
     const inst = widgetDef.factory(e, 100, 100);
     inst.renderValue({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30"><path data-key="r11" d="M1 1L30 1"/><circle data-key="r11" cx="1" cy="1" r="1"/></svg>',
       elements: { key: ["r11", "r11"], mark: ["line", "point"], x0: [1, 0], y0: [0, 0], x1: [30, 2], y1: [2, 2],
         row_keys: { at: 0, v: [[["r", 11, 3]]] } },
-      options: { select: true, nearest: false, selectMode: "multiple", crosstalk: "X15u" }
+      options: { select: true, nearest: false, selectMode: "multiple", crosstalk: "lineHost" }
     });
     let got = null;
-    const pu = new window.crosstalk.SelectionHandle("X15u");
+    const pu = new window.crosstalk.SelectionHandle("lineHost");
     pu.on("change", (ev) => { if (ev.sender !== pu) got = ev.value; });
     fireOn(e.querySelector("svg"), "click", e.querySelector("path"));
     ok(JSON.stringify(got) === '["r11","r12","r13"]', "row keys survive a later element sharing the key (" + JSON.stringify(got) + ")");
@@ -295,51 +295,51 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     });
     return { el: e, inst: inst, q: (k) => e.querySelector('[data-key="' + k + '"]') };
   }
-  const C = mountComp("vw74", { crosstalk: "VW74" });
+  const C = mountComp("comp", { crosstalk: "compCt" });
   const isF = (k) => C.q(k).classList.contains("vellumwidget-filtered");
   const isS = (k) => C.q(k).classList.contains("vellumwidget-selected");
   const line = S("cell-2:p1", 2);
-  const f74 = new window.crosstalk.FilterHandle("VW74");
-  f74.set(["p1", "p2"]);
+  const filtComp = new window.crosstalk.FilterHandle("compCt");
+  filtComp.set(["p1", "p2"]);
   ok(!isF("cell-1:p1") && !isF("cell-2:p2") && isF("cell-1:p3") && isF("cell-2:p3") && !isF(line),
     "a crosstalk filter matches composition marks by their join (p1, p2 kept in both cells, p3 hidden)");
-  f74.set(["p3"]);
+  filtComp.set(["p3"]);
   ok(isF("cell-1:p1") && isF("cell-2:p2") && !isF("cell-1:p3") && !isF(line),
     "a line in a cell stays while any of its rows' joins is kept");
-  f74.set(["cell-1:p2"]);
+  filtComp.set(["cell-1:p2"]);
   ok(!isF("cell-1:p2") && isF("cell-2:p2"), "an element key (vw_filter() with a prefixed key) still matches that mark alone");
-  f74.set(["cell-2:p3"]);
+  filtComp.set(["cell-2:p3"]);
   ok(!isF(line) && !isF("cell-2:p3") && isF("cell-1:p3"), "a line stays when an element key of one of its rows is kept (vw_filter())");
-  f74.set(null);
+  filtComp.set(null);
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v }) };
   HTMLWidgets.shinyMode = true;
   const last = (id) => { const c = calls.filter((x) => x.id === id + "_selected"); return c.length ? c[c.length - 1].v : undefined; };
-  const s74 = new window.crosstalk.SelectionHandle("VW74");
+  const selComp = new window.crosstalk.SelectionHandle("compCt");
   let sent = null;
-  s74.on("change", (ev) => { if (ev.sender !== s74) sent = ev.value; });
-  s74.set(["p2"]);
+  selComp.on("change", (ev) => { if (ev.sender !== selComp) sent = ev.value; });
+  selComp.set(["p2"]);
   ok(isS("cell-1:p2") && isS("cell-2:p2") && isS(line) && !isS("cell-1:p1"),
     "a peer selecting p2 selects p2 in both cells and the line through it");
-  ok(JSON.stringify(last("vw74")) === '["p2"]', "Shiny hears p2 (" + JSON.stringify(last("vw74")) + ")");
+  ok(JSON.stringify(last("comp")) === '["p2"]', "Shiny hears p2 (" + JSON.stringify(last("comp")) + ")");
   C.inst._call("clearSelection");
   fireOn(C.el.querySelector("svg"), "click", C.q("cell-1:p3"));
-  ok(JSON.stringify(sent) === '["p3"]' && JSON.stringify(last("vw74")) === '["p3"]',
+  ok(JSON.stringify(sent) === '["p3"]' && JSON.stringify(last("comp")) === '["p3"]',
     "clicking a composition mark sends its join, not its prefixed key (" + JSON.stringify(sent) + ")");
   C.inst._call("clearSelection");
   fireOn(C.el.querySelector("svg"), "click", C.q(line));
   ok(JSON.stringify(sent) === '["p1","p2","p3"]', "a selected line in a cell is sent as its rows' joins (" + JSON.stringify(sent) + ")");
   C.inst._call("clearSelection");
   // Shiny hears only the incoming keys this widget draws
-  s74.set(["p1", "p9", "legend:color:a"]);
-  ok(JSON.stringify(last("vw74")) === '["p1"]', "a linked selection reports only keys the widget draws (" + JSON.stringify(last("vw74")) + ")");
+  selComp.set(["p1", "p9", "legend:color:a"]);
+  ok(JSON.stringify(last("comp")) === '["p1"]', "a linked selection reports only keys the widget draws (" + JSON.stringify(last("comp")) + ")");
 
   // Outside a composition a mark's join stays internal (facet
   // default keys join their source row; a flow branch joins its edge): the
   // keys go out and come in as the marks' own keys, as before
   {
     const e = document.createElement("div");
-    e.id = "vw74f";
+    e.id = "compkeys";
     document.body.appendChild(e);
     const inst = widgetDef.factory(e, 100, 100);
     // flow branches in vellumplot's current ("<edge>\u0001flow") and next
@@ -352,14 +352,14 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
         x0: [2, 17, 32, 47, 62, 77], y0: [2, 2, 2, 2, 2, 2], x1: [8, 23, 38, 53, 68, 83], y1: [8, 8, 8, 8, 8, 8],
         join: ["1", "1", "2", "e1", null, "v1\u241ev2\u241e1"] },
       panels: [{ name: "panel-1-1", px0: 0, py0: 0, px1: 45, py1: 30 }, { name: "panel-1-2", px0: 45, py0: 0, px1: 90, py1: 30 }],
-      options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: "VW74f" }
+      options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: "compKeysCt" }
     });
     const qf = (k) => e.querySelector('[data-key="' + k + '"]');
-    const sf = new window.crosstalk.SelectionHandle("VW74f");
+    const sf = new window.crosstalk.SelectionHandle("compKeysCt");
     let got = null;
     sf.on("change", (ev) => { if (ev.sender !== sf) got = ev.value; });
     fireOn(e.querySelector("svg"), "click", qf("p1-1:l1:1"));
-    ok(JSON.stringify(got) === '["p1-1:l1:1"]' && JSON.stringify(last("vw74f")) === '["p1-1:l1:1"]',
+    ok(JSON.stringify(got) === '["p1-1:l1:1"]' && JSON.stringify(last("compkeys")) === '["p1-1:l1:1"]',
       "a faceted plot sends a mark's own key, not its join (" + JSON.stringify(got) + ")");
     inst._call("clearSelection");
     inst._call("select", ["1"]);
@@ -373,7 +373,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     ok(got && got.length === 1 && got[0] === "v1\u241ev2\u241e1\u241fflow",
       "a flow branch in vellumplot's next key format sends its own key too (" + JSON.stringify(got) + ")");
     inst._call("clearSelection");
-    const ff = new window.crosstalk.FilterHandle("VW74f");
+    const ff = new window.crosstalk.FilterHandle("compKeysCt");
     ff.set(["1", "e1", "v1\u241ev2\u241e1"]);
     ok(qf("p1-1:l1:1").classList.contains("vellumwidget-filtered") && qf("e1\u0001flow").classList.contains("vellumwidget-filtered") &&
        qf("v1\u241ev2\u241e1\u241fflow").classList.contains("vellumwidget-filtered") &&
@@ -384,29 +384,29 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
 
   // Two widgets on one bus group and one crosstalk group: a click in
   // A reaches B over both, and B applies and reports it once
-  const A = mountComp("vw76a", { crosstalk: "VW76", group: "vw76bus" });
-  const B = mountComp("vw76b", { crosstalk: "VW76", group: "vw76bus" });
+  const A = mountComp("dedupa", { crosstalk: "dedupCt", group: "dedupBus" });
+  const B = mountComp("dedupb", { crosstalk: "dedupCt", group: "dedupBus" });
   calls.length = 0;
   fireOn(A.el.querySelector("svg"), "click", A.q("cell-1:p2"));
-  const bSel = calls.filter((x) => x.id === "vw76b_selected");
+  const bSel = calls.filter((x) => x.id === "dedupb_selected");
   ok(bSel.length === 1 && JSON.stringify(bSel[0].v) === '["p2"]' && B.q("cell-2:p2").classList.contains("vellumwidget-selected"),
     "a peer on both the bus and crosstalk applies and reports a selection once (" + JSON.stringify(bSel) + ")");
   // a crosstalk sender that isn't a vellumwidget (no message id) is never taken for a duplicate
   calls.length = 0;
-  const other = new window.crosstalk.SelectionHandle("VW76");
+  const other = new window.crosstalk.SelectionHandle("dedupCt");
   other.set(["p3"]);
   other.set(["p1"]);
-  const bv = calls.filter((x) => x.id === "vw76b_selected").map((x) => x.v.join()).join("|");
+  const bv = calls.filter((x) => x.id === "dedupb_selected").map((x) => x.v.join()).join("|");
   ok(bv === "p3|p1", "selections from other crosstalk senders still apply (" + bv + ")");
 
   // In a composition the hover, click and brush inputs report a mark's
   // join (its data_id without the cell prefix), as _selected does; _click and
   // _brush also carry the element keys
   {
-    const H = mountComp("vw80", { brush: true, zoom: true });
+    const H = mountComp("compbrush", { brush: true, zoom: true });
     const svgH = H.el.querySelector("svg");
     svgH.getBoundingClientRect = () => ({ left: 0, top: 0, width: 90, height: 30, right: 90, bottom: 30 });
-    const lastOf = (ev) => { const c = calls.filter((x) => x.id === "vw80_" + ev); return c.length ? c[c.length - 1] : undefined; };
+    const lastOf = (ev) => { const c = calls.filter((x) => x.id === "compbrush_" + ev); return c.length ? c[c.length - 1] : undefined; };
     calls.length = 0;
     fireOn(svgH, "pointermove", H.q("cell-2:p3"));
     ok(lastOf("hover") && lastOf("hover").v === "p3", "_hover reports a composition mark's join (" + JSON.stringify(lastOf("hover") && lastOf("hover").v) + ")");
@@ -431,24 +431,24 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // A plot that is not a composition reports exactly as before
   {
     calls.length = 0;
-    const e = document.getElementById("vw74f");
+    const e = document.getElementById("compkeys");
     fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1-1:l1:1"]'));
-    const c = calls.filter((x) => x.id === "vw74f_click").pop();
+    const c = calls.filter((x) => x.id === "compkeys_click").pop();
     ok(c && JSON.stringify(c.v) === '{"key":"p1-1:l1:1"}', "a faceted plot's _click is {key} with its own key, no element (" + JSON.stringify(c && c.v) + ")");
     fireOn(e.querySelector("svg"), "pointermove", e.querySelector('[data-key="p1-1:l2:1"]'));
-    const h = calls.filter((x) => x.id === "vw74f_hover").pop();
+    const h = calls.filter((x) => x.id === "compkeys_hover").pop();
     ok(h && h.v === "p1-1:l2:1", "a faceted plot's _hover is its own key, not its join");
   }
 
   // A and B on the bus and crosstalk, C on the bus only, D on
   // crosstalk only, P a plain crosstalk handle
   {
-    const opt = (bus, ct) => Object.assign({}, bus ? { group: "vw81bus" } : {}, ct ? { crosstalk: "VW81" } : {});
-    const W = { a: mountComp("vw81a", opt(1, 1)), b: mountComp("vw81b", opt(1, 1)), c: mountComp("vw81c", opt(1, 0)), d: mountComp("vw81d", opt(0, 1)) };
-    const P = new window.crosstalk.SelectionHandle("VW81");
+    const opt = (bus, ct) => Object.assign({}, bus ? { group: "echobus" } : {}, ct ? { crosstalk: "echoCt" } : {});
+    const W = { a: mountComp("echoa", opt(1, 1)), b: mountComp("echob", opt(1, 1)), c: mountComp("echoc", opt(1, 0)), d: mountComp("echod", opt(0, 1)) };
+    const P = new window.crosstalk.SelectionHandle("echoCt");
     let heard = [];
     P.on("change", (ev) => { if (ev.sender !== P) heard.push(ev.value == null ? "null" : ev.value.join()); });
-    const report = () => ["a", "b", "c", "d"].map((w) => w + ":" + calls.filter((x) => x.id === "vw81" + w + "_selected").map((x) => x.v.join()).join("/")).join(" ");
+    const report = () => ["a", "b", "c", "d"].map((w) => w + ":" + calls.filter((x) => x.id === "echo" + w + "_selected").map((x) => x.v.join()).join("/")).join(" ");
     calls.length = 0;
     P.set(["p3"]);
     ok(report() === "a:p3 b:p3 c:p3 d:p3", "a plain crosstalk peer's selection reaches the bus-only widget, each widget applying it once (" + report() + ")");
@@ -477,11 +477,11 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // A clear stays a clear (null, not []) when relayed across crosstalk
   // groups X and Y bridged by a bus group
   {
-    const X = mountComp("vw81x", { group: "vw81bus2", crosstalk: "VW81X" });
-    const Y = mountComp("vw81y", { group: "vw81bus2", crosstalk: "VW81Y" });
-    const Z = mountComp("vw81z", { group: "vw81bus2" });
-    const PX = new window.crosstalk.SelectionHandle("VW81X");
-    const PY = new window.crosstalk.SelectionHandle("VW81Y");
+    const X = mountComp("echox", { group: "echobus2", crosstalk: "echoCtX" });
+    const Y = mountComp("echoy", { group: "echobus2", crosstalk: "echoCtY" });
+    const Z = mountComp("echoz", { group: "echobus2" });
+    const PX = new window.crosstalk.SelectionHandle("echoCtX");
+    const PY = new window.crosstalk.SelectionHandle("echoCtY");
     const got = [];
     PY.on("change", (ev) => { if (ev.sender !== PY) got.push(ev.value === undefined ? "undefined" : JSON.stringify(ev.value)); });
     PX.set(["p2"]);

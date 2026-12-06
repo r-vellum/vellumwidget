@@ -155,15 +155,15 @@ installCrosstalk();
   const area = Object.assign({}, L, { key: "A", mark: "polygon" });
   ok(JSON.stringify(T.dropPartialSeries([area], ["A"], inside)) === "[]", "an area (polygon series) is dropped too");
 
-  const el19 = document.createElement("div");
-  document.body.appendChild(el19);
-  const svg19 =
+  const elLine = document.createElement("div");
+  document.body.appendChild(elLine);
+  const svgLine =
     '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
     '<g data-vellum-panel="panel-1-1"><path data-key="L" d="M20 80 L380 20" stroke="#000" fill="none"/>' +
     '<path data-key="p1" d="M109 49h2v2z"/><path data-key="p2" d="M289 49h2v2z"/></g></svg>';
-  const i19 = widgetDef.factory(el19, 400, 100);
-  i19.renderValue({
-    svg: svg19,
+  const iLine = widgetDef.factory(elLine, 400, 100);
+  iLine.renderValue({
+    svg: svgLine,
     elements: [L, P1, { key: "p2", mark: "point", x0: 289, y0: 49, x1: 291, y1: 51, ix: 75, iy: 25 }],
     panels: {
       name: "panel-1-1", px0: 20, py0: 10, px1: 380, py1: 90,
@@ -173,14 +173,14 @@ installCrosstalk();
     interactions: { selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: ["x"] }] },
     options: { hover: true, select: true, brush: true, selectMode: "multiple", axisZoom: false }
   });
-  const q = (k) => el19.querySelector('[data-key="' + k + '"]');
-  const res = i19._test.brushInterval({ x0: 92, y0: 20, x1: 200, y1: 80 }); // data 20..50
+  const q = (k) => elLine.querySelector('[data-key="' + k + '"]');
+  const res = iLine._test.brushInterval({ x0: 92, y0: 20, x1: 200, y1: 80 }); // data 20..50
   ok(res && res.keys.indexOf("L") >= 0 && res.keys.indexOf("p1") >= 0,
     "the partly brushed line is still a member of the interval");
   ok(!q("L").classList.contains("vellumwidget-selected"), "the partly brushed line is not restyled as selected");
   ok(q("p1").classList.contains("vellumwidget-selected") && !q("p2").classList.contains("vellumwidget-selected"),
     "points keep today's selection under the brush");
-  i19._test.brushInterval({ x0: 15, y0: 20, x1: 385, y1: 80 }); // the whole range
+  iLine._test.brushInterval({ x0: 15, y0: 20, x1: 385, y1: 80 }); // the whole range
   ok(q("L").classList.contains("vellumwidget-selected"), "a brush covering the whole line still selects it");
 }
 

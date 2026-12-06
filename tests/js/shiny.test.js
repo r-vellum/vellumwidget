@@ -85,7 +85,7 @@ function mountShiny(id, calls) {
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
   const e = document.createElement("div");
-  e.id = "vw82";
+  e.id = "brushkeys";
   document.body.appendChild(e);
   const inst = widgetDef.factory(e, 60, 30);
   inst.renderValue({
@@ -106,7 +106,7 @@ function mountShiny(id, calls) {
   firePointer(svgB, "pointerdown", 1, 0, 0);
   firePointer(svgB, "pointermove", 1, 59, 20, true);
   firePointer(svgB, "pointerup", 1, 59, 20, true);
-  const br = calls.filter((c) => c.id === "vw82_brush").pop();
+  const br = calls.filter((c) => c.id === "brushkeys_brush").pop();
   ok(br && JSON.stringify(br.v.keys) === '["r1","r4","p1"]',
     "_brush keys are shown keys, without legend swatches (" + JSON.stringify(br && br.v.keys) + ")");
   HTMLWidgets.shinyMode = false;
@@ -115,11 +115,11 @@ function mountShiny(id, calls) {
 
 // ============ a lone plot hosting a mark-plot is not a composition ============
 {
-  const calls91 = [];
-  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls91.push({ id: iid, v: v }) };
+  const callsHost = [];
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => callsHost.push({ id: iid, v: v }) };
   HTMLWidgets.shinyMode = true;
   const e = document.createElement("div");
-  e.id = "vw91";
+  e.id = "lonehost";
   document.body.appendChild(e);
   const inst = widgetDef.factory(e, 100, 100);
   inst.renderValue({
@@ -135,13 +135,13 @@ function mountShiny(id, calls) {
   });
   ok(inst._test && inst._test.ws ? inst._test.ws.composition === false : true, "a mark-<m> cell does not make a composition");
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="mark-1:q1"]'));
-  const c = calls91.filter((x) => x.id === "vw91_click").pop();
+  const c = callsHost.filter((x) => x.id === "lonehost_click").pop();
   ok(c && JSON.stringify(c.v) === '{"key":"q1"}',
     "a lone host plot's _click is {key} with the data_id, no element (" + JSON.stringify(c && c.v) + ")");
-  const s = calls91.filter((x) => x.id === "vw91_selected").pop();
+  const s = callsHost.filter((x) => x.id === "lonehost_selected").pop();
   ok(s && JSON.stringify(s.v) === '["q1"]', "a lone host plot's _selected carries the data_id (" + JSON.stringify(s && s.v) + ")");
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="p1"]'));
-  const c2 = calls91.filter((x) => x.id === "vw91_click").pop();
+  const c2 = callsHost.filter((x) => x.id === "lonehost_click").pop();
   ok(c2 && JSON.stringify(c2.v) === '{"key":"p1"}', "the host's own mark reports its key, no element");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;

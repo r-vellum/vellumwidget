@@ -160,7 +160,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
     "bind = scales: resetting the zoom empties the selection and unbinds the detail");
   // Under multi-panel axis zoom a band across both cells is drawn once
   // per panel (each through its own transform), and a band in one cell once.
-  const iX = mountOD("vw83az", {
+  const iX = mountOD("facetzoom", {
     selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }],
     conditions: [], filters: []
   });
@@ -202,14 +202,14 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   // A real lasso across both (zoomed) cells: its `panels` go through each
   // cell's own transform, from the lasso's bounds in the base frame.
   iX._test.setMode("lasso");
-  const svgX = document.getElementById("vw83az").querySelector("svg");
-  delete captured["vw83az_brush"];
+  const svgX = document.getElementById("facetzoom").querySelector("svg");
+  delete captured["facetzoom_brush"];
   firePointer(svgX, "pointerdown", 1, 100, 20);
   firePointer(svgX, "pointermove", 1, 300, 20, true);
   firePointer(svgX, "pointermove", 1, 300, 80, true);
   firePointer(svgX, "pointermove", 1, 100, 80, true);
   firePointer(svgX, "pointerup", 1, 100, 80, true);
-  const lz = captured["vw83az_brush"];
+  const lz = captured["facetzoom_brush"];
   const e2p = [dataAt("cell-2-panel-1-1", 220, 220), dataAt("cell-2-panel-1-1", 220, 300)];
   ok(lz && lz.lasso === true && lz.panels && lz.panels.length === 2 &&
     near(lz.panels[0].x0d, e1p[0]) && near(lz.panels[0].x1d, e1p[1]) &&

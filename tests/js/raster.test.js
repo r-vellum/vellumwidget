@@ -13,9 +13,9 @@ installCrosstalk();
   inst.renderValue({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"><image width="120" height="20" href="data:,"/></svg>',
     elements: { key: ["k0", "k1", "k2"], x0: [0, 10, 20], y0: [0, 0, 0], x1: [4, 14, 24], y1: [4, 4, 4] },
-    options: { hover: true, select: true, nearest: true, raster: true, selectMode: "multiple", crosstalk: "VW71" }
+    options: { hover: true, select: true, nearest: true, raster: true, selectMode: "multiple", crosstalk: "rasterNoList" }
   });
-  new window.crosstalk.FilterHandle("VW71").set(["k0"]);
+  new window.crosstalk.FilterHandle("rasterNoList").set(["k0"]);
   ok(inst._test.rasterMode() && inst._test.displayListSize() === 0, "setup: raster mode, no display list");
   ok(!inst._test.inert("k1") && !inst._test.inert("k2"),
     "a crosstalk filter leaves the (still drawn) marks pickable, as filter_by() does");

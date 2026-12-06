@@ -166,17 +166,17 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     "interval: a brush in the gap selects nothing and carries no range");
   // A brush wholly in the gap clears: no active (empty) selection, no
   // band, and `_brush` turns NULL
-  const calls86 = [];
-  elF.id = "vw86";
-  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls86.push({ id: iid, v: v }) };
+  const callsGap = [];
+  elF.id = "facetgap";
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => callsGap.push({ id: iid, v: v }) };
   HTMLWidgets.shinyMode = true;
   iF._test.brushInterval({ x0: 50, y0: 50, x1: 100, y1: 150 });
-  calls86.length = 0;
+  callsGap.length = 0;
   const r0b = iF._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
   ok(r0b && r0b.cleared === true && Object.keys(iF._test.intervals()).length === 0 &&
     iF._test.intervalBands().length === 0 && iF._test.selectedKeys().length === 0,
     "a brush in the gap clears the selection and draws no band (" + JSON.stringify(iF._test.intervals()) + ")");
-  const nb = calls86.filter((c) => c.id === "vw86_brush");
+  const nb = callsGap.filter((c) => c.id === "facetgap_brush");
   ok(nb.length === 1 && nb[0].v === null, "a gap brush sets _brush to NULL (" + JSON.stringify(nb) + ")");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;

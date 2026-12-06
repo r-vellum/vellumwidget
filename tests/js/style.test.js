@@ -47,10 +47,10 @@ ok(!elP.classList.contains("vellumwidget-hc-all"), "per-element: no widget-wide 
 
 // ===================== a scene-sized widget follows the svg's height =====================
 {
-  const svg69 = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300"><path data-key="k" d="M1 1h5v5z"/></svg>';
-  const fit = mount({ svg: svg69, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
+  const svgWide = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300"><path data-key="k" d="M1 1h5v5z"/></svg>';
+  const fit = mount({ svg: svgWide, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
   ok(fit.classList.contains("vellumwidget-fit"), "fitHeight tags the root vellumwidget-fit");
-  const fixed = mount({ svg: svg69, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: {} });
+  const fixed = mount({ svg: svgWide, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: {} });
   ok(!fixed.classList.contains("vellumwidget-fit"), "an explicit height (no fitHeight) keeps the stamped height");
   const css = document.getElementById("vellumwidget-style");
   ok(css && /\.vellumwidget-root\.vellumwidget-fit\s*\{\s*height:\s*auto\s*!important/.test(css.textContent),
@@ -58,13 +58,13 @@ ok(!elP.classList.contains("vellumwidget-hc-all"), "per-element: no widget-wide 
   // A static widget on a Shiny page (or in a shiny Rmd) still fits; only a real
   // Shiny output keeps its own height.
   window.HTMLWidgets.shinyMode = true;
-  const st = mount({ svg: svg69, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
+  const st = mount({ svg: svgWide, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
   ok(st.classList.contains("vellumwidget-fit"), "a static widget on a Shiny page still fits");
   for (const cls of ["html-widget-output", "shiny-bound-output"]) {
     const e = document.createElement("div");
     e.className = cls;
     document.body.appendChild(e);
-    widgetDef.factory(e, 100, 100).renderValue({ svg: svg69, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
+    widgetDef.factory(e, 100, 100).renderValue({ svg: svgWide, elements: [{ key: "k", x0: 1, y0: 1, x1: 6, y1: 6 }], options: { fitHeight: true } });
     ok(!e.classList.contains("vellumwidget-fit"), "a Shiny output (" + cls + ") keeps its own height");
   }
   delete window.HTMLWidgets.shinyMode;
