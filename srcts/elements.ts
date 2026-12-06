@@ -1,7 +1,7 @@
 // Payload normalisation: the R side ships columnar element / panel tables that
 // htmlwidgets may auto-unbox; these turn them into plain per-element records.
 
-import type { ColumnElements, ElemMeta, PanelInfo } from "./types";
+import type { ColumnElements, ElemMeta, PanelInfo, PanelRect, PanelRectColumns } from "./types";
 
 // Read a payload column as an array: htmlwidgets auto-unboxes a length-1 vector to
 // a scalar, so wrap those back into a one-element array; `null`/absent -> `[]`.
@@ -458,4 +458,16 @@ export function normalizeElements(raw: ElemMeta[] | ColumnElements | null | unde
 export function normalizePanels(raw: PanelInfo[] | PanelInfo | null | undefined): PanelInfo[] {
   if (raw == null) return [];
   return Array.isArray(raw) ? raw : [raw];
+}
+
+// The panel rects payload (columns) as rows; absent -> [].
+export function normalizePanelRects(raw: PanelRectColumns | null | undefined): PanelRect[] {
+  if (raw == null) return [];
+  const name = asColumn(raw.name), px0 = asColumn(raw.px0), py0 = asColumn(raw.py0), px1 = asColumn(raw.px1), py1 = asColumn(raw.py1);
+  const out: PanelRect[] = [];
+  for (let i = 0; i < name.length; i++) {
+    const r = { name: String(name[i]), px0: Number(px0[i]), py0: Number(py0[i]), px1: Number(px1[i]), py1: Number(py1[i]) };
+    if (isFinite(r.px0) && isFinite(r.py0) && r.px1 > r.px0 && r.py1 > r.py0) out.push(r);
+  }
+  return out;
 }

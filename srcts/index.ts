@@ -48,7 +48,7 @@ import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
 import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
-import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
+import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
@@ -345,6 +345,7 @@ registerProxyHandler();
   dataToNative,
   logTicks,
   fmtRNum,
+  fmtSci,
   strftimeUTC,
   timeTicks,
   detectTimeFormat,

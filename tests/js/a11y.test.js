@@ -11,7 +11,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
   const e = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
-      '<g data-vellum-id="layer-1-rect-g1"><path data-key="p1-1:l1:1" d="M1 1h9v9z"/></g>' +
+      '<g data-vellum-id="layer-1-bar-g1"><path data-key="p1-1:l1:1" d="M1 1h9v9z"/></g>' +
       '<g data-vellum-id="layer-2-text-g2"><text data-key="p1-1:l2:1" x="5" y="5">42</text></g>' +
       '<g data-vellum-id="layer-3-label-g3"><path data-key="p1-1:l3:1" d="M20 1h9v9z"/><path data-key="p1-1:l3:2" d="M40 1h9v9z"/></g>' +
       '<g data-vellum-id="layer-3-label-g4"><text x="4" y="5" transform="matrix(1 0 0 1 20 0)">b</text>' +
@@ -43,7 +43,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
   const e = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
-      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-rect-g1">' +
+      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-bar-g1">' +
       '<path data-key="p1-1:l1:1" d="M10 50h20v50h-20z"/><path data-key="p1-1:l1:2" d="M60 0h20v100h-20z"/></g>' +
       '<g data-vellum-id="layer-2-point-g2"><circle data-key="p1-1:l2:1" cx="20" cy="50" r="2"/>' +
       '<circle data-key="p1-1:l2:2" cx="70" cy="40" r="2"/></g></g></svg>',
@@ -70,6 +70,41 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
   ok(!flat.some((t) => /p1-1:l\d+:\d+/.test(t)), "no data-table cell shows a made-up key (" + JSON.stringify(rows) + ")");
   ok(JSON.stringify(rows[4]) === JSON.stringify(["point 2, x b, y 6", "Beta"]),
     "a mark with a tooltip is listed by its data, described by its tooltip (" + JSON.stringify(rows[4]) + ")");
+}
+
+// A rect is named by the plot mark that drew it (a heatmap's tiles are no
+// bars), and marks of a kind two layers share name their layer too; a
+// legend series reads as the aesthetic its tag names ("color" or "fill").
+{
+  const e = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
+      '<g data-vellum-panel="panel-1-1"><g data-vellum-id="layer-1-tile-g1">' +
+      '<path data-key="p1-1:l1:1" d="M0 50h50v50h-50z"/></g>' +
+      '<g data-vellum-id="layer-2-rect-g1"><path data-key="p1-1:l2:1" d="M50 0h50v50h-50z"/></g>' +
+      '<g data-vellum-id="layer-3-point-g1"><circle data-key="p1-1:l3:1" cx="25" cy="75" r="2"/></g>' +
+      '<g data-vellum-id="layer-4-point-g1"><circle data-key="p1-1:l4:1" cx="75" cy="25" r="2"/></g>' +
+      '<g data-vellum-id="layer-5-line-g1"><path data-key="p1-1:l5:1" d="M0 0L100 100"/></g></g></svg>',
+    elements: [
+      { key: "p1-1:l1:1", mark: "rect", x0: 0, y0: 50, x1: 50, y1: 100, legend: "fill:u" },
+      { key: "p1-1:l2:1", mark: "rect", x0: 50, y0: 0, x1: 100, y1: 50, legend: "color:v" },
+      { key: "p1-1:l3:1", mark: "point", x0: 23, y0: 73, x1: 27, y1: 77 },
+      { key: "p1-1:l4:1", mark: "point", x0: 73, y0: 23, x1: 77, y1: 27 },
+      { key: "p1-1:l5:1", mark: "line", x0: 0, y0: 0, x1: 100, y1: 100 }
+    ],
+    panels: [{
+      name: "panel-1-1", px0: 0, py0: 0, px1: 100, py1: 100,
+      x: { type: "discrete", transform: "identity", aes: "x", data_lo: 0.5, data_hi: 2.5, native_lo: 0.5, native_hi: 2.5, levels: ["a", "b"] },
+      y: { type: "discrete", transform: "identity", aes: "y", data_lo: 0.5, data_hi: 2.5, native_lo: 0.5, native_hi: 2.5, levels: ["p", "q"] }
+    }],
+    options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
+  });
+  const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
+  ok(name("p1-1:l1:1") === "tile 1, x a, y p, fill u", "a heatmap tile is named a tile, its fill series 'fill' (" + name("p1-1:l1:1") + ")");
+  ok(name("p1-1:l2:1") === "rect 1, x b, y q, color v", "a mark_rect() rect is a rect, a colour series 'color' (" + name("p1-1:l2:1") + ")");
+  ok(name("p1-1:l3:1") === "point 1, layer 3, x a, y p" && name("p1-1:l4:1") === "point 1, layer 4, x b, y q",
+    "points of two layers name their layer (" + name("p1-1:l3:1") + " / " + name("p1-1:l4:1") + ")");
+  ok(/^line 1(,|$)/.test(name("p1-1:l5:1")), "a kind only one layer has names no layer (" + name("p1-1:l5:1") + ")");
 }
 
 // On a log axis a small value keeps its digits (a step from

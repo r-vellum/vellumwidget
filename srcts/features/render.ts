@@ -1,7 +1,7 @@
 // Rendering: per-render styling, event wiring, and the htmlwidgets
 // renderValue / resize entry points.
 
-import { asColumn, normalizeElements, normalizePanels } from "../elements";
+import { asColumn, normalizeElements, normalizePanelRects, normalizePanels } from "../elements";
 import { attachRuns, decodeDisplayList, fillBboxes } from "../dlist";
 import { isScalesBound } from "./bindScales";
 import { runSvgsOf } from "./runStyle";
@@ -292,6 +292,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.runSvg = null;
     if (ws.dl) fillBboxes(ws.elements, ws.dl);
     ws.panels = normalizePanels(x.panels);
+    ws.panelRects = normalizePanelRects(x.panelRects);
     ws.colorbar = x.colorbar || null;
     ws.interactions = x.interactions || null;
     ws.provenance = x.provenance || null;

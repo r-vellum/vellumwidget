@@ -538,10 +538,10 @@ export function axisZoomFeature(
   // The zoomed panel an axis group with no labels belongs to, by its path
   // segments' extent: an x group lies under (or over) a panel, along its
   // x-extent; a y group beside one, along its y-extent. The nearest panel of
-  // all, a skipped one included (its rect read off its pan group's background
-  // when the scene model does not describe it), so a skipped panel's axis is
-  // never taken for a zoomed one's; null when that is not a zoomed panel (or
-  // no panel is beside the group).
+  // all, a skipped pannable one included (its rect from the payload's panel
+  // rects, which hold every panel of the scene model, so a blank panel
+  // background loses none), so a skipped panel's axis is never taken for a zoomed one's;
+  // null when that is not a zoomed panel (or no panel is beside the group).
   function geometryPanel(group: Element, isX: boolean): AzPanel | null {
     const paths = group.querySelectorAll("path");
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -560,11 +560,14 @@ export function axisZoomFeature(
     for (let i = 0; i < ws.azPanels.length; i++) rects.push({ a: ws.azPanels[i], r: ws.azPanels[i].p });
     const zoomed: Record<string, boolean> = {};
     for (let i = 0; i < ws.azPanels.length; i++) zoomed[ws.azPanels[i].p.name] = true;
-    const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");
-    for (let i = 0; i < pans.length; i++) {
-      if (zoomed[pans[i].getAttribute("data-vellum-pan") || ""]) continue;
-      const r = backgroundRect(pans[i]);
-      if (r) rects.push({ a: null, r: r });
+    // (only panels that pan: a strip or the plot background is no panel an
+    // axis belongs to)
+    const pans: Record<string, boolean> = {};
+    const pg = ws.svgEl.querySelectorAll("[data-vellum-pan]");
+    for (let i = 0; i < pg.length; i++) pans[pg[i].getAttribute("data-vellum-pan") || ""] = true;
+    for (let i = 0; i < ws.panelRects.length; i++) {
+      const r = ws.panelRects[i];
+      if (pans[r.name] && !zoomed[r.name]) rects.push({ a: null, r: r });
     }
     let best: AzPanel | null = null, bestD = Infinity;
     for (let i = 0; i < rects.length; i++) {
@@ -580,28 +583,6 @@ export function axisZoomFeature(
       if (d < bestD) { bestD = d; best = rects[i].a; }
     }
     return best;
-  }
-
-  // The rect a pan group's first child (vellumplot's panel background, an
-  // absolute "M x y L ..." path or a rect) covers, or null.
-  function backgroundRect(pan: Element): { px0: number; py0: number; px1: number; py1: number } | null {
-    const c = pan.firstElementChild;
-    if (!c) return null;
-    if (c.tagName.toLowerCase() === "rect") {
-      const x = +(c.getAttribute("x") || 0), y = +(c.getAttribute("y") || 0);
-      const w = +(c.getAttribute("width") || NaN), h = +(c.getAttribute("height") || NaN);
-      return isFinite(w) && isFinite(h) ? { px0: x, py0: y, px1: x + w, py1: y + h } : null;
-    }
-    const d = c.getAttribute("d") || "";
-    if (!/^\s*M[-\d.eE\sL,]*Z?\s*$/.test(d)) return null;
-    const v = (d.match(/[-\d.eE]+/g) || []).map(Number);
-    if (v.length < 4 || v.length % 2) return null;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < v.length; i += 2) {
-      x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]);
-      y0 = Math.min(y0, v[i + 1]); y1 = Math.max(y1, v[i + 1]);
-    }
-    return x1 > x0 && y1 > y0 ? { px0: x0, py0: y0, px1: x1, py1: y1 } : null;
   }
 
   // Pair each static y-axis title (axis-title-y / axis-title-y2) with the y

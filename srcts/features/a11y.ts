@@ -41,23 +41,68 @@ export function a11yFeature(
 
   // Words for the scene's mark kinds.
   const MARK_WORDS: Record<string, string> = {
-    rect: "bar", point: "point", circle: "point", line: "line", path: "line",
+    rect: "rect", point: "point", circle: "point", line: "line", path: "line",
     polygon: "area", segment: "segment", text: "text", roundrect: "label",
     sector: "sector", hexagon: "hexagon", raster: "image"
   };
+  // A scene rect is a bar, a tile or a box by the plot mark that drew it,
+  // which vellumplot names in its layer group ("layer-2-tile-g1"): a
+  // heatmap's cells are no bars.
+  const RECT_WORDS: Record<string, string> = {
+    bar: "bar", tile: "tile", raster: "tile",
+    boxplot: "box", crossbar: "box"
+  };
+
+  // The plot mark of the layer a key's node is drawn in, or "".
+  function layerMark(k: string): string {
+    const nodes = ws.nodesByKey[k];
+    const g = nodes && nodes.length ? nodes[0].closest("[data-vellum-id]") : null;
+    const m = /^layer-\d+-([a-z_]+?)(?:-g\d+)?$/.exec(g ? g.getAttribute("data-vellum-id") || "" : "");
+    return m ? m[1] : "";
+  }
+
+  function markWord(k: string): string {
+    const m = ws.meta[k];
+    if (!m || !m.mark) return "mark";
+    if (m.mark === "rect") return RECT_WORDS[layerMark(k)] || "rect";
+    return MARK_WORDS[m.mark] || m.mark;
+  }
+
+  // The kinds two or more layers share ("point" for points over points):
+  // their marks name their layer too, or both would read "point 1".
+  let repeated: Record<string, boolean> | null = null;
+  function repeatedKinds(): Record<string, boolean> {
+    if (repeated) return repeated;
+    const layers: Record<string, Record<string, boolean>> = {};
+    const out: Record<string, boolean> = {};
+    for (let i = 0; i < ws.elements.length; i++) {
+      const k = ws.elements[i].key;
+      const l = /:l(\d+):\d+$/.exec(shownKey(k));
+      if (!l || !isAutoKey(shownKey(k))) continue;
+      const w = markWord(k);
+      const seen = layers[w] || (layers[w] = {});
+      seen[l[1]] = true;
+      if (Object.keys(seen).length > 1) out[w] = true;
+    }
+    repeated = out;
+    return out;
+  }
 
   // "bar 2, x b, y 0 to 5, fill v": the mark kind and its row in the layer
-  // (from the key), then its place on each axis of its panel (a discrete
+  // (from the key; "point 2, layer 3" when another layer has points too),
+  // then its place on each axis of its panel (a discrete
   // axis's level at its centre; a glyph's value at its centre; any other
-  // mark's span), then its legend series. Positions are read back from the
+  // mark's span), then its legend series ("color v" or "fill v", as the
+  // legend names its aesthetic). Positions are read back from the
   // mark's box through the panel scale, so they are as exact as the drawing.
   let nameCache: Record<string, string> = {};
   function autoName(k: string): string {
     if (k in nameCache) return nameCache[k];
     const m = ws.meta[k];
-    const row = /:l\d+:(\d+)$/.exec(shownKey(k));
-    const kind = m && m.mark ? MARK_WORDS[m.mark] || m.mark : "mark";
-    const parts: string[] = [kind + (row ? " " + row[1] : "")];
+    const row = /:l(\d+):(\d+)$/.exec(shownKey(k));
+    const kind = markWord(k);
+    const parts: string[] = [kind + (row ? " " + row[2] : "")];
+    if (row && repeatedKinds()[kind]) parts.push("layer " + row[1]);
     if (m && hasBbox(m)) {
       const p = ws.fx.elemPanelInfo(m);
       if (p) {
@@ -324,6 +369,7 @@ export function a11yFeature(
     textCache = {};
     boxTexts = null;
     nameCache = {};
+    repeated = null;
     if (!ws.opts.a11y || !ws.svgEl) {
       buildDataTable(); // (a no-op when a11y is off — also clears a stale table)
       return;

@@ -269,6 +269,13 @@ export interface ColumnElements {
   row_joins?: unknown; // the same encoding, the rows' joins
 }
 
+// Every panel of the scene model with its device-px rect (`.vellumwidget_panel_rects()`),
+// described or not: a panel axis zoom skips is found by it, whatever it draws.
+export interface PanelRect { name: string; px0: number; py0: number; px1: number; py1: number; }
+export interface PanelRectColumns {
+  name: string[] | string; px0: number[] | number; py0: number[] | number; px1: number[] | number; py1: number[] | number;
+}
+
 // Per-axis scale descriptor (from vellumplot's `scales` panel meta): the data and
 // native (transformed, expanded) domains + the transform, enough to invert a
 // device pixel back to a data value. See `.vellumwidget_panels()` on the R side.
@@ -309,6 +316,7 @@ export interface Payload {
   elements: ElemMeta[] | ColumnElements;
   geometry?: GeometryPayload; // true vertices per keyed element, for exact picking
   panels?: PanelInfo[] | PanelInfo; // cartesian data panels (htmlwidgets may unbox a length-1 list)
+  panelRects?: PanelRectColumns | null; // every panel's device-px rect, as columns
   colorbar?: ColorbarInfo; // interactive continuous-colour colorbar (optional)
   marks?: MarksLayer; // split-render mark layer (raster mode)
   displayList?: DLPayload; // marks-only display list (raster mode)

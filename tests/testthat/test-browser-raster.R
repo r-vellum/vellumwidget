@@ -167,7 +167,10 @@ test_that("with many marks in view the exact redraw waits for the zoom to settle
   skip_browser()
   skip_if_no_display_list()
   set.seed(5)
-  n <- 80000L
+  # (enough that about half of them, what the zoom below leaves in view,
+  # stays well above the live-draw limit of 50k whatever the fonts make of
+  # the panel's size)
+  n <- 120000L
   df <- data.frame(x = runif(n), y = runif(n), id = seq_len(n))
   # the 2D canvas path (WebGL draws these live)
   w <- vellumplot::vplot(df) |>
@@ -176,7 +179,7 @@ test_that("with many marks in view the exact redraw waits for the zoom to settle
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
-  # a shallow zoom keeps ~70k marks in view: the image stands in at first ...
+  # a shallow zoom keeps ~60k marks in view: the image stands in at first ...
   st <- ev(sprintf(
     "(function(){ HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f});
       return getComputedStyle(document.querySelector('.vellumwidget-canvas')).display; })()",

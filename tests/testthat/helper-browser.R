@@ -1,11 +1,14 @@
 # Helpers for the real-browser checks (test-browser-*.R), which run headless
 # Chrome through chromote. They catch what jsdom cannot: paint order and
-# layout. Local only -- skipped on CRAN, on CI, and wherever chromote or a
-# Chrome binary is missing.
+# layout. Skipped on CRAN, wherever chromote or a Chrome binary is missing,
+# and on CI except in the browser-tests job, which sets
+# VELLUMWIDGET_BROWSER_TESTS=true (R CMD check's job stays fast).
 
 skip_browser <- function() {
   skip_on_cran()
-  skip_on_ci()
+  if (!identical(Sys.getenv("VELLUMWIDGET_BROWSER_TESTS"), "true")) {
+    skip_on_ci()
+  }
   skip_if_not_installed("chromote")
   skip_if_not_installed("png")
   skip_if_not_installed("vellumplot")

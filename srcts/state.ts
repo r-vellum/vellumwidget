@@ -8,7 +8,7 @@ import type { Geom, GeometryPayload } from "./geometry";
 import type { CrosstalkHandle, ViewFraction } from "./linking";
 import type { IntervalRange } from "./scales";
 import type { Pt } from "./spatial";
-import type { AzPanel, Bbox, ColorbarInfo, CondLook, ElemMeta, InteractionSpec, MarkColors, Options, PanelInfo, Payload, Provenance, ViewBox } from "./types";
+import type { AzPanel, Bbox, ColorbarInfo, CondLook, ElemMeta, InteractionSpec, MarkColors, Options, PanelInfo, PanelRect, Payload, Provenance, ViewBox } from "./types";
 import type { PanTransform } from "./viewbox";
 import type { RunPatch, RunSplit } from "./features/runStyle";
 
@@ -107,6 +107,7 @@ export interface WidgetState {
   emptySwatchSet: Record<string, boolean>; // legend swatches whose whole series a cross-filter hides: dimmed and inert
   elements: ElemMeta[];
   panels: PanelInfo[]; // cartesian data panels with scale descriptors (data-space mapping)
+  panelRects: PanelRect[]; // every panel's device-px rect, described or not
   selected: Record<string, boolean>;
   selRev: number; // bumped whenever the selection is re-applied (the raise order is cached by it)
   nodesByKey: Record<string, Element[]>; // key -> SVG nodes (built once per render)
@@ -472,6 +473,7 @@ export function createState(el: HTMLElement): WidgetState {
     emptySwatchSet: {},
     elements: [],
     panels: [],
+    panelRects: [],
     selected: {},
     selRev: 0,
     nodesByKey: {},

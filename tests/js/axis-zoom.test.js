@@ -44,7 +44,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">25</text></g>' +
     '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
-  function mountAZ(opts, svgStr, panels) {
+  function mountAZ(opts, svgStr, panels, panelRects) {
     const e = document.createElement("div");
     document.body.appendChild(e);
     const i = widgetDef.factory(e, 200, 100);
@@ -52,6 +52,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       svg: svgStr || linSvg,
       elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
       panels: panels === undefined ? linPanels : panels,
+      panelRects: panelRects,
       options: Object.assign({ hover: true, select: true, zoom: true, selectMode: "multiple" }, opts)
     });
     return { el: e, inst: i };
@@ -201,27 +202,31 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "axis_zoom: a described panel with no pannable group is skipped");
   // In a partial zoom, an axis group whose labels all thinned away
   // (no text, only tick marks) is matched to its panel by geometry and hidden
-  // with the zoomed panel's axes; the skipped panel's keeps its marks.
-  {
+  // with the zoomed panel's axes; the skipped panel's keeps its marks. The
+  // skipped panel's rect comes from the payload, so a blank panel
+  // background (no rect drawn) changes nothing.
+  for (const bg of ['<path d="M220 10 L380 10 L380 90 L220 90 Z" fill="#ebebeb"/>', ""]) {
+    const what = bg ? "" : " (blank panel background)";
     const thinSvg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
       '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)"><g data-vellum-pan="panel-1-1">' +
       '<path data-key="a" d="M100 50h2v2z"/></g></g>' +
       '<g data-vellum-panel="panel-1-2" clip-path="url(#c1)"><g data-vellum-pan="panel-1-2">' +
-      '<path d="M220 10 L380 10 L380 90 L220 90 Z" fill="#ebebeb"/><path d="M300 50h2v2z"/></g></g>' +
+      bg + '<path d="M300 50h2v2z"/></g></g>' +
       '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
       '<g data-vellum-panel="axis-y-1"><path class="thin-y" d="M16 30 L20 30 M16 60 L20 60" stroke="#333333"/></g>' +
       '<g data-vellum-panel="axis-y-1-3"><path class="other-y" d="M216 30 L220 30 M216 60 L220 60" stroke="#333333"/></g>' +
       '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
-    const thin = mountAZ({ axisZoom: true }, thinSvg, [linPanels]);
+    const rects = { name: ["panel-1-1", "panel-1-2"], px0: [20, 220], py0: [10, 10], px1: [180, 380], py1: [90, 90] };
+    const thin = mountAZ({ axisZoom: true }, thinSvg, [linPanels], rects);
     ok(thin.inst._test.axisZoomActive() === true && thin.inst._test.panTransforms().length === 1,
-      "the described panel zooms, the undescribed one is skipped");
+      "the described panel zooms, the undescribed one is skipped" + what);
     const ty = thin.el.querySelector(".thin-y").parentNode;
     const oy = thin.el.querySelector(".other-y").parentNode;
     ok(ty.style.display === "none",
-      "a label-less axis group beside the zoomed panel is hidden with its axes");
+      "a label-less axis group beside the zoomed panel is hidden with its axes" + what);
     ok(oy.style.display !== "none",
-      "the skipped panel's label-less axis group stays");
+      "the skipped panel's label-less axis group stays" + what);
   }
   // a scene with no pan group (older upstream) also declines.
   const noPanSvg = linSvg.replace('<g data-vellum-pan="panel-1-1">', "").replace("</g></g>", "</g>");

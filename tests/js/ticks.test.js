@@ -95,12 +95,63 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(k && Math.abs(k.mult - 0.001) < 1e-12, "a power-of-ten scale ('2k') is still read");
   const half = T.labelFormat(axb([0.5, 1, 1.5], ["1.1", "2.2", "3.3"]));
   ok(half && Math.abs(half.mult - 2.2) < 1e-12, "labels with decimals still pin x 2.2");
+  // A half-step multiplier every break writes exactly is read from
+  // whole-number labels large enough to pin it, so the axis re-ticks
+  // instead of keeping its breaks
+  const x25 = axb([20, 40, 60, 80], ["50", "100", "150", "200"]);
+  ok(T.labelFormat(x25) && T.labelFormat(x25).mult === 2.5, "x 2.5 on whole-number labels is read");
+  const z25 = lab(x25, 41, 59);
+  ok(same(z25, ["110", "120", "130", "140"]), "and re-ticks between its breaks, on steps of its labels (" + z25 + ")");
+  ok(T.axisTicks(x25, 41, 59, 5).every((t) => Math.abs(t.n * 2.5 - Number(t.label)) < 1e-9), "each at the break its label names");
+  const x05 = T.labelFormat(axb([200, 400, 600], ["100", "200", "300"]));
+  ok(x05 && x05.mult === 0.5, "x 0.5 on whole-number labels is read");
+  ok(T.labelFormat(axb([1, 3, 5], ["2", "8", "12"])) === null, "a half step the breaks only round to is not");
+  ok(T.labelFormat(axb([2, 4, 6], ["5", "10", "15"])) === null, "round(x * 2.54) on 2, 4, 6 is not read as x 2.5");
+  ok(T.labelFormat(axb([0, 4, 8], ["0", "1", "2"])) === null, "round(x * 0.3048) on 0, 4, 8 is not read as x 0.25");
+  ok(T.labelFormat(axb([20, 40, 60, 80], ["55", "110", "165", "220"])) === null, "x 2.75 (no half step) is not read");
+  // label_bytes(): a unit per value, whole units -- never a fixed " B" suffix
+  const by = axb(B, ["50 B", "75 B", "100 B", "125 B", "150 B"]);
+  ok(T.labelFormat(by) === null, "'50 B' is not read as a ' B' suffix");
+  ok(lab(by, 101, 102).every((l) => l === ""), "between two byte breaks, unlabelled gridlines (" + lab(by, 101, 102) + ")");
+  ok(T.labelFormat(axb(B, B.map((b) => b + " kB"))) === null && T.labelFormat(axb(B, B.map((b) => b + " MiB"))) === null,
+    "nor ' kB' or ' MiB'");
+  ok(T.labelFormat(axb(B, B.map((b) => b + " t"))).suffix === " t", "an other unit still is");
+  // billions ("1.5B", cut_short_scale()) have no space: no bytes
+  const bn = axb([1e9, 1.5e9, 2e9, 2.5e9, 3e9], ["1.0B", "1.5B", "2.0B", "2.5B", "3.0B"]);
+  ok(same(lab(bn, 1.6e9, 1.9e9).slice(0, 2), ["1.6B", "1.65B"]), "'1.5B' billions still re-tick (" + lab(bn, 1.6e9, 1.9e9) + ")");
+  const dbn = axb([1e9, 2e9, 3e9], ["$1B", "$2B", "$3B"]);
+  ok(lab(dbn, 1.6e9, 1.9e9).length >= 2 && lab(dbn, 1.6e9, 1.9e9).every((l) => /^\$1\.\d+B$/.test(l)), "'$1B' still re-ticks (" + lab(dbn, 1.6e9, 1.9e9) + ")");
+  // label_scientific(): re-ticks stay in scientific notation
+  const sc = axb([0, 25000, 50000], ["0.0e+00", "2.5e+04", "5.0e+04"]);
+  const scf = T.labelFormat(sc);
+  ok(scf && scf.sci, "'2.5e+04' labels are read as scientific");
+  const scl = lab(sc, 25000, 35000);
+  ok(scl.length >= 2 && scl.every((l) => /^\d\.\de\+04$/.test(l)) && scl.indexOf("3.0e+04") >= 0,
+    "and re-tick in scientific notation (" + scl + ")");
+  // exponents R would not write ("1e5", "1E+05") stay plain numbers
+  for (const labs of [["1e5", "2e5", "3e5"], ["1E+05", "2E+05", "3E+05"]]) {
+    const a = axb([1e5, 2e5, 3e5], labs);
+    const f = T.labelFormat(a);
+    ok(f && !f.sci && f.mult === 1 && !f.suffix, "'" + labs[0] + "' labels read as plain numbers");
+    ok(same(lab(a, 150000, 170000).slice(0, 2), ["150000", "155000"]), "and re-tick as before (" + lab(a, 150000, 170000) + ")");
+  }
+  ok(T.fmtSci([0, 1e5, 2e5]).join(",") === "0e+00,1e+05,2e+05" && T.fmtSci([2.5e-5, 3e-5]).join(",") === "2.5e-05,3.0e-05",
+    "fmtSci writes R's common mantissa decimals and two-digit exponents");
+  // One static break of an unreproducible labeller in view: it stays,
+  // labelled, among unlabelled re-ticks, not alone
+  const yr = axb(B, ["1950", "1975", "2000", "2025", "2050"]);
+  const one = T.axisTicks(yr, 70, 90, 5);
+  ok(one.length >= 3 && one.filter((t) => t.label !== "").length === 1 && one.some((t) => t.label === "1975" && t.n === 75),
+    "one static break in view keeps its label among unlabelled gridlines (" + JSON.stringify(one) + ")");
   // A date labeller no format matches keeps its static ticks
   const dAx = { type: "date", transform: "identity", time_unit: "day", data_lo: 18250, data_hi: 18340, native_lo: 18250, native_hi: 18340,
     breaks: [18262, 18293, 18322], labels: ["Jan '20", "Feb '20", "Mar '20"] };
   ok(T.detectTimeFormat(dAx).fmt === null, "the labeller matches no known format");
   ok(same(lab(dAx, 18255, 18335), ["Jan '20", "Feb '20", "Mar '20"]), "its static ticks stay (" + lab(dAx, 18255, 18335) + ")");
-  ok(same(lab(dAx, 18280, 18300), ["Feb '20"]), "re-positioned when zoomed");
+  ok(same(lab(dAx, 18255, 18300), ["Jan '20", "Feb '20"]), "re-positioned when zoomed");
+  const dOne = lab(dAx, 18280, 18300);
+  ok(dOne.length >= 2 && dOne.every((l) => /^2020-0[12]-\d\d$/.test(l)),
+    "one static break in view gives calendar re-ticks, not a lone tick (" + dOne + ")");
   const dDeep = lab(dAx, 18270, 18276);
   ok(dDeep.length >= 2 && dDeep.every((l) => /^2020-01-\d\d$/.test(l)), "between two breaks, calendar re-ticks (" + dDeep + ")");
   // three capital letters are a currency only as an ISO 4217 code
@@ -221,8 +272,11 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     breaks: [1577836800, 1585699200, 1593561600], labels: ["2020-01-01", "2020-04-01", "2020-07-01"]
   };
   ok(JSON.stringify(labelsOf(T.axisTicks(utcAx, 1577836800, 1577836800 + 21600, 5))) ===
-    JSON.stringify(["2020-01-01", "03:00", "06:00"]),
-    "datetime ticks: zoomed to hours -> %H:%M, midnight labelled with its date");
+    JSON.stringify(["00:00", "03:00", "06:00"]),
+    "datetime ticks: zoomed to hours within a day -> %H:%M on every tick, midnight too");
+  const across = labelsOf(T.axisTicks(utcAx, 1577836800 + 6 * 3600, 1577836800 + 42 * 3600, 5));
+  ok(across.length >= 3 && across.every((l) => /^Jan 0[12] \d\d:00$/.test(l)),
+    "datetime ticks: sub-day ticks across days carry their day on every tick, one format (" + across + ")");
   const zt = T.axisTicks(zrhAx, 1577833200, 1577833200 + 21600, 5);
   ok(zt.length === 3 && zt[1].n === 1577833200 + 10800 && zt[1].label === "2020-01-01 03:00:00",
     "datetime ticks: hour ticks land on the axis's own (UTC+1) wall clock");
@@ -237,7 +291,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(ci.fmt === "%Y-%m-%d" && !!ci.tz && ci.off === 3600000,
     "detectTimeFormat: breaks on local midnights across DST recover a time zone (" + ci.tz + ")");
   const dst = T.axisTicks(cetAx, 1585436400, 1585458000, 5); // 2020-03-29 00:00 CET .. 07:00 CEST
-  ok(JSON.stringify(labelsOf(dst)) === JSON.stringify(["2020-03-29", "03:00", "06:00"]) &&
+  ok(JSON.stringify(labelsOf(dst)) === JSON.stringify(["00:00", "03:00", "06:00"]) &&
     dst[0].n === 1585436400 && dst[1].n === 1585443600 && dst[2].n === 1585454400,
     "datetime ticks: across the spring DST change each tick uses its own offset (03:00 CEST = 01:00 UTC)");
   const gap = labelsOf(T.axisTicks(cetAx, 1585436400, 1585450800, 5));
@@ -246,7 +300,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(T.detectTimeFormat(utcAx).tz === undefined || T.detectTimeFormat(utcAx).off === 0,
     "detectTimeFormat: a UTC axis keeps a zero offset");
   ok(JSON.stringify(labelsOf(T.axisTicks(utcAx, 1585436400, 1585458000, 5))) === JSON.stringify(["03:00", "06:00"]) ||
-    JSON.stringify(labelsOf(T.axisTicks(utcAx, 1585436400, 1585458000, 5))) === JSON.stringify(["2020-03-29", "03:00"]),
+    JSON.stringify(labelsOf(T.axisTicks(utcAx, 1585436400, 1585458000, 5))) === JSON.stringify(["00:00", "03:00"]),
     "datetime ticks: a UTC axis is not shifted by the viewer's zone");
 
   // --- discrete / binned / custom transform: static breaks re-positioned, kept in view
