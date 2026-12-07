@@ -1,7 +1,7 @@
 // Axis-aware zoom: re-ticked axes, constant-size marks, furniture and
 // overlapping panels (srcts/features/axisZoom.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, window, T, mount, fireOn, finish } = require("./harness");
 
 // ===================== axis-aware zoom (#3) =====================
 // Pure re-tick helpers (nice numbers, formatting, the T / T-inv seam), then the
@@ -45,17 +45,13 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">25</text></g>' +
     '<g data-vellum-panel="axis-title-x"><text>wt</text></g></svg>';
   function mountAZ(opts, svgStr, panels, panelRects) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 200, 100);
-    i.renderValue({
+    return mount({
       svg: svgStr || linSvg,
       elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
       panels: panels === undefined ? linPanels : panels,
       panelRects: panelRects,
       options: Object.assign({ hover: true, select: true, zoom: true, selectMode: "multiple" }, opts)
-    });
-    return { el: e, inst: i };
+    }, 200, 100);
   }
 
   // off by default: no transform, static axes visible, viewBox zoom stands.
@@ -426,10 +422,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">50</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">25</text></g></svg>';
   function mountCM(zoomMarks) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 200, 100);
-    i.renderValue({
+    const { el: e, inst: i } = mount({
       svg: svg,
       elements: {
         key: ["p", "r", "legend:color:s"], mark: ["point", "rect", "point"],
@@ -438,7 +431,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       },
       panels: panel,
       options: { axisZoom: true, zoomMarks: zoomMarks, hover: true, select: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 200, 100);
     return {
       el: e, inst: i, pt: e.querySelector('[data-key="p"]'), rect: e.querySelector('[data-key="r"]'),
       swatch: e.querySelector('[data-key="legend:color:s"]')
@@ -457,13 +450,10 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       keys.push("f" + i); marks.push("rect"); x0.push(x); y0.push(y); x1.push(x + 0.5); y1.push(y + 0.5);
     }
     const big = svg.replace('<rect data-key="r" x="40" y="20" width="30" height="10"/>', fill);
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 200, 100);
-    i.renderValue({
+    const { el: e, inst: i } = mount({
       svg: big, elements: { key: keys, mark: marks, x0: x0, y0: y0, x1: x1, y1: y1 }, panels: panel,
       options: { axisZoom: true, hover: true, select: true, zoom: true }
-    });
+    }, 200, 100);
     i._test.setView({ x: 50, y: 25, w: 100, h: 50 });
     fireOn(e.querySelector("svg"), "pointermove", e.querySelector('[data-key="p"]'));
     const any = Array.from(e.querySelectorAll(".vellumwidget-hl")).filter((n) => !n.closest("[data-vellum-pan]"));
@@ -545,10 +535,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<text x="60" y="6" text-anchor="middle" font-size="12">2.5</text>' +
     '<text x="100" y="6" text-anchor="middle" font-size="12">5.0</text>' +
     '<text x="140" y="6" text-anchor="middle" font-size="12">7.5</text></g></svg>';
-  const eS = document.createElement("div");
-  document.body.appendChild(eS);
-  const iS = widgetDef.factory(eS, 200, 100);
-  iS.renderValue({
+  const iS = mount({
     svg: secSvg,
     elements: { key: ["a"], mark: ["point"], x0: [99], y0: [49], x1: [101], y1: [51] },
     panels: [{
@@ -557,7 +544,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 }
     }],
     options: { axisZoom: true, hover: true, zoom: true }
-  });
+  }, 200, 100).inst;
   ok(iS._test.axisZoomActive() === true, "sec axis: the fixture is axis-zoomable");
   const labsAt = (pred) => iS._test.retickLabels().filter(pred);
   ok(labsAt((l) => / km$/.test(l.text)).length > 0 && labsAt((l) => l.x === 184).every((l) => / km$/.test(l.text)),
@@ -595,15 +582,12 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">50</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">25</text></g></svg>';
   function mountFurn(opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: svg,
       elements: { key: ["a"], mark: ["point"], x0: [57], y0: [47], x1: [63], y1: [53] },
       panels: [panel],
       options: Object.assign({ hover: true, select: true, zoom: true }, opts || {})
-    });
+    }, 200, 100);
     return { el: e, inst: inst, q: (sel) => e.querySelector(sel) };
   }
   const f = mountFurn();
@@ -672,22 +656,15 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     order.map((p) => '<g data-vellum-panel="' + p.name + '"><g data-vellum-pan="' + p.name + '"><path data-key="' + p.name + ':k" d="M' + (p.px0 + 5) + ' ' + (p.py0 + 5) + 'h2v2z"/></g></g>').join("") +
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g></svg>';
-  const mountOv = (id, order) => {
-    const e = document.createElement("div");
-    e.id = id;
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 400, 100);
-    i.renderValue({
-      svg: svgOf(order),
-      elements: {
-        key: order.map((p) => p.name + ":k"), mark: order.map(() => "point"),
-        x0: order.map((p) => p.px0 + 5), y0: order.map((p) => p.py0 + 5), x1: order.map((p) => p.px0 + 7), y1: order.map((p) => p.py0 + 7)
-      },
-      panels: order,
-      options: { axisZoom: true, hover: true, zoom: true, brush: true }
-    });
-    return i;
-  };
+  const mountOv = (id, order) => mount({
+    svg: svgOf(order),
+    elements: {
+      key: order.map((p) => p.name + ":k"), mark: order.map(() => "point"),
+      x0: order.map((p) => p.px0 + 5), y0: order.map((p) => p.py0 + 5), x1: order.map((p) => p.px0 + 7), y1: order.map((p) => p.py0 + 7)
+    },
+    panels: order,
+    options: { axisZoom: true, hover: true, zoom: true, brush: true }
+  }, 400, 100, id).inst;
   const iT = mountOv("ovtop", [base, ins]); // an inset drawn over its base
   ok(iT._test.panelAt(300, 30).name === ins.name, "overlap: panelAt inside an inset is the inset (" + iT._test.panelAt(300, 30).name + ")");
   ok(iT._test.panelAt(100, 50).name === base.name, "overlap: panelAt outside the inset is the base");

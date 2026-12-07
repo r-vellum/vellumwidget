@@ -1,7 +1,7 @@
 // Scale binds: bind_scale() overview + detail and select_interval(bind =
 // "scales") (srcts/features/bindScales.ts, srcts/binds.ts).
 "use strict";
-const { ok, untype, window, document, widgetDef, T, firePointer, finish } = require("./harness");
+const { ok, untype, window, document, T, mount, firePointer, finish } = require("./harness");
 
 // ============ scale binds: bind_scale() overview + detail, bind = "scales" ============
 {
@@ -54,11 +54,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   window.HTMLWidgets.shinyMode = true;
   window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
   const mountOD = (id, interactions, detailX) => {
-    const e = document.createElement("div");
-    e.id = id;
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 400, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: svgOD,
       elements: elsOD,
       panels: [
@@ -67,7 +63,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
       ],
       interactions: interactions,
       options: { axisZoom: true, hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 400, 100, id);
     e.querySelector("svg").getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 100, right: 400, bottom: 100 });
     return inst;
   };

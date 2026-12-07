@@ -1,7 +1,7 @@
 // Raising selected marks in paint order, and keyboard focus across the move
 // (srcts/features/raise.ts).
 "use strict";
-const { ok, window, document, widgetDef, finish } = require("./harness");
+const { ok, window, document, mount, finish } = require("./harness");
 
 // Raising the selection moves nodes in the DOM, which takes
 // keyboard focus off a moved node. Selecting the focused mark with Enter must
@@ -12,10 +12,7 @@ const { ok, window, document, widgetDef, finish } = require("./harness");
   const svgK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<g data-vellum-id="layer-1-point-g1"><circle data-key="a" cx="10" cy="10" r="5"/><circle data-key="b" cx="20" cy="10" r="5"/>' +
     '<circle data-key="c" cx="30" cy="10" r="5"/></g></g></svg>';
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const w = widgetDef.factory(e, 200, 100);
-  w.renderValue({
+  const { el: e, svg: svgEl } = mount({
     svg: svgK,
     elements: [
       { key: "a", tooltip: "A", x0: 5, y0: 5, x1: 15, y1: 15 },
@@ -23,8 +20,7 @@ const { ok, window, document, widgetDef, finish } = require("./harness");
       { key: "c", tooltip: "C", x0: 25, y0: 5, x1: 35, y1: 15 }
     ],
     options: { tooltip: true, hover: true, select: true, a11y: true, selectMode: "multiple" }
-  });
-  const svgEl = e.querySelector("svg");
+  }, 200, 100);
   const node = (k) => e.querySelector('[data-key="' + k + '"]');
   const domOrder = () => Array.from(e.querySelectorAll("[data-key]")).map((n) => n.getAttribute("data-key")).join(",");
   const live = e.querySelector('[aria-live="polite"]');
@@ -67,10 +63,7 @@ const { ok, window, document, widgetDef, finish } = require("./harness");
     // a raw scene's keyed siblings: a tag change ends a run
     '<g id="raw"><circle data-key="r1" cx="50" cy="10" r="5"/><circle data-key="r2" cx="53" cy="10" r="5"/><rect data-key="r3" x="50" y="5" width="9" height="9"/></g>' +
     "</g></svg>";
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const w = widgetDef.factory(e, 200, 100);
-  w.renderValue({ svg: svgR, elements: { key: ["a", "b", "c", "d", "t", "r1", "r2", "r3"] }, options: { hover: true, select: true, selectMode: "multiple" } });
+  const { el: e, inst: w } = mount({ svg: svgR, elements: { key: ["a", "b", "c", "d", "t", "r1", "r2", "r3"] }, options: { hover: true, select: true, selectMode: "multiple" } }, 200, 100);
   const order = (sel) => Array.from(e.querySelectorAll(sel + " > [data-key]")).map((n) => n.getAttribute("data-key") + (n.getAttribute("fill") === "none" ? "~" : "")).join(",");
   const L1 = '[data-vellum-id="layer-1-point-g1"]';
   ok(order(L1) === "a,b,b~,c", "svg: the paint order as drawn");

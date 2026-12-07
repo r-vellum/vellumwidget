@@ -1,7 +1,7 @@
 // Click-to-source: inspect_source() payloads, the popover and per-mark source
 // tables (srcts/features/source.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, finish } = require("./harness");
 
 // --- click-to-source (inspect_source): click a grob -> Shiny input + DOM event -
 {
@@ -83,13 +83,9 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = requ
 // No XSS: the popover is never built through innerHTML, where a
 // tag-stripping regex would let an UNTERMINATED tag slip past.
 {
-  const eX = document.createElement("div");
-  eX.id = "wid_src_xss";
-  document.body.appendChild(eX);
-  const iX = widgetDef.factory(eX, 200, 100);
   const evil = "<img src=x onerror=alert(1) //";
   const evilField = "<svg onload=alert(2) ";
-  iX.renderValue({
+  const eX = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
       '<g data-vellum-panel="panel-1-1">' +
@@ -103,7 +99,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, finish } = requ
       values: [{ name: evil, [evilField]: "<b>bold</b>" }]
     },
     options: {}
-  });
+  }, 200, 100, "wid_src_xss").el;
   const svgX = eX.querySelector("svg");
   const ev = new window.MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 });
   Object.defineProperty(ev, "target", { value: eX.querySelector('[data-key="a"]'), enumerable: true });

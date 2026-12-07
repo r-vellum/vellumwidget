@@ -1,21 +1,17 @@
 // The overview navigator (srcts/features/navigator.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, window, T, mount, finish } = require("./harness");
 
 // ===================== overview navigator (#6) =====================
 {
   function mountNav(opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e);
-    i.renderValue({
+    return mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
         '<defs><clipPath id="c0"><path d="M0 0h100v40H0z"/></clipPath></defs>' +
         '<g clip-path="url(#c0)"><path data-key="k" d="M40 15h20v10z"/></g></svg>',
       elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] },
       options: Object.assign({ hover: true, select: true, zoom: true, brush: true, toolbar: true, selectMode: "multiple" }, opts)
     });
-    return { el: e, inst: i, svg: e.querySelector("svg") };
   }
   // off by default
   ok(mountNav({}).inst._test.hasNavigator() === false, "navigator: absent by default");
@@ -56,10 +52,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
 // ============ the mini-map's strokes do not squash ============
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const i = widgetDef.factory(e);
-  i.renderValue({
+  const e = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
       '<g data-vellum-panel="panel-1-1">' +
       '<path class="grid" d="M0 50H200" fill="none" stroke="#fff" stroke-width="0.5"/>' +
@@ -71,7 +64,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       '</g></svg>',
     elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] },
     options: { hover: true, select: true, zoom: true, navigator: true }
-  });
+  }).el;
   const mini = e.querySelector(".vellumwidget-nav-mini svg");
   const q = (sel) => mini.querySelector(sel);
   ok(mini.getAttribute("preserveAspectRatio") === "none", "the mini-map still stretches to fill the strip");

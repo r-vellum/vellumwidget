@@ -3,7 +3,7 @@
 // the play/pause button and the frame scrubber. jsdom has no Web Animations API,
 // so getAnimations() is stubbed where a test needs it.
 "use strict";
-const { ok, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, mount, finish } = require("./harness");
 
 // rAF is queued, never run on its own: the playback progress loop must not spin.
 let rafQueue = [];
@@ -37,14 +37,6 @@ function animSvg(n, still) {
   return s + "</svg>";
 }
 
-function mount(payload) {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 200, 100);
-  inst.renderValue(payload);
-  return { el: e, inst: inst };
-}
-
 function animPayload(n, still) {
   return {
     svg: animSvg(n, still),
@@ -62,7 +54,7 @@ function animPayload(n, still) {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><path data-key="k" d="M1 1h2v2z"/></svg>',
     elements: [{ key: "k" }],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100);
   ok(!w.el.querySelector(".vellumwidget-anim"), "a static widget has no playback controls");
   ok(w.inst._test.animState() === null, "a static widget has no animation state");
   ok(!w.el.classList.contains("vellumwidget-anim-paused") && !w.el.classList.contains("vellumwidget-anim-playing"),
@@ -73,14 +65,14 @@ function animPayload(n, still) {
 {
   const p = animPayload(6, 0);
   delete p.options.animated;
-  const w = mount(p);
+  const w = mount(p, 200, 100);
   ok(!w.el.querySelector(".vellumwidget-anim"), "controls only when options.animated is set");
 }
 
 // --- default: autoplay, with a real pause button and a scrubber ---
 {
   reduce = false;
-  const w = mount(animPayload(30, 0));
+  const w = mount(animPayload(30, 0), 200, 100);
   const btn = w.el.querySelector("button.vellumwidget-anim-btn");
   const range = w.el.querySelector("input.vellumwidget-anim-range");
   ok(!!btn && btn.type === "button", "a real <button> is added");
@@ -134,7 +126,7 @@ function animPayload(n, still) {
 // --- with the Web Animations API (stubbed): play seeks every frame animation ---
 {
   reduce = false;
-  const w = mount(animPayload(10, 0));
+  const w = mount(animPayload(10, 0), 200, 100);
   const svg = w.el.querySelector("svg");
   const anims = [];
   for (let i = 0; i < 10; i++) anims.push({ currentTime: 0, animationName: "vl1234-vc" });
@@ -156,7 +148,7 @@ function animPayload(n, still) {
 // --- prefers-reduced-motion: start paused on the still frame ---
 {
   reduce = true;
-  const w = mount(animPayload(20, 19));
+  const w = mount(animPayload(20, 19), 200, 100);
   const st = w.inst._test.animState();
   const btn = w.el.querySelector("button.vellumwidget-anim-btn");
   ok(st && !st.playing, "reduced motion: starts paused");
@@ -172,7 +164,7 @@ function animPayload(n, still) {
 
 // --- re-render: controls are rebuilt, and dropped for a static payload ---
 {
-  const w = mount(animPayload(5, 0));
+  const w = mount(animPayload(5, 0), 200, 100);
   w.inst.renderValue(animPayload(8, 0));
   ok(w.el.querySelectorAll(".vellumwidget-anim").length === 1, "re-render keeps one control bar");
   ok(w.el.querySelector("input.vellumwidget-anim-range").max === "7", "re-render rebuilds the scrubber for the new frames");
@@ -190,7 +182,7 @@ function animPayload(n, still) {
 // --- the bar sits below the plot, not over it ---
 {
   reduce = false;
-  const w = mount(animPayload(6, 0));
+  const w = mount(animPayload(6, 0), 200, 100);
   const bar = w.el.querySelector(".vellumwidget-anim");
   const stage = w.el.querySelector(".vellumwidget-stage");
   ok(bar && bar.parentNode === w.el, "the control bar is a row of the widget root");
@@ -205,7 +197,7 @@ function animPayload(n, still) {
   reduce = false;
   const p = animPayload(12, 11);
   p.options.autoplay = false;
-  const w = mount(p);
+  const w = mount(p, 200, 100);
   const st = w.inst._test.animState();
   ok(st && !st.playing && st.frame === 0, "autoplay = false: paused on frame 1");
   ok(w.el.querySelectorAll(".vl1234-vf")[0].classList.contains("vellumwidget-anim-cur"), "autoplay = false: frame 1 is shown");
@@ -223,7 +215,7 @@ function animPayload(n, still) {
   window.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; };
   const p = animPayload(10, 9);
   p.options.loop = false;
-  const w = mount(p);
+  const w = mount(p, 200, 100);
   ok(w.inst._test.animState().playing, "loop = false: still autoplays");
   const t = timers[timers.length - 1];
   ok(t && Math.abs(t.ms - 9 * 120) < 1, "loop = false: stops after the remaining frames (" + (t && t.ms) + " ms)");
@@ -237,7 +229,7 @@ function animPayload(n, still) {
   ok(w.inst._test.animState().playing && Math.abs(t2.ms - 9 * 120) < 1, "loop = false: play at the end starts over");
   // Pausing cancels the stop; a looping widget arms none.
   const before = timers.length;
-  const lw = mount(animPayload(10, 9));
+  const lw = mount(animPayload(10, 9), 200, 100);
   ok(timers.length === before, "a looping widget arms no stop timer");
   window.setTimeout = realSet;
 }
@@ -247,7 +239,7 @@ function animPayload(n, still) {
   reduce = false;
   // The payload as an older R built it (no zoom/brush flags): the runtime turns
   // them off for any animated widget.
-  const w = mount(animPayload(6, 0));
+  const w = mount(animPayload(6, 0), 200, 100);
   const svg = w.el.querySelector("svg");
   const vb0 = svg.getAttribute("viewBox");
   let prevented = 0;
@@ -264,7 +256,7 @@ function animPayload(n, still) {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="k" d="M1 1h2v2z"/></svg>',
     elements: [{ key: "k", x0: 1, y0: 1, x1: 3, y1: 3 }],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100);
   const ssvg = s.el.querySelector("svg");
   const sev = new window.WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
   ssvg.dispatchEvent(sev);

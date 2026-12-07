@@ -1,6 +1,6 @@
 // Exact hit-testing from element_geometry() (srcts/features/picking.ts).
 "use strict";
-const { ok, document, widgetDef, T, finish } = require("./harness");
+const { ok, T, mount, finish } = require("./harness");
 
 // ============ exact hit-testing from element_geometry() ===============
 //
@@ -74,10 +74,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     },
     options: { tooltip: true, hover: true, select: true, nearest: true, selectMode: "multiple" }
   };
-  const eG = document.createElement("div");
-  document.body.appendChild(eG);
-  const instG = widgetDef.factory(eG, 300, 200);
-  instG.renderValue(payload);
+  const instG = mount(payload, 300, 200).inst;
   const tg = instG._test;
 
   ok(tg.haveGeometry(), "the geometry block is parsed off the payload");
@@ -139,11 +136,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
       payload.geometry.rl = [4, 4];
     }
     if (eo) payload.geometry.eo = [1];
-    const el = document.createElement("div");
-    document.body.appendChild(el);
-    const inst = widgetDef.factory(el, 300, 300);
-    inst.renderValue(payload);
-    return inst._test;
+    return mount(payload, 300, 300).inst._test;
   };
   const tr = mk(true, true);
   const tn = mk(false, true);
@@ -190,10 +183,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     ],
     options: { tooltip: true, hover: true, nearest: true }
   };
-  const eB = document.createElement("div");
-  document.body.appendChild(eB);
-  const instB = widgetDef.factory(eB, 300, 200);
-  instB.renderValue(payload);
+  const instB = mount(payload, 300, 200).inst;
   const tb = instB._test;
   ok(!tb.haveGeometry(), "a payload without geometry reports none");
   // An edge with no vertices to measure to stays excluded from the open-space
@@ -211,10 +201,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     elements: [{ key: "p", mark: "point", x0: 90, y0: 90, x1: 110, y1: 110 }],
     options: { tooltip: true, hover: true, nearest: true }
   };
-  const eR = document.createElement("div");
-  document.body.appendChild(eR);
-  const instR = widgetDef.factory(eR, 200, 200);
-  instR.renderValue(payload);
+  const instR = mount(payload, 200, 200).inst;
   const tr = instR._test;
   ok(!tr.haveGeometry(), "no geometry is shipped for a round mark");
   ok(tr.distToKey(100, 100, "p") === 0, "the centre is at distance 0");
@@ -249,9 +236,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     '<g data-vellum-panel="legend"><path data-key="s" d="M0 0h6v6h-6z" ' +
     'transform="translate(560 40)"/></g>' +
     "</svg>";
-  const elAZ = document.createElement("div");
-  document.body.appendChild(elAZ);
-  widgetDef.factory(elAZ, 600, 420).renderValue({
+  const elAZ = mount({
     svg: svgAZ,
     elements: [
       { key: "p", mark: "point", x0: 96 + OFF_X, y0: 96 + OFF_Y, x1: 104 + OFF_X, y1: 104 + OFF_Y },
@@ -264,7 +249,7 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
       y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 }
     },
     options: { hover: true, zoom: true, axisZoom: true, zoomMarks: "fixed" }
-  });
+  }, 600, 420).el;
   const tfP = elAZ.querySelector('[data-key="p"]').style.transform;
   const tfQ = elAZ.querySelector('[data-key="q"]').style.transform;
   const swatch = elAZ.querySelector('[data-key="s"]');

@@ -1,7 +1,7 @@
 // Element-table ingestion: keyed statistical marks, the columnar and compact
 // encodings, bbox columns (srcts/elements.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harness");
+const { ok, T, mount, fireOn, finish } = require("./harness");
 
 // ============ keyed statistical marks (error bars & boxplots) ============
 // A statistical mark draws several SVG elements sharing ONE data-key (an error
@@ -9,9 +9,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 // hover, tooltip, and select as one unit, and the brush key list must not
 // double-count a key that spans several elements.
 {
-  const eb = document.createElement("div");
-  document.body.appendChild(eb);
-  const iEb = widgetDef.factory(eb, 200, 100);
   const ebSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
     '<g data-vellum-panel="panel-1-1">' +
@@ -20,7 +17,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<line data-key="eb1" x1="25" y1="20" x2="35" y2="20"/>' + // upper cap
     '<line data-key="eb2" x1="90" y1="30" x2="90" y2="70"/>' +
     "</g></svg>";
-  iEb.renderValue({
+  const eb = mount({
     svg: ebSvg,
     elements: [
       { key: "eb1", tooltip: "Group A", x0: 25, y0: 20, x1: 35, y1: 80 },
@@ -29,7 +26,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       { key: "eb2", tooltip: "Group B", x0: 85, y0: 30, x1: 95, y1: 70 }
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100).el;
   const svgEb = eb.querySelector("svg");
   const eb1 = eb.querySelectorAll('[data-key="eb1"]');
   ok(eb1.length === 3, "error bar: three segments share one data-key");
@@ -64,9 +61,6 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
 }
 
 {
-  const bx = document.createElement("div");
-  document.body.appendChild(bx);
-  const iBx = widgetDef.factory(bx, 200, 100);
   const bxSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
     '<g data-vellum-panel="panel-1-1">' +
@@ -75,7 +69,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     '<line data-key="c6" x1="35" y1="10" x2="35" y2="30"/>' + // whisker
     '<circle data-key="c6-out1" cx="35" cy="5" r="2"/>' + // outlier (own key)
     "</g></svg>";
-  iBx.renderValue({
+  const bx = mount({
     svg: bxSvg,
     elements: [
       { key: "c6", tooltip: "cyl 6", x0: 20, y0: 10, x1: 50, y1: 70 },
@@ -84,7 +78,7 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
       { key: "c6-out1", tooltip: "outlier", x0: 33, y0: 3, x1: 37, y1: 7 }
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100).el;
   const svgBx = bx.querySelector("svg");
   const box = bx.querySelectorAll('[data-key="c6"]');
   ok(box.length === 3, "boxplot: rect + median + whisker share the category key");
@@ -157,14 +151,12 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
     "columnar: empty / null payloads yield no elements");
 
   // integration: renderValue accepts the columnar payload and hover still works
-  const elCol = document.createElement("div");
-  document.body.appendChild(elCol);
-  widgetDef.factory(elCol, 200, 100).renderValue({
+  const elCol = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
       '<path data-key="a" d="M10 10h5v5z"/><path data-key="b" d="M40 10h5v5z"/></svg>',
     elements: { key: ["a", "b"], x0: [10, 40], y0: [10, 10], x1: [15, 45], y1: [15, 15], tooltip: ["Alpha", "Beta"] },
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100).el;
   fireOn(elCol.querySelector("svg"), "pointermove", elCol.querySelector('[data-key="a"]'));
   ok(elCol.querySelector(".vellumwidget-tip").textContent === "Alpha",
     "columnar: renderValue ingests the columnar payload end-to-end (hover tooltip works)");
@@ -220,15 +212,12 @@ const { ok, window, document, widgetDef, T, fireOn, finish } = require("./harnes
   // hover in raster mode shows the template tooltip byte for byte
   const N = 12, key = [], x0 = [], y0 = [], x1 = [], y1 = [];
   for (let i = 0; i < N; i++) { key.push("k" + i); x0.push(i * 10); y0.push(0); x1.push(i * 10 + 4); y1.push(4); }
-  const eT = document.createElement("div");
-  document.body.appendChild(eT);
-  const iT = widgetDef.factory(eT, 120, 20);
-  iT.renderValue({
+  const eT = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20" role="img"><image width="120" height="20" href="data:,"/></svg>',
     elements: { key: key, x0: x0, y0: y0, x1: x1, y1: y1,
       tooltip: { tpl: [["<b>pt ", "</b><br>café 😀"]], tc: { type: "u8", n: N, const: 1 }, tn: "key" } },
     options: { tooltip: true, hover: true, select: true, nearest: true, raster: true }
-  });
+  }, 120, 20).el;
   fireOn(eT.querySelector("svg"), "pointermove", eT.querySelector("image"));
   const tipT = eT.querySelector(".vellumwidget-tip");
   ok(tipT.classList.contains("vellumwidget-show") && tipT.innerHTML === "<b>pt 0</b><br>café 😀",

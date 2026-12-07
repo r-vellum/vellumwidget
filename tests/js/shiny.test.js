@@ -1,6 +1,6 @@
 // Shiny read-back: the input values a widget reports (srcts/shiny.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, mount, fireOn, firePointer, svg2paths, finish } = require("./harness");
+const { ok, untype, window, HTMLWidgets, mount, fireOn, firePointer, svg2paths, finish } = require("./harness");
 
 // ===================== Shiny read-back (input bindings) =====================
 // The bundle reads HTMLWidgets.shinyMode + window.Shiny lazily at emit time, so
@@ -12,16 +12,11 @@ const shinyElements = [
 function mountShiny(id, calls) {
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
-  const e = document.createElement("div");
-  e.id = id;
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 100, 100);
-  inst.renderValue({
+  return mount({
     svg: svg2paths,
     elements: shinyElements,
     options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, selectMode: "multiple" }
-  });
-  return e;
+  }, 100, 100, id).el;
 }
 {
   const calls = [];
@@ -70,7 +65,7 @@ function mountShiny(id, calls) {
 {
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
-  const e = mount({ svg: svg2paths, elements: shinyElements, options: { select: true } });
+  const e = mount({ svg: svg2paths, elements: shinyElements, options: { select: true } }).el;
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="x"]'));
   ok(calls.length === 0, "shiny: no Shiny calls when shinyMode is off (static / knitr safe)");
   delete window.Shiny;
@@ -84,11 +79,7 @@ function mountShiny(id, calls) {
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
-  const e = document.createElement("div");
-  e.id = "brushkeys";
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 60, 30);
-  inst.renderValue({
+  const e = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
       '<path data-key="r1␟s1" d="M1 1h9v9z"/><path data-key="r4␟s1" d="M12 1h9v9z"/>' +
       '<path data-key="p1" d="M24 1h9v9z"/><path data-key="legend:color:a" d="M40 1h9v9z"/></svg>',
@@ -99,7 +90,7 @@ function mountShiny(id, calls) {
       { key: "legend:color:a", legend_for: "color:a", x0: 40, y0: 1, x1: 49, y1: 10 }
     ],
     options: { hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
-  });
+  }, 60, 30, "brushkeys").el;
   const svgB = e.querySelector("svg");
   svgB.getBoundingClientRect = () => ({ left: 0, top: 0, width: 60, height: 30, right: 60, bottom: 30 });
   calls.length = 0;
@@ -118,11 +109,7 @@ function mountShiny(id, calls) {
   const callsHost = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => callsHost.push({ id: iid, v: v }) };
   HTMLWidgets.shinyMode = true;
-  const e = document.createElement("div");
-  e.id = "lonehost";
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 100, 100);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
       '<path data-key="p1" d="M1 1h5v5z"/><path data-key="mark-1:q1" d="M50 1h5v5z"/></svg>',
     elements: [
@@ -132,7 +119,7 @@ function mountShiny(id, calls) {
     panels: [{ name: "panel-1-1", px0: 0, py0: 0, px1: 90, py1: 30 },
       { name: "mark-1-panel-1-1", cell: "mark-1", px0: 45, py0: 0, px1: 70, py1: 30 }],
     options: { hover: true, select: true, nearest: false, selectMode: "multiple" }
-  });
+  }, 100, 100, "lonehost");
   ok(inst._test && inst._test.ws ? inst._test.ws.composition === false : true, "a mark-<m> cell does not make a composition");
   fireOn(e.querySelector("svg"), "click", e.querySelector('[data-key="mark-1:q1"]'));
   const c = callsHost.filter((x) => x.id === "lonehost_click").pop();

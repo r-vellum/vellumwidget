@@ -10,6 +10,12 @@ local_single_raster <- function(env = parent.frame()) {
 }
 
 # Skip a test when the installed vellum lacks a raster feature it needs.
+skip_if_no_split_render <- function() {
+  testthat::skip_if_not(
+    .split_render_supported(),
+    "vellum without the split render"
+  )
+}
 skip_if_no_flagged_layer <- function() {
   testthat::skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),

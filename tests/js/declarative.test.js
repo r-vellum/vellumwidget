@@ -1,7 +1,7 @@
 // Declarative interactivity: condition(), filter_by(), cross-view filters and
 // select_neighbours() (srcts/features/declarative.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, window, document, T, mount, finish } = require("./harness");
 
 // ===================== declarative interactivity: conditions =====================
 // A hover-driven condition on `color` with an explicit if_false: hovering one
@@ -9,8 +9,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // tag to the if_false colour. Hover off reverts. An empty selection (empty=true)
 // leaves the whole plot untouched (spotlight semantics).
 {
-  const elC = document.createElement("div");
-  document.body.appendChild(elC);
   const svgC =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">' +
     '<g data-vellum-panel="panel-1-1">' +
@@ -18,8 +16,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     '<path data-key="p2" fill="#00ff00" d="M20 5h4v4h-4z"/>' +
     '<path data-key="p3" fill="#0000ff" d="M35 5h4v4h-4z"/>' +
     "</g></svg>";
-  const iC = widgetDef.factory(elC, 200, 100);
-  iC.renderValue({
+  const elC = mount({
     svg: svgC,
     elements: [
       { key: "p1", cond: ["hi:color"] },
@@ -31,7 +28,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
     },
     options: { hover: true, tooltip: true }
-  });
+  }, 200, 100).el;
   const svgCE = elC.querySelector("svg");
   const p1 = elC.querySelector('[data-key="p1"]');
   const p2 = elC.querySelector('[data-key="p2"]');
@@ -57,10 +54,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // if_false, carry their own tags ("hi:color@1", "hi:color@2"): a non-member
 // takes its own layer's if_false, not the last condition's.
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const w = widgetDef.factory(e, 200, 100);
-  w.renderValue({
+  const { el: e, inst: w } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
       '<path data-key="p1" fill="#ff0000" d="M5 5h4v4h-4z"/>' +
       '<path data-key="p2" fill="#00ff00" d="M20 5h4v4h-4z"/>' +
@@ -79,7 +73,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       ]
     },
     options: { hover: true, select: true }
-  });
+  }, 200, 100);
   w._call("select", ["p1", "t1"]);
   const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
   const grey = (v) => v === "rgb(204, 204, 204)" || v === "#cccccc";
@@ -106,17 +100,14 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const columns = { key: ["p1", "p2", "p3"], cond: ["hi:color", "hi:color", "hi:color"],
     cond_value: { "hi:color": ["#111111", "#222222", null] } };
   [["records", records], ["columns", columns]].forEach(function (cs) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const w = widgetDef.factory(e, 200, 100);
-    w.renderValue({
+    const { el: e, inst: w } = mount({
       svg: svgCV, elements: cs[1],
       interactions: {
         selections: [{ name: "hi", kind: "point", on: "click", empty: true }],
         conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
       },
       options: { hover: true, select: true, selectMode: "multiple" }
-    });
+    }, 200, 100);
     const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
     w._call("select", ["p1"]);
     ok(!fill("p1"), cs[0] + ": a member keeps its own (if_true) colour");
@@ -139,10 +130,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     '<path data-key="p2" fill="#00ff00" stroke="#000000" d="M20 5h4v4h-4z"/>' +
     "</g></svg>";
   function mountAes(aes, ifFalse) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const w = widgetDef.factory(e, 200, 100);
-    w.renderValue({
+    const { el: e, inst: w } = mount({
       svg: svgCV,
       elements: { key: ["p1", "p2"], cond: ["hi:x", "hi:x"], cond_value: { "hi:x": ["#111111", "#222222"] } },
       interactions: {
@@ -150,7 +138,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
         conditions: [{ selection: "hi", aes: aes, if_false: ifFalse, empty: true, tag: "hi:x" }]
       },
       options: { hover: true, select: true, selectMode: "multiple" }
-    });
+    }, 200, 100);
     w._call("select", ["p1"]);
     return { e: e, w: w, n: e.querySelector('[data-key="p2"]') };
   }
@@ -173,10 +161,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 
   // An alpha condition's per-row values are opacities, per node.
   function mountRowAlpha(ifFalse, vals) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const w = widgetDef.factory(e, 200, 100);
-    w.renderValue({
+    const { el: e, inst: w } = mount({
       svg: svgCV,
       elements: { key: ["p1", "p2"], cond: ["hi:alpha", "hi:alpha"], cond_value: { "hi:alpha": vals } },
       interactions: {
@@ -184,7 +169,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
         conditions: [{ selection: "hi", aes: "alpha", if_false: ifFalse, empty: true, tag: "hi:alpha" }]
       },
       options: { hover: true, select: true, selectMode: "multiple" }
-    });
+    }, 200, 100);
     return { e: e, w: w, n: (k) => e.querySelector('[data-key="' + k + '"]') };
   }
   const ra = mountRowAlpha(null, ["0.1", "0.6"]);
@@ -227,10 +212,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       '<circle data-key="s2" cx="30" cy="10" r="3" fill="none" stroke="#000000" stroke-width="1"/>'
   };
   Object.keys(fixtures).forEach(function (kind) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const w = widgetDef.factory(e, 200, 100);
-    w.renderValue({
+    const { el: e, svg: svgE } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
         fixtures[kind] + "</g></svg>",
       elements: [
@@ -242,8 +224,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
         conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
       },
       options: { hover: true, tooltip: true, select: true, selectMode: "multiple" }
-    });
-    const svgE = e.querySelector("svg");
+    }, 200, 100);
     const s1 = e.querySelectorAll('[data-key="s1"]');
     const s2 = e.querySelectorAll('[data-key="s2"]');
     ok(s1.length === (kind === "single" ? 1 : 2), kind + ": fixture has the expected nodes per key");
@@ -278,15 +259,12 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // A condition with no if_false dims non-members via the theme-dim class (the
 // default spotlight).
 {
-  const elD = document.createElement("div");
-  document.body.appendChild(elD);
   const svgD =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="d1" fill="#f00" d="M5 5h4v4h-4z"/>' +
     '<path data-key="d2" fill="#0f0" d="M20 5h4v4h-4z"/>' +
     "</g></svg>";
-  const iD = widgetDef.factory(elD, 200, 100);
-  iD.renderValue({
+  const elD = mount({
     svg: svgD,
     elements: [{ key: "d1", cond: ["hi:color"] }, { key: "d2", cond: ["hi:color"] }],
     interactions: {
@@ -294,7 +272,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       conditions: [{ selection: "hi", aes: "color", empty: true }]
     },
     options: { hover: true }
-  });
+  }, 200, 100).el;
   const svgDE = elD.querySelector("svg");
   const d1 = elD.querySelector('[data-key="d1"]');
   const d2 = elD.querySelector('[data-key="d2"]');
@@ -310,16 +288,13 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // every OTHER element (display:none via the cross-filter class); clicking again
 // empties the selection and (empty=true) shows everything.
 {
-  const elF = document.createElement("div");
-  document.body.appendChild(elF);
   const svgF =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="f1" d="M5 5h4v4h-4z"/>' +
     '<path data-key="f2" d="M20 5h4v4h-4z"/>' +
     '<path data-key="f3" d="M35 5h4v4h-4z"/>' +
     "</g></svg>";
-  const iF = widgetDef.factory(elF, 200, 100);
-  iF.renderValue({
+  const elF = mount({
     svg: svgF,
     elements: [
       { key: "f1", filt: ["pick"] },
@@ -331,7 +306,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       filters: [{ selection: "pick" }]
     },
     options: { select: true, hover: true, selectMode: "multiple" }
-  });
+  }, 200, 100).el;
   const svgFE = elF.querySelector("svg");
   const f1 = elF.querySelector('[data-key="f1"]');
   const f2 = elF.querySelector('[data-key="f2"]');
@@ -360,8 +335,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // selection in cell A, filter_by in cell B. Clicking a point in A hides only cell
 // B's non-matching rows (matched by join) — cell A (the source) stays fully shown.
 {
-  const elX = document.createElement("div");
-  document.body.appendChild(elX);
   const svgX =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
     '<g data-vellum-panel="panel-a">' +
@@ -372,8 +345,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     '<path data-key="s2:1" d="M5 50h4v4h-4z"/>' +
     '<path data-key="s2:2" d="M20 50h4v4h-4z"/>' +
     '<path data-key="s2:3" d="M35 50h4v4h-4z"/></g></svg>';
-  const iX = widgetDef.factory(elX, 200, 200);
-  iX.renderValue({
+  const elX = mount({
     svg: svgX,
     elements: [
       { key: "s1:1", join: "1" }, { key: "s1:2", join: "2" }, { key: "s1:3", join: "3" },
@@ -386,7 +358,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       filters: [{ selection: "br" }]
     },
     options: { select: true, hover: true, selectMode: "multiple" }
-  });
+  }, 200, 200).el;
   const svgXE = elX.querySelector("svg");
   const q = (k) => elX.querySelector('[data-key="' + k + '"]');
   function clickX(k) {
@@ -435,15 +407,12 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const sortJSON = (xs) => JSON.stringify(xs.slice().sort());
 
   // degree-1 preset
-  const elG = document.createElement("div");
-  document.body.appendChild(elG);
-  const instG = widgetDef.factory(elG, 300, 300);
-  instG.renderValue({
+  const { el: elG, inst: instG } = mount({
     svg: gsvg,
     elements: nodes.concat(edges),
     interactions: { selections: [nbrSel] },
     options: { tooltip: true, hover: true, select: true }
-  });
+  }, 300, 300);
   const T = instG._test;
   const adj = T.graphAdjacency();
   ok(adj.neighbourExpand && adj.neighbourExpand.degree === 1, "select_neighbours enables the neighbourhood projection");
@@ -460,34 +429,25 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(elG.classList.contains("vellumwidget-hovering"), "root dims non-neighbourhood elements");
 
   // edges = FALSE excludes incident edges
-  const elN = document.createElement("div");
-  document.body.appendChild(elN);
-  const instN = widgetDef.factory(elN, 300, 300);
-  instN.renderValue({
+  const instN = mount({
     svg: gsvg,
     elements: nodes.concat(edges),
     interactions: { selections: [{ name: "nbr", kind: "point", on: "hover", expand: { mode: "neighbours", degree: 1, edges: false } }] },
     options: { hover: true }
-  });
+  }, 300, 300).inst;
   ok(sortJSON(instN._test.linkedKeys("c")) === sortJSON(["a", "b", "c", "d"]), "edges = FALSE highlights only nodes");
 
   // degree 2 from a reaches d (a-c-d)
-  const elD = document.createElement("div");
-  document.body.appendChild(elD);
-  const instD = widgetDef.factory(elD, 300, 300);
-  instD.renderValue({
+  const instD = mount({
     svg: gsvg,
     elements: nodes.concat(edges),
     interactions: { selections: [{ name: "nbr", kind: "point", on: "hover", expand: { mode: "neighbours", degree: 2, edges: false } }] },
     options: { hover: true }
-  });
+  }, 300, 300).inst;
   ok(instD._test.linkedKeys("a").indexOf("d") !== -1, "degree = 2 reaches neighbours-of-neighbours");
 
   // without the preset, a graph node hover stays single-element
-  const elP = document.createElement("div");
-  document.body.appendChild(elP);
-  const instP = widgetDef.factory(elP, 300, 300);
-  instP.renderValue({ svg: gsvg, elements: nodes.concat(edges), options: { hover: true } });
+  const instP = mount({ svg: gsvg, elements: nodes.concat(edges), options: { hover: true } }, 300, 300).inst;
   ok(sortJSON(instP._test.linkedKeys("c")) === sortJSON(["c"]), "no select_neighbours -> node hover highlights only itself");
   ok(instP._test.graphAdjacency().neighbourExpand === null, "no preset -> no neighbourhood projection");
 }
@@ -495,10 +455,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
 // ============ condition() in another cell follows the brush by join ============
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 600, 300);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
       '<path data-key="cell-1:a" fill="#000" d="M30 100h4v4z"/><path data-key="cell-1:b" fill="#000" d="M250 100h4v4z"/>' +
       '<path data-key="cell-2:a" fill="#f00" d="M400 100h4v4z"/><path data-key="cell-2:b" fill="#f00" d="M500 100h4v4z"/></svg>',
@@ -517,7 +474,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       conditions: [{ selection: "br", aes: "color", if_false: "#cccccc", empty: true }], filters: []
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 300);
   const q = (k) => e.querySelector('[data-key="' + k + '"]');
   const grey = (n) => n.style.fill === "rgb(204, 204, 204)" || n.style.fill === "#cccccc";
   const r = inst._test.brushInterval({ x0: 21, y0: 50, x1: 100, y1: 150 }); // cell 1, data 0..3

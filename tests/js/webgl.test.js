@@ -1,12 +1,7 @@
 // The WebGL painter's pure parts and path meshes (srcts/features/webgl.ts,
 // srcts/features/glmesh.ts).
 "use strict";
-const { ok, document, widgetDef, finish } = require("./harness");
-
-// Mount an instance.
-const el = document.createElement("div");
-document.body.appendChild(el);
-const inst = widgetDef.factory(el, 400, 300);
+const { ok, mount, finish } = require("./harness");
 
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
@@ -17,14 +12,14 @@ const svg =
   '<rect x="0" y="0" width="200" height="100" fill="none"/>' + // un-keyed decoration
   "</g></svg>";
 
-inst.renderValue({
+const inst = mount({
   svg: svg,
   elements: [
     { key: "a", tooltip: "Alpha", hover_group: "g1" },
     { key: "b", tooltip: "Beta", hover_group: "g1" }
   ],
   options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-});
+}, 400, 300).inst;
 
 // --- the WebGL painter's pure parts (jsdom has no WebGL2) ---
 {

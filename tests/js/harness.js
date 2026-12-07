@@ -105,13 +105,16 @@ function installCrosstalk() {
   };
 }
 
-// Mount a 100 x 100 widget rendering `opts`; returns its element.
-function mount(opts) {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 100, 100);
+// Mount a `w` x `h` widget (100 x 100 by default) rendering `opts`, in a
+// container with element id `id` when given; returns the container, the widget
+// instance and the rendered svg.
+function mount(opts, w, h, id) {
+  const el = document.createElement("div");
+  if (id !== undefined) el.id = id;
+  document.body.appendChild(el);
+  const inst = widgetDef.factory(el, w === undefined ? 100 : w, h === undefined ? 100 : h);
   inst.renderValue(opts);
-  return e;
+  return { el: el, inst: inst, svg: el.querySelector("svg") };
 }
 
 // Dispatch a mouse event of `type` on `svg` with `target` as its target.

@@ -1,7 +1,7 @@
 // The marks-only display list: decoding, key indexing and v2 paint
 // (srcts/dlist.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, mount, fireOn, b64, f32, u8, finish } = require("./harness");
 
 // ============ the marks-only display list ============
 {
@@ -68,16 +68,13 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
     "keys: the prefixed delta encoding decodes");
 
   // renderValue: a raster payload whose covered marks ship no bbox gets them from the list.
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 400, 100);
-  inst.renderValue({
+  const inst = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><g data-vellum-panel="panel-1-1"><g data-vellum-pan="panel-1-1"></g></g></svg>',
     elements: { key: { delta: [7, 1, 1, 1, 1], at: [], v: [] }, mark: { levels: ["point", "rect", "path"], rv: [0, 1, 2, 0], rl: [2, 1, 1, 1] } },
     marks: { href: "data:image/png;base64,", width: 400, height: 100, panels: "panel-1-1" },
     displayList: DL,
     options: { raster: true, hover: true, select: true }
-  });
+  }, 400, 100).inst;
   ok(inst._test.displayListSize() === 5, "dlist: a raster render decodes the shipped list");
   ok(inst._test.bboxOf("7").join(",") === "96,46,104,54" && inst._test.bboxOf("9").join(",") === "30,15,40,20",
     "dlist: elements shipped without bboxes get them from the list");
@@ -87,20 +84,14 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
   // A geometry block flagged `dl: 1` leaves out the keys the list draws
   // exactly; their shapes come from the list's path records. Record 3 (key
   // "10") is a closed even-odd path: a triangle with a triangular hole.
-  const mountG = (geometry, dlRaw) => {
-    const eg = document.createElement("div");
-    document.body.appendChild(eg);
-    const ig = widgetDef.factory(eg, 400, 100);
-    ig.renderValue({
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><g data-vellum-panel="panel-1-1"><g data-vellum-pan="panel-1-1"></g></g></svg>',
-      elements: { key: { delta: [7, 1, 1, 1, 1], at: [], v: [] }, mark: { levels: ["point", "rect", "path"], rv: [0, 1, 2, 0], rl: [2, 1, 1, 1] } },
-      marks: { href: "data:image/png;base64,", width: 400, height: 100, panels: "panel-1-1" },
-      displayList: dlRaw || DL,
-      geometry: geometry,
-      options: { raster: true, hover: true, select: true }
-    });
-    return ig._test;
-  };
+  const mountG = (geometry, dlRaw) => mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><g data-vellum-panel="panel-1-1"><g data-vellum-pan="panel-1-1"></g></g></svg>',
+    elements: { key: { delta: [7, 1, 1, 1, 1], at: [], v: [] }, mark: { levels: ["point", "rect", "path"], rv: [0, 1, 2, 0], rl: [2, 1, 1, 1] } },
+    marks: { href: "data:image/png;base64,", width: 400, height: 100, panels: "panel-1-1" },
+    displayList: dlRaw || DL,
+    geometry: geometry,
+    options: { raster: true, hover: true, select: true }
+  }, 400, 100).inst._test;
   const blk = { key: ["8"], kind: ["segment"], n: [2], x: [0, 10], y: [0, 10] };
   const gl = mountG(Object.assign({ dl: 1 }, blk));
   ok(gl.geomVertexCount() === 8, "the listed path's 6 vertices are appended to the block's 2");
@@ -161,10 +152,7 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
     '<g data-vellum-panel="panel-1-1"><g data-vellum-pan="panel-1-1"><g role="grid"><path d="M0 0 L0 80"/></g></g></g>' +
     '<g data-vellum-panel="legend"><rect data-key="legend:a" x="185" y="5" width="5" height="5"/></g></svg>';
   function mountKeyed(dl, keys, opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    return mount({
       svg: svg,
       elements: {
         key: keys, mark: ["rect", "point", "point", "point", "point", "rect"],
@@ -177,8 +165,7 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
       marks: { href: "data:image/png;base64,", width: 200, height: 100, panels: "panel-1-1" },
       displayList: dl,
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", a11y: true }, opts || {})
-    });
-    return { el: e, inst: inst };
+    }, 200, 100);
   }
   const t = mountKeyed(mkDl(6, { type: "u8", n: 5, seq: [1, 1] }, []), EK, { detailMarks: 4 });
   ok(t.inst._test.displayListSize() === 5 && t.inst._test.displayListKeys().join(",") === EK.join(","), "the widget decodes a list keyed by its element table");
@@ -288,11 +275,8 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
     const orig = proto.getContext;
     // the widget's canvas records into `ctx`, group layers into `layer`
     proto.getContext = function () { return this.classList && this.classList.contains("vellumwidget-canvas") ? ctx : layer; };
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
     const keys = ["p1", "p2", "p3", "p4", "p5"];
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: svg,
       elements: { key: keys, mark: keys.map(() => "point"), cond: keys.map(() => ["pick:color"]) },
       panels: [panel],
@@ -301,7 +285,7 @@ const { ok, window, document, widgetDef, T, fireOn, b64, f32, u8, finish } = req
       interactions: { selections: [{ name: "pick", kind: "point", on: "click", empty: true }],
         conditions: [{ selection: "pick", aes: "color", if_false: "#cccccc", empty: true }], filters: [] },
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", detailMarks: 10 }, (o && o.options) || {})
-    });
+    }, 200, 100);
     return { el: e, inst: inst, ctx: ctx, layer: layer, restore: function () { proto.getContext = orig; } };
   }
   const m = mountV2();

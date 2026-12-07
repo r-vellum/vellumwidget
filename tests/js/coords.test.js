@@ -1,7 +1,7 @@
 // Pixel <-> data mapping for brushes and the _zoom report
 // (srcts/features/coords.ts, srcts/scales.ts).
 "use strict";
-const { ok, untype, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, untype, window, T, mount, finish } = require("./harness");
 
 // ===================== data-space mapping (#5 brush, #4 zoom) =====================
 // pure inverters
@@ -23,10 +23,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
 }
 {
   // instance seam: panelAt / dataRangeOf / brushDataFields over a real payload
-  const elD = document.createElement("div");
-  document.body.appendChild(elD);
-  const iD = widgetDef.factory(elD);
-  iD.renderValue({
+  const iD = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420"><path data-key="a" d="M300 210h4v4z"/></svg>',
     elements: { key: ["a"], x0: [300], y0: [210], x1: [304], y1: [214] },
     panels: {
@@ -35,7 +32,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 }
     },
     options: { hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
-  });
+  }).inst;
   ok(iD._test.panelAt(300, 210) !== null, "panelAt: a point inside the panel resolves");
   ok(iD._test.panelAt(50, 5) !== null, "panelAt: outside but sole panel -> that panel");
   const d = iD._test.dataRangeOf(iD._test.panelAt(300, 210), 100, 10, 300, 210);
@@ -45,14 +42,11 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   ok(bf.x0d === 0 && bf.x1d === 50 && bf.y0d === 25 && bf.y1d === 50 && bf.panel === "panel-1-1",
     "brushDataFields: data-space bounds for a brushed region");
   // no panels -> pixel-only (empty data fields)
-  const elN = document.createElement("div");
-  document.body.appendChild(elN);
-  const iN = widgetDef.factory(elN);
-  iN.renderValue({
+  const iN = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path data-key="a" d="M1 1h9v9z"/></svg>',
     elements: { key: ["a"], x0: [1], y0: [1], x1: [10], y1: [10] },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }).inst;
   ok(Object.keys(iN._test.brushDataFields({ x0: 0, y0: 0, x1: 5, y1: 5 })).length === 0, "no panels: brushDataFields is empty (pixel-only)");
 }
 {
@@ -60,10 +54,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   // range per panel it covers, clipped to that panel; the top-level fields only
   // when the brush belongs to one panel.
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const elM = document.createElement("div");
-  document.body.appendChild(elM);
-  const iM = widgetDef.factory(elM);
-  iM.renderValue({
+  const iM = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300"><path data-key="a" d="M100 100h4v4z"/><path data-key="b" d="M400 100h4v4z"/></svg>',
     elements: { key: ["a", "b"], x0: [100, 400], y0: [100, 100], x1: [104, 404], y1: [104, 104] },
     panels: [
@@ -73,7 +64,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       { name: "inset", px0: 500, py0: 20, px1: 570, py1: 90, x: ax(0, 7), y: ax(0, 7) }
     ],
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }).inst;
   const B = (r) => iM._test.brushDataFields(r);
   const across = B({ x0: 20, y0: 150, x1: 450, y1: 290 }); // centre in cell 1, spills into cell 2
   ok(across.panel === undefined && across.x0d === undefined && across.panels.length === 2,
@@ -107,11 +98,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
   window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
-  const elZ = document.createElement("div");
-  elZ.id = "zd";
-  document.body.appendChild(elZ);
-  const iZ = widgetDef.factory(elZ);
-  iZ.renderValue({
+  const iZ = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420"><path data-key="a" d="M300 210h4v4z"/></svg>',
     elements: { key: ["a"], x0: [300], y0: [210], x1: [304], y1: [214] },
     panels: {
@@ -120,7 +107,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 }
     },
     options: { hover: true, select: true, zoom: true, selectMode: "multiple" }
-  });
+  }, 100, 100, "zd").inst;
   iZ._call("resetZoom"); // full view 0..600 x 0..420 -> extrapolated data range
   const z = captured["zd_zoom"];
   ok(z && z.data && z.data.panel === "panel-1-1", "_zoom: carries data-space range + panel");
@@ -145,19 +132,12 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
     { name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90, x: lin(100), y: lin(50) },
     { name: "panel-1-2", px0: 220, py0: 10, px1: 380, py1: 90, x: lin(200), y: lin(50) } // free x scale
   ];
-  const mk = (id, axisZoom) => {
-    const e = document.createElement("div");
-    e.id = id;
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 400, 100);
-    i.renderValue({
-      svg: facetSvgZ,
-      elements: { key: ["a", "b"], mark: ["point", "point"], x0: [99, 299], y0: [49, 49], x1: [101, 301], y1: [51, 51] },
-      panels: panelsZ,
-      options: { axisZoom: axisZoom, hover: true, zoom: true }
-    });
-    return i;
-  };
+  const mk = (id, axisZoom) => mount({
+    svg: facetSvgZ,
+    elements: { key: ["a", "b"], mark: ["point", "point"], x0: [99, 299], y0: [49, 49], x1: [101, 301], y1: [51, 51] },
+    panels: panelsZ,
+    options: { axisZoom: axisZoom, hover: true, zoom: true }
+  }, 400, 100, id).inst;
   const near2 = (r, lo, hi) => r && Math.abs(r[0] - lo) < 1e-9 && Math.abs(r[1] - hi) < 1e-9;
   const iA = mk("zf", true);
   ok(iA._test.axisZoomActive() === true, "_zoom panels: the facet fixture is axis-zoomable");
@@ -183,11 +163,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
   const savedShiny = window.Shiny, savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
   window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
-  const e = document.createElement("div");
-  e.id = "zs";
-  document.body.appendChild(e);
-  const i = widgetDef.factory(e);
-  i.renderValue({
+  const i = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420"><path data-key="a" d="M300 210h4v4z"/></svg>',
     elements: { key: ["a"], x0: [300], y0: [210], x1: [304], y1: [214] },
     panels: {
@@ -196,7 +172,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 }
     },
     options: { hover: true, zoom: true }
-  });
+  }, 100, 100, "zs").inst;
   i._call("resetZoom");
   const z = captured["zs_zoom"];
   ok(z && z.data && z.data.x[0] === -25 && z.panels && JSON.stringify(z.panels["panel-1-1"]) === JSON.stringify(z.data),
@@ -241,10 +217,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
 }
 {
   // instance: brushDataFields omits the declined axis, keeps the invertible one
-  const elB = document.createElement("div");
-  document.body.appendChild(elB);
-  const iB = widgetDef.factory(elB);
-  iB.renderValue({
+  const iB = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><path data-key="a" d="M50 50h4v4z"/></svg>',
     elements: { key: ["a"], x0: [50], y0: [50], x1: [54], y1: [54] },
     panels: {
@@ -253,7 +226,7 @@ ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
       y: { type: "continuous", transform: "identity", native_lo: 0, native_hi: 100 }
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }).inst;
   const bf = iB._test.brushDataFields({ x0: 0, y0: 0, x1: 100, y1: 100 });
   ok(bf.x0d === undefined && bf.x1d === undefined, "brushDataFields omits the un-invertible x axis");
   ok(typeof bf.y0d === "number" && bf.panel === "p", "brushDataFields keeps the invertible y axis + panel");

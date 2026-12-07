@@ -6,11 +6,6 @@ const { ok, window, document, widgetDef, T, mount, fireOn, finish } = require(".
 ok(widgetDef && widgetDef.name === "vellumwidget", "bundle registers the vellumwidget widget");
 ok(typeof widgetDef.factory === "function", "widget exposes a factory");
 
-// Mount an instance.
-const el = document.createElement("div");
-document.body.appendChild(el);
-const inst = widgetDef.factory(el, 400, 300);
-
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
   '<g data-vellum-panel="panel-1-1">' +
@@ -20,14 +15,14 @@ const svg =
   '<rect x="0" y="0" width="200" height="100" fill="none"/>' + // un-keyed decoration
   "</g></svg>";
 
-inst.renderValue({
+const { el, inst } = mount({
   svg: svg,
   elements: [
     { key: "a", tooltip: "Alpha", hover_group: "g1" },
     { key: "b", tooltip: "Beta", hover_group: "g1" }
   ],
   options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-});
+}, 400, 300);
 
 const root = el;
 const svgEl = el.querySelector("svg");
@@ -75,15 +70,11 @@ fire("click", bPaths[0]);
 ok(el.querySelectorAll(".vellumwidget-selected").length === 0, "clicking a selected element deselects the group");
 
 // --- tooltip falls back to the key when no tooltip text is provided ---
-const el2 = document.createElement("div");
-document.body.appendChild(el2);
-const inst2 = widgetDef.factory(el2, 100, 100);
-inst2.renderValue({
+const { el: el2, svg: svg2 } = mount({
   svg: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><path data-key="k9" d="M1 1h2v2z"/></svg>',
   elements: [{ key: "k9" }],
   options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
 });
-const svg2 = el2.querySelector("svg");
 const ev2 = new window.MouseEvent("pointermove", { bubbles: true });
 Object.defineProperty(ev2, "target", { value: el2.querySelector('[data-key="k9"]') });
 svg2.dispatchEvent(ev2);
@@ -91,10 +82,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 
 // --- a text mark without a tooltip shows no key; over a bar, the bar's ---
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const iLabel = widgetDef.factory(e, 100, 100);
-  iLabel.renderValue({
+  const { el: e, inst: iLabel, svg: svgLabel } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
       '<path data-key="bar1" d="M10 10h20v80h-20z"/>' +
       '<text data-key="p1-1:l2:1" x="12" y="50">3</text>' +
@@ -109,7 +97,6 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
   });
-  const svgLabel = e.querySelector("svg");
   const tipLabel = e.querySelector(".vellumwidget-tip");
   const hoverLabel = (k, x, y) => {
     const ev = new window.MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: y });
@@ -144,17 +131,14 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 {
   const key = [], x0 = [], y0 = [], x1 = [], y1 = [];
   for (let i = 0; i < 2500; i++) { key.push("k" + i); x0.push(i); y0.push(0); x1.push(i + 1); y1.push(1); }
-  const eBig = document.createElement("div");
-  document.body.appendChild(eBig);
-  const iBig = widgetDef.factory(eBig, 200, 100);
-  iBig.renderValue({
+  const eBig = mount({
     // Only two marks are actually drawn in the SVG; the 2500 elements just push the
     // widget into large-dim mode (the overlay clones whichever hovered node exists).
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
       '<path data-key="k0" d="M10 10h5v5z"/><path data-key="k1" d="M40 10h5v5z"/></svg>',
     elements: { key: key, x0: x0, y0: y0, x1: x1, y1: y1, tooltip: key },
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100).el;
   const holderBig = eBig.querySelector(".vellumwidget-svg-holder");
   const dimBig = eBig.querySelector(".vellumwidget-dim-layer");
   ok(!!dimBig, "large-dim: an overlay layer is present");
@@ -198,7 +182,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
       tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true,
       nearest: true, selectMode: "multiple", hoverMode: "x", crosshair: true
     }
-  });
+  }).el;
   const svgUEl = elU.querySelector("svg");
   const tipU = elU.querySelector(".vellumwidget-tip");
 
@@ -231,10 +215,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 }
 {
   // Exercise the column + nearest-axis helpers directly via the test seam.
-  const elH = document.createElement("div");
-  document.body.appendChild(elH);
-  const iH = widgetDef.factory(elH);
-  iH.renderValue({
+  const iH = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="50" viewBox="0 0 60 50">' +
       '<path data-key="s1" d="M8 5h4v4z"/><path data-key="t1" d="M8 40h4v4z"/>' +
@@ -244,7 +225,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
       x0: [8, 8, 48, 48], y0: [5, 40, 5, 40], x1: [12, 12, 52, 52], y1: [9, 44, 9, 44]
     },
     options: { hover: true, select: true, selectMode: "multiple", hoverMode: "x", crosshair: true }
-  });
+  }).inst;
   ok(iH._test.hoverMode() === "x", "options: hoverMode round-trips into the runtime");
   ok(
     JSON.stringify(iH._test.columnKeys("s1", "x").sort()) === JSON.stringify(["s1", "t1"]),
@@ -265,7 +246,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30"><path data-key="a" d="M10 10h5v5z"/></svg>',
     elements: [{ key: "a", tooltip: "A", x0: 10, y0: 10, x1: 15, y1: 15 }],
     options: { tooltip: true, hover: true, select: true, nearest: true, selectMode: "multiple", crosshair: true }
-  });
+  }).el;
   fireOn(elX.querySelector("svg"), "pointermove", elX.querySelector('[data-key="a"]'));
   ok(
     elX.querySelectorAll(".vellumwidget-crosshair-line").length === 2,
@@ -276,10 +257,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 
 // ===================== hover fast path: unchanged hover keys =====================
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const i = widgetDef.factory(e, 200, 100);
-  i.renderValue({
+  const { el: e, inst: i, svg: sv } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
       '<g data-vellum-panel="panel-1-1"><path data-key="a" fill="#ff0000" d="M1 1h9v9z"/>' +
       '<path data-key="b" fill="#00ff00" d="M40 1h9v9z"/></g></svg>',
@@ -289,8 +267,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
       conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
     },
     options: { tooltip: true, hover: true }
-  });
-  const sv = e.querySelector("svg");
+  }, 200, 100);
   const tp = e.querySelector(".vellumwidget-tip");
   const a = e.querySelector('[data-key="a"]');
   const b = e.querySelector('[data-key="b"]');
@@ -339,8 +316,6 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 // getScreenCTM(), which can report the attribute-based scale rather than the
 // rendered one and so under-map the pointer toward the top-left.
 {
-  const elZ = document.createElement("div");
-  document.body.appendChild(elZ);
   const svgZ =
     '<svg xmlns="http://www.w3.org/2000/svg" width="576" height="384" viewBox="0 0 576 384">' +
     '<g data-vellum-panel="p"><g data-vellum-pan="p">' +
@@ -348,8 +323,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     '<rect data-key="B" x="284" y="188" width="8" height="8"/>' +
     '<rect data-key="C" x="520" y="330" width="8" height="8"/>' +
     "</g></g></svg>";
-  const iZ = widgetDef.factory(elZ, 576, 384);
-  iZ.renderValue({
+  const elZ = mount({
     svg: svgZ,
     elements: [
       { key: "A", x0: 46, y0: 46, x1: 54, y1: 54 },
@@ -357,7 +331,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
       { key: "C", x0: 520, y0: 330, x1: 528, y1: 338 }
     ],
     options: { hover: true, tooltip: true, nearest: true }
-  });
+  }, 576, 384).el;
   const svgZE = elZ.querySelector("svg");
   // Simulate a render scaled to 0.5: each mark's DOM node reports its true scaled
   // screen rect (scene coord * 0.5). A "buggy" svg getScreenCTM / rect that implies
@@ -394,10 +368,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
     '<g data-vellum-panel="axis-x-5"><text x="20" y="4" transform="matrix(1 0 0 1 220 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g></svg>';
   const lin = (hi) => ({ type: "continuous", transform: "identity", data_lo: 0, data_hi: hi, native_lo: 0, native_hi: hi });
-  const eCal = document.createElement("div");
-  document.body.appendChild(eCal);
-  const iCal = widgetDef.factory(eCal, 400, 100);
-  iCal.renderValue({
+  const { el: eCal, inst: iCal, svg: svgCalE } = mount({
     svg: svgCal,
     elements: {
       key: ["a1", "a2", "b1", "b2", "sw"], mark: ["point", "point", "point", "point", "point"],
@@ -409,8 +380,7 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
       { name: "panel-1-2", px0: 220, py0: 10, px1: 380, py1: 90, x: lin(100), y: lin(50) }
     ],
     options: { axisZoom: true, hover: true, zoom: true, nearest: true }
-  });
-  const svgCalE = eCal.querySelector("svg");
+  }, 400, 100);
   let svgW = 400;
   svgCalE.getBoundingClientRect = () => ({ left: 0, top: 0, width: svgW, height: 100, right: svgW, bottom: 100 });
   ok(iCal._test.axisZoomActive() === true, "calibration: the two-facet fixture is axis-zoomable");
@@ -464,17 +434,14 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
 
 // --- nearest-hover skips graph edges (bbox of a diagonal edge is huge) -------
 {
-  const eG = document.createElement("div");
-  document.body.appendChild(eG);
-  const iG = widgetDef.factory(eG, 200, 200);
-  iG.renderValue({
+  const iG = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g data-vellum-panel="panel-1-1">' +
       '<circle data-key="n1" cx="1" cy="1" r="1"/><path data-key="ed" d="M0 0L100 100"/></g></svg>',
     // n1: a small node bbox at the corner; ed: an edge whose bbox spans the whole
     // 100x100 diagonal. source/target present only on the edge.
     elements: { key: ["n1", "ed"], x0: [0, 0], y0: [0, 0], x1: [2, 100], y1: [2, 100], source: [null, "n1"], target: [null, "n2"] },
     options: { hover: true }
-  });
+  }, 200, 200).inst;
   const T2 = iG._test;
   // (90,10) is deep inside the edge's bbox (bbox-distance 0) but far from the node;
   // the snap must skip the edge and return the node, not the edge.

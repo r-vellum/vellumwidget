@@ -1,7 +1,7 @@
 // Axis tick generation and labeller reproduction for re-ticked axes
 // (srcts/ticks.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, document, T, mount, finish } = require("./harness");
 
 // The re-ticker writes its labels as the plot's labeller did, or keeps
 // the static ticks when it can't.
@@ -330,16 +330,12 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">y</text></g></svg>';
   const yLin = { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50 };
   function mountOne(xAx) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 200, 100);
-    i.renderValue({
+    return mount({
       svg: svgOne,
       elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
       panels: { name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90, x: xAx, y: yLin },
       options: { axisZoom: true, hover: true, select: true, zoom: true }
-    });
-    return i;
+    }, 200, 100).inst;
   }
   // x labels sit on the scraped x-axis baseline (94); y labels at x = 16.
   const xLabels = (i) => i._test.retickLabels().filter((l) => near(l.y, 94)).map((l) => l.text);
@@ -381,10 +377,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">x</text></g>',
     '<g data-vellum-panel="axis-x-3"><text x="-8" y="16" transform="matrix(1 0 0 1 20 90)" text-anchor="start" dominant-baseline="alphabetic" font-size="12">2020-01-01</text>' +
     '<text x="-1" y="30.4" transform="matrix(1 0 0 1 20 90)" text-anchor="start" dominant-baseline="alphabetic" font-size="12">00:00:00</text></g>');
-  const e2 = document.createElement("div");
-  document.body.appendChild(e2);
-  const wrapW = widgetDef.factory(e2, 200, 100);
-  wrapW.renderValue({
+  const e2 = mount({
     svg: wrapSvg,
     elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
     panels: { name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90, y: yLin,
@@ -392,7 +385,7 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
         type: "datetime", transform: "identity", time_unit: "second",
         breaks: [1577836800, 1577858400], labels: ["2020-01-01 00:00:00", "2020-01-01 06:00:00"] }) },
     options: { axisZoom: true, zoom: true }
-  });
+  }, 200, 100).el;
   const wl = e2.querySelector(".vellumwidget-retick-layer text");
   const wts = wl ? wl.querySelectorAll("tspan") : [];
   ok(wts.length === 2 && near(parseFloat(wts[1].getAttribute("dy")), 14.4),
@@ -405,16 +398,13 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   const rotSvg = svgOne.replace(
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">x</text></g>',
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90) rotate(-45 20 4)" text-anchor="end" dominant-baseline="text-before-edge" font-size="12">x</text></g>');
-  const e3 = document.createElement("div");
-  document.body.appendChild(e3);
-  const rotW = widgetDef.factory(e3, 200, 100);
-  rotW.renderValue({
+  const e3 = mount({
     svg: rotSvg,
     elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
     panels: { name: "panel-1-1", px0: 20, py0: 10, px1: 180, py1: 90, y: yLin,
       x: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 100, native_lo: 0, native_hi: 100 } },
     options: { axisZoom: true, zoom: true }
-  });
+  }, 200, 100).el;
   const rl = [...e3.querySelectorAll(".vellumwidget-retick-layer text")].filter((t) => Math.abs(parseFloat(t.getAttribute("y")) - 94) < 1e-6);
   const rtr = rl.length ? rl[0].getAttribute("transform") : "";
   ok(rl.length > 0 && rl.every((t) => /^rotate\(-45 [-\d.e]+ 94\)$/.test(t.getAttribute("transform") || "") &&
@@ -440,15 +430,12 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
     { name: "panel-1-2", px0: 220, py0: 10, px1: 380, py1: 90, x: xLin, y: yLin }
   ];
   function mountFacet(svgStr, panels) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 400, 100);
-    i.renderValue({
+    const { el: e, inst: i } = mount({
       svg: svgStr || facetSvg,
       elements: { key: ["a", "b"], mark: ["point", "point"], x0: [99, 299], y0: [49, 49], x1: [101, 301], y1: [51, 51] },
       panels: panels || facetPanels,
       options: { axisZoom: true, hover: true, select: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 400, 100);
     e.querySelector("svg").getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 100, right: 400, bottom: 100 });
     return { el: e, inst: i };
   }

@@ -293,7 +293,7 @@ test_that("a ragged column with several values ships as a dictionary of sets", {
 })
 
 test_that("two legend aesthetics ship a dictionary, not the list form, in raster mode", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   set.seed(62)
   df <- data.frame(
     x = rnorm(300),

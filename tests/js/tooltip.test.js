@@ -1,7 +1,7 @@
 // Tooltip HTML sanitising and tooltip behaviour: delay, sticky, follow
 // (srcts/tooltip.ts).
 "use strict";
-const { ok, document, widgetDef, T, fireOn, slowChecks, finish } = require("./harness");
+const { ok, T, mount, fireOn, slowChecks, finish } = require("./harness");
 
 // ===================== tooltip sanitizer (safe HTML) =====================
 ok(T.sanitizeTip("line1<br>line2") === "line1<br>line2", "sanitizeTip: <br> is allowed");
@@ -22,14 +22,11 @@ ok(
 
 // tooltip renders as HTML in the DOM (bold + line break)
 {
-  const elH = document.createElement("div");
-  document.body.appendChild(elH);
-  const iH = widgetDef.factory(elH, 200, 100);
-  iH.renderValue({
+  const elH = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path data-key="h" d="M10 10h5v5h-5z"/></svg>',
     elements: [{ key: "h", tooltip: "Name: <b>Bob</b><br>Age: 30" }],
     options: { tooltip: true, hover: true }
-  });
+  }, 200, 100).el;
   fireOn(elH.querySelector("svg"), "pointermove", elH.querySelector('[data-key="h"]'));
   const tipH = elH.querySelector(".vellumwidget-tip");
   ok(tipH.querySelector("b") !== null, "tooltip renders <b> as a real element");
@@ -38,15 +35,12 @@ ok(
 // ===================== tooltip polish: delay / sticky / follow (#14) =====================
 {
   function mountTip(opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e);
-    i.renderValue({
+    const { el, svg } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30"><path data-key="a" d="M10 10h5v5z"/></svg>',
       elements: [{ key: "a", tooltip: "A", x0: 10, y0: 10, x1: 15, y1: 15 }],
       options: Object.assign({ tooltip: true, hover: true, select: true, selectMode: "multiple" }, opts)
     });
-    return { el: e, svg: e.querySelector("svg"), tip: e.querySelector(".vellumwidget-tip") };
+    return { el: el, svg: svg, tip: el.querySelector(".vellumwidget-tip") };
   }
   function hover(m) { fireOn(m.svg, "pointermove", m.el.querySelector('[data-key="a"]')); }
 
