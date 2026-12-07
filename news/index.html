@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">vellumwidget</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.20.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.21.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,15 +49,15 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="vellumwidget-development-version">vellumwidget (development version)<a class="anchor" aria-label="anchor" href="#vellumwidget-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.21.0" id="vellumwidget-0210">vellumwidget 0.21.0<a class="anchor" aria-label="anchor" href="#vellumwidget-0210"></a></h2>
 <div class="section level3">
-<h3 id="breaking-changes-development-version">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-development-version"></a></h3>
+<h3 id="breaking-changes-0-21-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-21-0"></a></h3>
 <ul><li><p><code>input$&lt;id&gt;_selected</code> is <code>character(0)</code>, not <code>NULL</code>, when nothing is selected, also at start-up and after a clear. Test for “no selection” with <code>length(x) == 0</code> instead of <code><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null()</a></code>.</p></li>
 <li><p>In a composition, <code>input$&lt;id&gt;_hover</code>, <code>input$&lt;id&gt;_click</code> and <code>input$&lt;id&gt;_brush$keys</code> report a mark’s <code>data_id</code> without its cell prefix (<code>"p1"</code>, not <code>"cell-2:p1"</code>). <code>_click$element</code> and <code>_brush$elements</code> carry the scoped keys, which <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_select()</a></code> accepts.</p></li>
 <li><p>When several panels share a brush, <code>input$&lt;id&gt;_brush</code> drops its top-level <code>panel</code> and <code>x0d</code>..<code>y1d</code>, and <code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">select_interval()</a></code> events drop <code>interval</code>; read the per-panel <code>panels</code> and <code>intervals</code> instead.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<h3 id="new-features-0-21-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-21-0"></a></h3>
 <ul><li><p><code>input$&lt;id&gt;_brush</code> gains <code>panels</code>, the brush’s data-space range in each panel it covers, instead of stretching one panel’s scale across its neighbours.</p></li>
 <li><p><code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">select_interval()</a></code> events carry <code>intervals</code>, one range per panel. A brush shared by several panels applies each panel’s range to the marks drawn in that panel.</p></li>
 <li><p>A widget on both a linking <code>group</code> and a crosstalk group passes a selection arriving on one channel on to the other, so a selection in a widget on the <code>group</code> alone also reaches crosstalk peers such as DT, and vice versa.</p></li>
@@ -66,7 +66,7 @@
 <li><p>A point layer keyed by the same <code>data_id</code> as a line no longer shares the line’s key, so filtering or selecting its first point leaves the line alone.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="minor-improvements-and-fixes-development-version">Minor improvements and fixes<a class="anchor" aria-label="anchor" href="#minor-improvements-and-fixes-development-version"></a></h3>
+<h3 id="minor-improvements-and-fixes-0-21-0">Minor improvements and fixes<a class="anchor" aria-label="anchor" href="#minor-improvements-and-fixes-0-21-0"></a></h3>
 <ul><li><p>Re-ticked axis labels after a zoom keep the plot’s labeller when the widget can reproduce it (prefix, suffix, thousands commas, percent, fixed decimals, unicode minus). Other labellers, including a comma decimal mark, keep the static breaks and labels, moved with the zoom.</p></li>
 <li><p>Integer breaks under a word (<code>"Q1"</code>, <code>"Week 3"</code>) re-tick on whole numbers only.</p></li>
 <li><p>Zoomed in between two static breaks of a labeller the widget can’t reproduce, the axis keeps unlabelled ticks and gridlines instead of showing an empty panel.</p></li>
@@ -114,7 +114,7 @@
 <li><p>Partial axis zoom finds a skipped panel by its rect in the payload, so a blank <code>panel.background</code> no longer lets a label-less axis of that panel hide with the zoomed one.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="documentation-development-version">Documentation<a class="anchor" aria-label="anchor" href="#documentation-development-version"></a></h3>
+<h3 id="documentation-0-21-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-21-0"></a></h3>
 <ul><li><p><code><a href="../reference/as_widget.html">?as_widget</a></code> says what a double-click slower than the 300 ms window does under <code>legend_click</code>.</p></li>
 <li><p><code><a href="../reference/widget-options.html">render_options()</a></code> documents what the display list covers in each <code>mode</code>, with re-measured <code>precision</code>, <code>max_marks</code> and <code>webgl</code> figures.</p></li>
 <li><p><code><a href="../reference/as_widget.html">as_widget()</a></code> and <code>?vellumwidget-shiny</code> say that <code>input$&lt;id&gt;_click</code> and <code>input$&lt;id&gt;_hover</code> report a legend swatch’s own key.</p></li>

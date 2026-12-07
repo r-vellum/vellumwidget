@@ -1,6 +1,6 @@
 # Changelog
 
-## vellumwidget (development version)
+## vellumwidget 0.21.0
 
 ### Breaking changes
 
