@@ -53,7 +53,7 @@ test_that("a raster widget decodes the compact index (click selects a point)", {
 
 test_that("a split-render raster widget zooms by axis and re-ticks", {
   skip_browser()
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   set.seed(1)
   n <- 25000L
   df <- data.frame(
@@ -895,7 +895,7 @@ test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte"
 
 test_that("a facet panned past its own data shows none of its neighbour's marks", {
   skip_browser()
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   # red points in panel B only; panel A is panned onto B's scene region, so
   # an unclipped copy of the mark image (or of a run spanning both panels)
   # there would show B's red marks in A
