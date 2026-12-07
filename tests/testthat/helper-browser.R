@@ -102,3 +102,17 @@ mark_centre <- function(b, key) {
     ","
   )[[1]])
 }
+
+# Zoom widget #w1 in session `b` to a window of payload panel `pn` whose left
+# and top sit at fractions `x` and `y` of the panel and whose size is `w` x `h`
+# of it.
+set_view <- function(b, pn, x, y, w, h) {
+  b$Runtime$evaluate(sprintf(
+    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
+    pn$px0 + x * (pn$px1 - pn$px0),
+    pn$py0 + y * (pn$py1 - pn$py0),
+    w * (pn$px1 - pn$px0),
+    h * (pn$py1 - pn$py0)
+  ))
+  invisible()
+}

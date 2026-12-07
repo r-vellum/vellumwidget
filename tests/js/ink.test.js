@@ -1,6 +1,6 @@
 // Feedback ink and the plot background it follows (srcts/ink.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, finish } = require("./harness");
+const { ok, document, T, mount, finish } = require("./harness");
 
 // ============ feedback ink follows the plot background ============
 // The selection ring / crosshair / colorbar wash contrast with the background the
@@ -15,8 +15,6 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
   ok(T.isDarkBg([127, 127, 127]) && T.isDarkBg([13, 17, 33]), "theme_dark's grey50 and a cyberpunk ink are dark");
 
   const mk = (panelFill, plotFill, style) => {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
       '<rect width="200" height="100" fill="#ffffff"/>' +
@@ -24,10 +22,8 @@ const { ok, window, document, widgetDef, T, finish } = require("./harness");
       '<g data-vellum-panel="panel-1-1"><g data-vellum-pan="panel-1-1">' +
       '<path d="M20 10 L180 10 L180 90 L20 90 Z" fill="' + panelFill + '"/>' +
       '<path data-key="a" d="M100 50h2v2z"/></g></g></svg>';
-    const i = widgetDef.factory(e, 200, 100);
-    i.renderValue({ svg: svg, elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
-      options: { hover: true, select: true, style: style || {} } });
-    return e;
+    return mount({ svg: svg, elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
+      options: { hover: true, select: true, style: style || {} } }, 200, 100).el;
   };
   const ink = (e, v) => e.style.getPropertyValue(v || "--vellumwidget-ink");
   const light = mk("#ebebeb", "#ffffff");

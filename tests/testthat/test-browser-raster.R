@@ -53,7 +53,7 @@ test_that("a raster widget decodes the compact index (click selects a point)", {
 
 test_that("a split-render raster widget zooms by axis and re-ticks", {
   skip_browser()
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   set.seed(1)
   n <- 25000L
   df <- data.frame(
@@ -127,13 +127,7 @@ test_that("the zoomed canvas draws each mark's own colour from the display list"
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.3 * (pn$px1 - pn$px0),
-    pn$py0 + 0.3 * (pn$py1 - pn$py0),
-    0.3 * (pn$px1 - pn$px0),
-    0.3 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.3, 0.3, 0.3, 0.3)
   Sys.sleep(0.3)
   expect_identical(
     ev(
@@ -225,13 +219,7 @@ test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
   view <- function(f) {
-    ev(sprintf(
-      "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-      pn$px0 + (0.5 - f / 2) * (pn$px1 - pn$px0),
-      pn$py0 + (0.5 - f / 2) * (pn$py1 - pn$py0),
-      f * (pn$px1 - pn$px0),
-      f * (pn$py1 - pn$py0)
-    ))
+    set_view(b, pn, 0.5 - f / 2, 0.5 - f / 2, f, f)
     Sys.sleep(0.5) # past the settle delay
   }
   tier <- function() ev("HTMLWidgets.find('#w1')._test.markTier()")
@@ -352,13 +340,7 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
   expect_true(any(top[2:4] %in% pal)) # the members keep their own colour
   # mid: still grey
   pn <- w$x$panels[[1]]
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.25 * (pn$px1 - pn$px0),
-    pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0),
-    0.5 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.25, 0.25, 0.5, 0.5)
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_identical(canvas_colours(ev)[1], "204,204,204")
@@ -445,13 +427,7 @@ test_that("a per-row if_false paints non-members in the raster tiers", {
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "overview")
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
   pn <- w$x$panels[[1]]
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.4 * (pn$px1 - pn$px0),
-    pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0),
-    0.5 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.4, 0.25, 0.5, 0.5)
   Sys.sleep(0.6)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
@@ -508,13 +484,7 @@ test_that("a reference line added after the points is drawn over them", {
     ))
   }
   expect_gt(red_share(), 0.95) # overview: over the mark image
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.25 * (pn$px1 - pn$px0),
-    pn$py0 + 0.25 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0),
-    0.5 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.25, 0.25, 0.5, 0.5)
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_gt(red_share(), 0.95) # zoomed: over the marks canvas, moved with the panel
@@ -607,13 +577,7 @@ test_that("the toolbar export draws the marks as shown (condition, zoom)", {
   expect_gt(grey_share(img, 0.5, 0.95), 0.5) # non-members exported in the condition colour
   expect_lt(grey_share(img, 0.02, 0.3), 0.05) # members keep their own colour
   # zoomed (mid tier): the export is the exact redraw, so the condition holds
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.2 * (pn$px1 - pn$px0),
-    pn$py0 + 0.2 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0),
-    0.5 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.2, 0.2, 0.5, 0.5)
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   img <- export_png()
@@ -639,13 +603,7 @@ test_that("gradient bars (display list v2) reach the detail tier", {
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
-  ev(sprintf(
-    "HTMLWidgets.find('#w1')._test.setView({x:%f,y:%f,w:%f,h:%f})",
-    pn$px0 + 0.2 * (pn$px1 - pn$px0),
-    pn$py0 + 0.4 * (pn$py1 - pn$py0),
-    0.5 * (pn$px1 - pn$px0),
-    0.5 * (pn$py1 - pn$py0)
-  ))
+  set_view(b, pn, 0.2, 0.4, 0.5, 0.5)
   Sys.sleep(0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "detail")
   expect_true(ev(
@@ -937,7 +895,7 @@ test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte"
 
 test_that("a facet panned past its own data shows none of its neighbour's marks", {
   skip_browser()
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   # red points in panel B only; panel A is panned onto B's scene region, so
   # an unclipped copy of the mark image (or of a run spanning both panels)
   # there would show B's red marks in A

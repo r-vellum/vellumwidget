@@ -115,8 +115,7 @@ test_that("raster mode ships the element index in the compact encoding", {
 
 test_that("the raster base image is encoded in memory (no temp file)", {
   local_single_raster()
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+  scene <- two_point_scene()
   before <- list.files(tempdir())
   w <- as_widget(scene, render = render_options(mode = "raster"))
   # `scene_png()` hands over the bytes, so nothing lands in tempdir() -- and
@@ -127,8 +126,7 @@ test_that("the raster base image is encoded in memory (no temp file)", {
 
 test_that("the raster base image is rendered at 2x for HiDPI screens", {
   local_single_raster()
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+  scene <- two_point_scene()
   w <- as_widget(scene, render = render_options(mode = "raster"))
   # The shell is in device px -- the space the bboxes are in -- while the image
   # it carries has twice as many pixels per side.
@@ -161,7 +159,7 @@ test_that("the raster shell is the same size as the SVG mode's, at any page size
 })
 
 test_that("raster mode uses the split render when vellum has it", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   set.seed(1)
   df <- data.frame(
     x = rnorm(60),
@@ -193,8 +191,7 @@ test_that("raster mode uses the split render when vellum has it", {
   # SVG mode ships no mark layer
   expect_null(as_widget(p, render = render_options(mode = "svg"))$x$marks)
   # a raw scene names no panels: every keyed mark is in the layer, laid over all
-  sc <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+  sc <- two_point_scene()
   wr <- as_widget(sc, render = render_options(mode = "raster"))
   expect_null(wr$x$marks$panels)
   expect_match(wr$x$marks$href, "^data:image/png;base64,")
@@ -220,7 +217,7 @@ test_that("every legend panel stays in the furniture", {
     c("panel-1-1", "cell-2-panel-1-1", "cell-1-inset-1-panel-1-1")
   )
   # a legend placed off the theme position ("legend-bottom") is not a data panel
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   d <- data.frame(x = 1:20, y = 1:20, g = rep(c("a", "b"), 10), id = 1:20)
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id) |>
@@ -248,7 +245,7 @@ test_that("a marginal plot's strips stay in the furniture", {
   )
   # an inset over a plot with marginals: every panel of the mark layer has
   # its pan group, so the split render keeps axis zoom
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   mt <- transform(mtcars, id = rownames(mtcars))
   a <- vellumplot::vplot(mt) |>
     vellumplot::mark_point(x = wt, y = mpg, data_id = id) |>
@@ -266,7 +263,7 @@ test_that("a marginal plot's strips stay in the furniture", {
 })
 
 test_that("a plot with no keyed mark still places its mark layer in the panels", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   # no tooltip or id: nothing is keyed, but the (empty) mark layer goes into
   # the panels' pan groups, so the runtime zooms by axis, not by viewBox
   p <- vellumplot::vplot(faithful) |>
@@ -343,7 +340,7 @@ test_that(".svg_drawn_or_null() keeps only an SVG that draws something", {
 })
 
 test_that("raster mode ships the marks-only display list when vellum has it", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_not(.display_list_supported(), "vellum without the display list")
   set.seed(1)
   df <- data.frame(
@@ -384,7 +381,7 @@ test_that("raster mode ships the marks-only display list when vellum has it", {
 })
 
 test_that("above max_marks each element ships its mark colour for the dots", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_no_display_list_keys()
   set.seed(1)
   df <- data.frame(
@@ -427,7 +424,7 @@ test_that("above max_marks each element ships its mark colour for the dots", {
 })
 
 test_that("above max_marks each element ships its point marker for the dots", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_no_display_list_keys()
   set.seed(58)
   df <- data.frame(
@@ -472,7 +469,7 @@ test_that("above max_marks each element ships its point marker for the dots", {
 })
 
 test_that("above max_marks hollow marks are flagged for the dots", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_no_display_list_keys()
   set.seed(63)
   df <- data.frame(x = round(rnorm(80), 1), g = rep(c("a", "b"), 40), id = 1:80)
@@ -507,7 +504,7 @@ test_that("above max_marks hollow marks are flagged for the dots", {
 })
 
 test_that("raster geometry leaves the listed keys to the display list", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_no_display_list_keys()
   set.seed(49)
   d <- data.frame(
@@ -911,8 +908,7 @@ test_that("render_options(detail_marks) reaches the runtime", {
   expect_equal(render_options()$detail_marks, 3000)
   expect_error(render_options(detail_marks = -1), "at least 0")
   expect_error(render_options(detail_marks = NA), "detail_marks")
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
+  scene <- bare_point_scene()
   w <- as_widget(
     scene,
     render = render_options(mode = "raster", detail_marks = 500)
@@ -921,8 +917,7 @@ test_that("render_options(detail_marks) reaches the runtime", {
 })
 
 test_that("render_options(max_zoom) reaches the runtime in SVG and raster mode", {
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
+  scene <- bare_point_scene()
   expect_identical(as_widget(scene)$x$options$maxZoom, 100)
   for (mode in c("svg", "raster")) {
     w <- as_widget(scene, render = render_options(mode = mode, max_zoom = 400))
@@ -941,16 +936,14 @@ test_that("render_options() validates max_marks", {
 })
 
 test_that(".png_dims reads the IHDR of the encoded bytes", {
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
+  scene <- bare_point_scene()
   png <- vellum::scene_png(scene)
   expect_equal(.png_dims(png), list(width = 200, height = 200))
   expect_null(.png_dims(png[1:10]))
 })
 
 test_that("mode = 'auto' switches to raster above raster_threshold, stays SVG below", {
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+  scene <- two_point_scene()
   # 2 keyed elements: default threshold keeps SVG
   expect_false(as_widget(scene)$x$options$raster)
   expect_match(as_widget(scene)$x$svg, 'data-key="a"', fixed = TRUE)
@@ -988,8 +981,7 @@ test_that("raster shell carries the scene title/description for accessibility", 
 
 test_that("text is ignored (with a warning) in raster mode", {
   local_single_raster()
-  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+  scene <- two_point_scene()
   expect_warning(
     as_widget(
       scene,
@@ -1002,7 +994,7 @@ test_that("text is ignored (with a warning) in raster mode", {
 })
 
 test_that("the display list indexes the element table's keys", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_not(
     .display_list_keys_supported(),
     "vellum without scene_display_list(keys =)"
@@ -1048,7 +1040,7 @@ test_that("the display list indexes the element table's keys", {
 })
 
 test_that("the display list ships compact coordinates by default", {
-  skip_if_not(.split_render_supported(), "vellum without the split render")
+  skip_if_no_split_render()
   skip_if_not(
     .display_list_precision_supported(),
     "vellum without scene_display_list(precision =)"

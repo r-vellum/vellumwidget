@@ -1,13 +1,10 @@
 // The toolbar, wheel/pinch/keyboard zoom wiring and SVG export
 // (srcts/features/toolbar.ts, srcts/features/viewport.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, firePointer, finish } = require("./harness");
+const { ok, window, T, mount, firePointer, finish } = require("./harness");
 
 // ===================== toolbar + zoom DOM wiring =====================
-const el3 = document.createElement("div");
-document.body.appendChild(el3);
-const inst3 = widgetDef.factory(el3, 200, 100);
-inst3.renderValue({
+const { el: el3, svg: svg3 } = mount({
   svg:
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
     '<path data-key="a" d="M0 0h10v10z"/><path data-key="b" d="M50 50h10v10z"/></svg>',
@@ -19,8 +16,7 @@ inst3.renderValue({
     tooltip: true, hover: true, select: true, brush: true, zoom: true,
     toolbar: true, nearest: true, selectMode: "multiple"
   }
-});
-const svg3 = el3.querySelector("svg");
+}, 200, 100);
 const toolbar = el3.querySelector(".vellumwidget-toolbar");
 ok(!!toolbar, "toolbar is rendered");
 ok(!!el3.querySelector(".vellumwidget-brush"), "brush overlay element exists");
@@ -76,8 +72,6 @@ ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download 
 
 // ============ SVG-mode export keeps class-based state styles ============
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
   const svgS =
     '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="s1" fill="#f00" d="M5 5h4v4h-4z"/>' +
@@ -85,8 +79,7 @@ ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download 
     '<path data-key="s3" fill="#00f" opacity="0.5" d="M35 5h4v4h-4z"/>' +
     '<path data-key="s4" fill="#000" d="M50 5h4v4h-4z"/>' +
     "</g></svg>";
-  const inst = widgetDef.factory(e, 200, 100);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: svgS,
     elements: [{ key: "s1", cond: ["pick:color"] }, { key: "s2", cond: ["pick:color"] }, { key: "s3", cond: ["pick:color"] }, { key: "s4", cond: ["pick:color"] }],
     interactions: {
@@ -94,7 +87,7 @@ ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download 
       conditions: [{ selection: "pick", aes: "color", empty: true }]
     },
     options: { hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 200, 100);
   inst._call("select", ["s1"]);
   e.querySelector('[data-key="s4"]').classList.add("vellumwidget-filtered");
   function exportSvgS(selector) {

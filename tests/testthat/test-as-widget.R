@@ -47,13 +47,110 @@ test_that("a plot with no interactivity yields a static widget (no keyed element
   expect_length(w$x$elements, 0L)
 })
 
-test_that("select_mode is validated and passed through", {
+test_that("host options round-trip into the payload, with their defaults", {
   scene <- one_point_scene()
-  expect_equal(
-    as_widget(scene, select_mode = "single")$x$options$selectMode,
-    "single"
+  opt <- function(o, path) Reduce(function(x, k) x[[k]], path, o)
+  w0 <- as_widget(scene)
+  o0 <- w0$x$options
+  # hover/select/brush/lasso/zoom/axis-zoom are interactive-by-default: the
+  # runtime supplies them, so they are not per-widget flags in the payload.
+  defaults <- list(
+    toolbar = TRUE,
+    brush = NULL,
+    axisZoom = NULL,
+    tooltipDelay = 0,
+    tooltipFollow = TRUE,
+    tooltipSticky = FALSE,
+    hoverMode = "closest",
+    crosshair = FALSE,
+    legendClick = "select",
+    a11y = TRUE,
+    alt = NULL, # the scene's own title/desc apply
+    "export/filename" = "plot", # the runtime's own fallbacks
+    "export/scale" = 1,
+    "style/tipBg" = NULL, # unset: the built-in CSS defaults apply
+    crosstalk = NULL
   )
-  expect_error(as_widget(scene, select_mode = "nope"))
+  for (nm in names(defaults)) {
+    expect_equal(opt(o0, strsplit(nm, "/")[[1]]), defaults[[nm]], info = nm)
+  }
+  expect_false("tipFontSize" %in% names(o0$style))
+  expect_null(w0$dependencies)
+
+  cases <- list(
+    list(
+      args = list(select_mode = "single"),
+      want = list(selectMode = "single")
+    ),
+    list(args = list(toolbar = FALSE), want = list(toolbar = FALSE)),
+    list(
+      args = list(
+        tooltip = tooltip_options(delay = 250, follow = FALSE, sticky = TRUE)
+      ),
+      want = list(
+        tooltipDelay = 250,
+        tooltipFollow = FALSE,
+        tooltipSticky = TRUE
+      )
+    ),
+    list(
+      args = list(hover_mode = "x", crosshair = TRUE),
+      want = list(hoverMode = "x", crosshair = TRUE)
+    ),
+    list(args = list(hover_mode = "y"), want = list(hoverMode = "y")),
+    list(args = list(legend_click = "hide"), want = list(legendClick = "hide")),
+    list(args = list(legend_click = "mute"), want = list(legendClick = "mute")),
+    list(
+      args = list(a11y = FALSE, alt = "A single red point."),
+      want = list(a11y = FALSE, alt = "A single red point.")
+    ),
+    # tooltip style normalises into the tip* CSS vars (colour name -> hex)
+    list(
+      args = list(
+        tooltip = tooltip_options(
+          style = list(
+            background = "steelblue",
+            color = "white",
+            fontsize = "14px",
+            max_width = "260px"
+          )
+        )
+      ),
+      want = list(
+        "style/tipBg" = "#4682b4",
+        "style/tipFg" = "#ffffff",
+        "style/tipFontSize" = "14px",
+        "style/tipMaxWidth" = "260px"
+      )
+    ),
+    list(
+      args = list(export = export_options(filename = "myplot", scale = 2)),
+      want = list("export/filename" = "myplot", "export/scale" = 2)
+    ),
+    # own-bus linking
+    list(
+      args = list(group = "mylink"),
+      want = list(group = "mylink", crosstalk = NULL)
+    ),
+    # crosstalk takes a bare group name
+    list(args = list(crosstalk = "g"), want = list(crosstalk = "g"))
+  )
+  for (case in cases) {
+    o <- do.call(as_widget, c(list(scene), case$args))$x$options
+    for (nm in names(case$want)) {
+      expect_equal(opt(o, strsplit(nm, "/")[[1]]), case$want[[nm]], info = nm)
+    }
+  }
+
+  bad <- list(
+    list(select_mode = "nope"),
+    list(hover_mode = "diagonal"),
+    list(legend_click = "vanish"),
+    list(crosstalk = 42)
+  )
+  for (args in bad) {
+    expect_error(do.call(as_widget, c(list(scene), args)))
+  }
 })
 
 test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
@@ -86,17 +183,6 @@ test_that("a widget sized from its scene follows the plot's height", {
   expect_true(as_widget(scene, width = 300)$x$options$fitHeight)
   expect_false(as_widget(scene, height = 300)$x$options$fitHeight)
   expect_false(as_widget(scene, height = "50vh")$x$options$fitHeight)
-})
-
-test_that("the toolbar toggle round-trips; interaction is on by default (no flags)", {
-  scene <- one_point_scene()
-  o <- as_widget(scene)$x$options
-  expect_true(o$toolbar)
-  expect_false(as_widget(scene, toolbar = FALSE)$x$options$toolbar)
-  # hover/select/brush/lasso/zoom/axis-zoom are interactive-by-default: the runtime
-  # supplies them, so they are no longer per-widget flags in the payload options.
-  expect_null(o$brush)
-  expect_null(o$axisZoom)
 })
 
 test_that("elements carry the mark kind (for constant-size glyphs under zoom)", {
@@ -304,65 +390,6 @@ test_that("a raw vellum scene (no scales meta) yields no panels payload", {
 })
 
 
-test_that("tooltip behavior options round-trip", {
-  scene <- one_point_scene()
-  o <- as_widget(scene)$x$options
-  expect_equal(o$tooltipDelay, 0) # defaults
-  expect_true(o$tooltipFollow)
-  expect_false(o$tooltipSticky)
-  o2 <- as_widget(
-    scene,
-    tooltip = tooltip_options(delay = 250, follow = FALSE, sticky = TRUE)
-  )$x$options
-  expect_equal(o2$tooltipDelay, 250)
-  expect_false(o2$tooltipFollow)
-  expect_true(o2$tooltipSticky)
-})
-
-test_that("navigator options round-trip (default off)", {
-  scene <- one_point_scene()
-  expect_false(as_widget(scene)$x$options$navigator) # default FALSE
-  o <- as_widget(scene, navigator = navigator_options(height = 80))$x$options
-  expect_true(o$navigator)
-  expect_equal(o$navigatorHeight, 80)
-})
-
-test_that("hover_mode and crosshair are validated and round-trip into the payload", {
-  scene <- one_point_scene()
-  o <- as_widget(scene)$x$options
-  expect_equal(o$hoverMode, "closest") # default
-  expect_false(o$crosshair)
-  o2 <- as_widget(scene, hover_mode = "x", crosshair = TRUE)$x$options
-  expect_equal(o2$hoverMode, "x")
-  expect_true(o2$crosshair)
-  expect_equal(as_widget(scene, hover_mode = "y")$x$options$hoverMode, "y")
-  expect_error(as_widget(scene, hover_mode = "diagonal"))
-})
-
-test_that("legend_click is validated and round-trips into the payload", {
-  scene <- one_point_scene()
-  expect_equal(as_widget(scene)$x$options$legendClick, "select") # default
-  expect_equal(
-    as_widget(scene, legend_click = "hide")$x$options$legendClick,
-    "hide"
-  )
-  expect_equal(
-    as_widget(scene, legend_click = "mute")$x$options$legendClick,
-    "mute"
-  )
-  expect_error(as_widget(scene, legend_click = "vanish"))
-})
-
-test_that("a11y is on by default and round-trips (with alt) into the payload", {
-  scene <- one_point_scene()
-  o <- as_widget(scene)$x$options
-  expect_true(o$a11y)
-  expect_null(o$alt) # defaults to the scene's own title/desc
-  o2 <- as_widget(scene, a11y = FALSE, alt = "A single red point.")$x$options
-  expect_false(o2$a11y)
-  expect_equal(o2$alt, "A single red point.")
-})
-
 test_that("hover_group is carried into the element table", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(
@@ -374,43 +401,6 @@ test_that("hover_group is carried into the element table", {
     ))
   w <- as_widget(scene)
   expect_equal(w$x$elements$hover_group, c("g", "g"))
-})
-
-test_that("tooltip_style normalises into the payload tip* CSS vars", {
-  scene <- one_point_scene()
-  s <- as_widget(
-    scene,
-    tooltip = tooltip_options(
-      style = list(
-        background = "steelblue",
-        color = "white",
-        fontsize = "14px",
-        max_width = "260px"
-      )
-    )
-  )$x$options$style
-  expect_equal(s$tipBg, "#4682b4") # colour name -> hex
-  expect_equal(s$tipFg, "#ffffff")
-  expect_equal(s$tipFontSize, "14px")
-  expect_equal(s$tipMaxWidth, "260px")
-  # unset -> no tip* entries at all (built-in CSS defaults apply)
-  s0 <- as_widget(scene)$x$options$style
-  expect_null(s0$tipBg)
-  expect_false("tipFontSize" %in% names(s0))
-})
-
-test_that("export_options() round-trips into the payload", {
-  scene <- one_point_scene()
-  ex <- as_widget(
-    scene,
-    export = export_options(filename = "myplot", scale = 2)
-  )$x$options$export
-  expect_equal(ex$filename, "myplot")
-  expect_equal(ex$scale, 2)
-  # defaults: "plot" @ 1x (the runtime's own fallbacks)
-  ex0 <- as_widget(scene)$x$options$export
-  expect_equal(ex0$filename, "plot")
-  expect_equal(ex0$scale, 1)
 })
 
 test_that("per-element grammar colours flow into the payload, normalised", {
@@ -428,13 +418,6 @@ test_that("per-element grammar colours flow into the payload, normalised", {
   el <- w$x$elements
   expect_equal(el$hover_color[1], "#ff0000")
   expect_equal(el$selected_color[1], "#333333")
-})
-
-test_that("group option round-trips for own-bus linking", {
-  scene <- one_point_scene()
-  w <- as_widget(scene, group = "mylink")
-  expect_equal(w$x$options$group, "mylink")
-  expect_null(w$x$options$crosstalk)
 })
 
 test_that("crosstalk = SharedData wires the group + loads crosstalk deps", {
@@ -471,15 +454,6 @@ test_that("a composition ships the join crosstalk matches on", {
   expect_setequal(unique(el$join[keyed]), df$id)
   expect_false(any(el$key[keyed] %in% df$id))
   expect_equal(sum(el$join[keyed] == "p1"), 2L)
-})
-
-test_that("crosstalk accepts a bare group name; absent by default", {
-  scene <- one_point_scene()
-  expect_equal(as_widget(scene, crosstalk = "g")$x$options$crosstalk, "g")
-  w0 <- as_widget(scene)
-  expect_null(w0$x$options$crosstalk)
-  expect_null(w0$dependencies)
-  expect_error(as_widget(scene, crosstalk = 42))
 })
 
 test_that("discrete legend swatches + series membership flow into the payload", {

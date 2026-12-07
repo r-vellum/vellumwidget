@@ -1,7 +1,7 @@
 // Cross-widget linking: the widget bus, crosstalk, and lines under linked
 // selections (srcts/linking.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, firePointer, svg2paths, asyncChecks, installCrosstalk, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, T, installCrosstalk, mount, fireOn, firePointer, svg2paths, asyncChecks, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -15,8 +15,8 @@ const linkOpts = () => ({
     nearest: true, selectMode: "multiple", group: "L1"
   }
 });
-const elA = mount(linkOpts());
-const elB = mount(linkOpts());
+const elA = mount(linkOpts()).el;
+const elB = mount(linkOpts()).el;
 // click "x" in A -> B reflects the same selection (linked by data-key)
 fireOn(elA.querySelector("svg"), "click", elA.querySelector('[data-key="x"]'));
 ok(elA.querySelector('[data-key="x"]').classList.contains("vellumwidget-selected"), "own bus: local selection applied in A");
@@ -31,7 +31,7 @@ const elG = mount({
     { key: "y", hover_group: "g", x0: 40, y0: 1, x1: 49, y1: 10 }
   ],
   options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, selectMode: "multiple" }
-});
+}).el;
 fireOn(elG.querySelector("svg"), "click", elG.querySelector('[data-key="x"]'));
 ok(
   elG.querySelector('[data-key="x"]').classList.contains("vellumwidget-selected") &&
@@ -48,7 +48,7 @@ const elC = mount({
     tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true,
     nearest: true, selectMode: "multiple", crosstalk: "G"
   }
-});
+}).el;
 // local select -> pushed to the crosstalk selection channel
 fireOn(elC.querySelector("svg"), "click", elC.querySelector('[data-key="y"]'));
 const selVal = window.crosstalk._ch("G", "selection")[0]._ls; // ensure handle exists
@@ -73,13 +73,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     o.options = Object.assign({}, o.options, { group: group, crosstalk: ct });
     return o;
   };
-  const mk = (group, ct) => {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 100, 100);
-    i.renderValue(lopts(group, ct));
-    return { el: e, inst: i };
-  };
+  const mk = (group, ct) => mount(lopts(group, ct));
   const isSel = (w, k) => w.el.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
   const click = (w, k) => fireOn(w.el.querySelector("svg"), "click", w.el.querySelector('[data-key="' + k + '"]'));
   const wA = mk("lifeA"), wB = mk("lifeA"), wC = mk("lifeB");
@@ -149,16 +143,12 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
     const node = (k, m) => m === "line" ? '<path data-key="' + k + '" d="M1 1L30 1"/>' : '<circle data-key="' + k + '" cx="1" cy="1" r="1"/>';
     const keys = cat("key"), marks = cat("mark");
     if (shiny) { window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => shiny.push({ id: iid, v: v }) }; HTMLWidgets.shinyMode = true; }
-    const e = document.createElement("div");
-    e.id = group;
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 100, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' + keys.map((k, i) => node(k, marks[i])).join("") + "</svg>",
       elements: { key: keys, mark: marks, x0: cat("x0"), y0: cat("y0"), x1: cat("x1"), y1: cat("y1"),
         row_keys: { at: lineAt, v: lines.rk } },
       options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: group }
-    });
+    }, 100, 100, group);
     if (shiny) { HTMLWidgets.shinyMode = false; }
     return { el: e, inst: inst, lk: lk };
   }
@@ -220,15 +210,12 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // row keys are a per-key union: a later element with the same key (and no
   // row keys, as an old first-row-keyed point would be) doesn't drop them
   {
-    const e = document.createElement("div");
-    e.id = "lineHost"; document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 100, 100);
-    inst.renderValue({
+    const e = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30"><path data-key="r11" d="M1 1L30 1"/><circle data-key="r11" cx="1" cy="1" r="1"/></svg>',
       elements: { key: ["r11", "r11"], mark: ["line", "point"], x0: [1, 0], y0: [0, 0], x1: [30, 2], y1: [2, 2],
         row_keys: { at: 0, v: [[["r", 11, 3]]] } },
       options: { select: true, nearest: false, selectMode: "multiple", crosstalk: "lineHost" }
-    });
+    }, 100, 100, "lineHost").el;
     let got = null;
     const pu = new window.crosstalk.SelectionHandle("lineHost");
     pu.on("change", (ev) => { if (ev.sender !== pu) got = ev.value; });
@@ -237,13 +224,10 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   }
   // filter_by() across views keeps a line while any of its rows' joins is selected
   {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 100, 100);
     const pk = ["cell-1:r1", "cell-1:r2", "cell-1:r3", "cell-1:r11"];
     const lk = [S("cell-2:r1"), S("cell-2:r11")];
     const keys = pk.concat(lk);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
         keys.map((k) => '<path data-key="' + k + '" d="M1 1h2v2z"/>').join("") + "</svg>",
       elements: {
@@ -274,11 +258,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   function mountComp(id, opts) {
     const pk = ["cell-1:p1", "cell-1:p2", "cell-1:p3", "cell-2:p1", "cell-2:p2", "cell-2:p3"];
     const keys = pk.concat([S("cell-2:p1", 2)]);
-    const e = document.createElement("div");
-    e.id = id;
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 100, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
         keys.map((k, i) => i < 6 ? '<circle data-key="' + k + '" cx="' + (i * 10 + 3) + '" cy="5" r="2"/>' : '<path data-key="' + k + '" d="M30 20L80 20"/>').join("") + "</svg>",
       elements: {
@@ -292,7 +272,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
       panels: [{ name: "cell-1-panel-1-1", cell: "cell-1", px0: 0, py0: 0, px1: 28, py1: 30 },
         { name: "cell-2-panel-1-1", cell: "cell-2", px0: 30, py0: 0, px1: 90, py1: 30 }],
       options: Object.assign({ tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple" }, opts)
-    });
+    }, 100, 100, id);
     return { el: e, inst: inst, q: (k) => e.querySelector('[data-key="' + k + '"]') };
   }
   const C = mountComp("comp", { crosstalk: "compCt" });
@@ -338,14 +318,10 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // default keys join their source row; a flow branch joins its edge): the
   // keys go out and come in as the marks' own keys, as before
   {
-    const e = document.createElement("div");
-    e.id = "compkeys";
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 100, 100);
     // flow branches in vellumplot's current ("<edge>\u0001flow") and next
     // ("<edge>\u241fflow", edge "v1\u241ev2\u241e1") formats
     const keys = ["p1-1:l1:1", "p1-1:l2:1", "p1-2:l1:2", "e1\u0001flow", "e1", "v1\u241ev2\u241e1\u241fflow"];
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
         keys.map((k, i) => '<circle data-key="' + k + '" cx="' + (i * 15 + 5) + '" cy="5" r="3"/>').join("") + "</svg>",
       elements: { key: keys, mark: ["point", "point", "point", "path", "path", "path"],
@@ -353,7 +329,7 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
         join: ["1", "1", "2", "e1", null, "v1\u241ev2\u241e1"] },
       panels: [{ name: "panel-1-1", px0: 0, py0: 0, px1: 45, py1: 30 }, { name: "panel-1-2", px0: 45, py0: 0, px1: 90, py1: 30 }],
       options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: "compKeysCt" }
-    });
+    }, 100, 100, "compkeys");
     const qf = (k) => e.querySelector('[data-key="' + k + '"]');
     const sf = new window.crosstalk.SelectionHandle("compKeysCt");
     let got = null;
@@ -506,15 +482,11 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   // Two grouped widgets of DIFFERENT sizes; zooming one links the other by the
   // *fraction* of each viewBox (size-independent), not raw device px.
   function mountVB(vbStr, size, group) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e);
-    i.renderValue({
+    return mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vbStr + '"><path data-key="k" d="M1 1h2v2z"/></svg>',
       elements: { key: ["k"], x0: [size * 0.4], y0: [size * 0.4], x1: [size * 0.6], y1: [size * 0.6] },
       options: { hover: true, select: true, zoom: true, brush: true, toolbar: true, selectMode: "multiple", group: group }
     });
-    return { el: e, inst: i, svg: e.querySelector("svg") };
   }
   const A = mountVB("0 0 100 100", 100, "lz");
   const B = mountVB("0 0 200 200", 200, "lz"); // 2x the size of A

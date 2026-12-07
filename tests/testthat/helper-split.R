@@ -9,19 +9,31 @@ local_single_raster <- function(env = parent.frame()) {
   )
 }
 
-# Skip a test when the installed vellum lacks a raster feature it needs.
+# Skip a test when the installed vellum lacks the split render.
+skip_if_no_split_render <- function() {
+  testthat::skip_if_not(
+    .split_render_supported(),
+    "vellum without the split render"
+  )
+}
+
+# Skip a test when the installed vellum lacks `layer = "keyed_flagged"`.
 skip_if_no_flagged_layer <- function() {
   testthat::skip_if_not(
     .split_render_supported() && .flagged_layer_supported(),
     "vellum without layer = 'keyed_flagged'"
   )
 }
+
+# Skip a test when the installed vellum lacks the display list.
 skip_if_no_display_list <- function() {
   testthat::skip_if_not(
     .split_render_supported() && .display_list_supported(),
     "vellum without the display list"
   )
 }
+
+# Skip a test when the installed vellum's display list takes no `keys`.
 skip_if_no_display_list_keys <- function() {
   testthat::skip_if_not(
     .display_list_keys_supported(),

@@ -1,7 +1,7 @@
 // Legend interaction: hover, click-to-hide/isolate, double-click and cross-
 // filters (srcts/features/legend.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, slowChecks, installCrosstalk, finish } = require("./harness");
+const { ok, untype, window, HTMLWidgets, T, installCrosstalk, mount, fireOn, slowChecks, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -21,7 +21,7 @@ const elL = mount({
     { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 70, y0: 12, x1: 75, y1: 17 }
   ],
   options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: false, selectMode: "multiple" }
-});
+}).el;
 const swatchS = elL.querySelector('[data-key="legend:color:s"]');
 ok(!!swatchS, "legend swatch element is present with its colon key");
 ok(swatchS.classList.contains("vellumwidget-legend"), "legend swatch is tagged vellumwidget-legend (stays visible on hover)");
@@ -60,7 +60,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
       { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 70, y0: 12, x1: 75, y1: 17 }
     ],
     options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: "hide", legendDblclickMs: 0, crosstalk: "legendFilt" }
-  });
+  }).el;
   const q = (k) => elFiltered.querySelector('[data-key="' + k + '"]');
   const filt = new window.crosstalk.FilterHandle("legendFilt");
   filt.set(["p1", "p2"]); // a crosstalk filter keeping series s
@@ -99,7 +99,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
         { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 70, y0: 12, x1: 75, y1: 17 }
       ],
       options: Object.assign({ tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: group }, policy ? { legendClick: policy, legendDblclickMs: 0 } : {})
-    });
+    }).el;
   }
   // select policy: the t series (q1) is filtered out entirely
   const el = setupFiltered(null, "legendFiltB");
@@ -142,11 +142,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
-  const e = document.createElement("div");
-  e.id = "swatchkey";
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 100, 100);
-  inst.renderValue({
+  const e = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
       '<path data-key="p1" d="M1 1h5v5z"/><path data-key="q1" d="M20 1h5v5z"/>' +
@@ -157,7 +153,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
       { key: "legend:color:s", legend_for: "color:s", tooltip: "s", x0: 70, y0: 1, x1: 75, y1: 6 }
     ],
     options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", crosstalk: "swatchCt", group: "swatchBus" }
-  });
+  }, 100, 100, "swatchkey").el;
   let ct = null;
   const peer = new window.crosstalk.SelectionHandle("swatchCt");
   peer.on("change", (ev) => { if (ev.sender !== peer) ct = ev.value; });
@@ -203,7 +199,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   });
 
   // --- policy "hide": single click hides the series, does NOT select it ---
-  const elHide = mount(legOpts("hide"));
+  const elHide = mount(legOpts("hide")).el;
   const swatchT = elHide.querySelector('[data-key="legend:color:t"]');
   fireOn(elHide.querySelector("svg"), "click", swatchT);
   ok(
@@ -236,7 +232,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
     fireOn(svg, "click", target, { detail: 2 });
     fireOn(svg, "dblclick", target, { detail: 2 });
   }
-  const elIso = mount(legOpts("hide"));
+  const elIso = mount(legOpts("hide")).el;
   fireDbl(elIso.querySelector("svg"), elIso.querySelector('[data-key="legend:color:s"]'));
   ok(
     !elIso.querySelector('[data-key="s1"]').classList.contains("vellumwidget-legend-hidden") &&
@@ -251,7 +247,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   );
 
   // --- policy "mute": dims instead of removing ---
-  const elMute = mount(legOpts("mute"));
+  const elMute = mount(legOpts("mute")).el;
   fireOn(elMute.querySelector("svg"), "click", elMute.querySelector('[data-key="legend:color:u"]'));
   ok(
     elMute.querySelector('[data-key="u1"]').classList.contains("vellumwidget-legend-muted") &&
@@ -260,7 +256,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   );
 
   // --- default policy "select" is unchanged: click selects, no hide ---
-  const elSel = mount(legOpts("select"));
+  const elSel = mount(legOpts("select")).el;
   fireOn(elSel.querySelector("svg"), "click", elSel.querySelector('[data-key="legend:color:s"]'));
   ok(
     elSel.querySelector('[data-key="s1"]').classList.contains("vellumwidget-selected") &&
@@ -295,15 +291,8 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const svgDict = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
     '<path data-key="s1" d="M1 1h5v5z"/><path data-key="s2" d="M10 1h5v5z"/><path data-key="t1" d="M20 1h5v5z"/>' +
     '<path data-key="legend:color:s" d="M70 1h5v5z"/><path data-key="legend:color:t" d="M70 12h5v5z"/></svg>';
-  // (a later block's own `mount` leaks out of its block, so mount directly)
-  const mountDict = (opts) => {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    widgetDef.factory(e, 100, 100).renderValue(opts);
-    return e;
-  };
   const state = (policy, elements) => {
-    const el = mountDict({ svg: svgDict, elements: elements, options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy, legendDblclickMs: 0 } });
+    const el = mount({ svg: svgDict, elements: elements, options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy, legendDblclickMs: 0 } }).el;
     fireOn(el.querySelector("svg"), "click", el.querySelector('[data-key="legend:color:s"]'));
     return ["s1", "s2", "t1"].map((k) => el.querySelector('[data-key="' + k + '"]').getAttribute("class") || "").join("|");
   };
@@ -330,7 +319,7 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   const mk = (policy) => mount({
     svg: svgDbl, elements: elsDbl,
     options: { hover: true, select: true, nearest: false, selectMode: "multiple", legendClick: policy }
-  });
+  }).el;
   const hidden = (e, k) => e.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-legend-hidden");
   // a single click toggles once the double-click window has passed
   const e1 = mk("hide");

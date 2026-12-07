@@ -1,24 +1,20 @@
 // Server -> client calls through vellumwidget_proxy()
 // (srcts/features/proxy.ts).
 "use strict";
-const { ok, window, document, HTMLWidgets, widgetDef, T, svg2paths, finish } = require("./harness");
+const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finish } = require("./harness");
 
 // ===================== server -> client proxy (vellumwidget_proxy) =====================
 // The instance exposes `_call(method, args)`, the seam vellumwidget_proxy() drives via
 // the "vellumwidget-calls" custom message. Exercise each verb's DOM effect directly.
 {
-  const eP = document.createElement("div");
-  document.body.appendChild(eP);
-  const iP = widgetDef.factory(eP, 60, 30);
-  iP.renderValue({
+  const { el: eP, inst: iP, svg: svgP } = mount({
     svg: svg2paths, // keys x, y with a 0 0 60 30 viewBox
     elements: [
       { key: "x", x0: 1, y0: 1, x1: 10, y1: 10 },
       { key: "y", x0: 40, y0: 1, x1: 49, y1: 10 }
     ],
     options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, selectMode: "multiple" }
-  });
-  const svgP = eP.querySelector("svg");
+  }, 60, 30);
   const px = eP.querySelector('[data-key="x"]');
   const py = eP.querySelector('[data-key="y"]');
   ok(typeof iP._call === "function", "proxy: instance exposes the _call seam");
@@ -136,9 +132,7 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, svg2paths, finish } = r
   // a second widget rendering under Shiny does not register the handler again
   let registered = 0;
   window.Shiny.addCustomMessageHandler = () => { registered++; };
-  const eH2 = document.createElement("div");
-  document.body.appendChild(eH2);
-  widgetDef.factory(eH2, 60, 30).renderValue({ svg: svg2paths, elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }], options: {} });
+  mount({ svg: svg2paths, elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }], options: {} }, 60, 30);
   ok(registered === 0, "proxy: the 'vellumwidget-calls' handler is registered only once");
   delete HTMLWidgets.find;
   HTMLWidgets.shinyMode = false;

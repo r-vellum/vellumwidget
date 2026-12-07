@@ -1,7 +1,7 @@
 // Click, brush and lasso selection, and marks a filter or legend has hidden
 // (srcts/features/selection.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, installCrosstalk, finish } = require("./harness");
+const { ok, T, installCrosstalk, mount, fireOn, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -25,29 +25,23 @@ installCrosstalk();
 }
 // index-backed lassoKeysIn via the instance seam (deterministic user coords)
 {
-  const elL = document.createElement("div");
-  document.body.appendChild(elL);
-  const iL = widgetDef.factory(elL);
-  iL.renderValue({
+  const iL = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">' +
       '<path data-key="a" d="M4 4h2v2z"/><path data-key="b" d="M40 40h2v2z"/></svg>',
     elements: { key: ["a", "b"], x0: [4, 40], y0: [4, 40], x1: [6, 42], y1: [6, 42] },
     options: { hover: true, select: true, selectMode: "multiple", lasso: true }
-  });
+  }).inst;
   const poly = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
   ok(JSON.stringify(iL._test.lassoKeysIn(poly)) === JSON.stringify(["a"]), "lassoKeysIn (index-backed): centre-in-polygon picks 'a', excludes 'b'");
   ok(JSON.stringify(iL._test.availableModes()) === JSON.stringify(["brush", "lasso", "pan"]), "availableModes: brush + lasso + pan by default");
 }
 // lasso disabled -> not in the mode cycle
 {
-  const elNL = document.createElement("div");
-  document.body.appendChild(elNL);
-  const iNL = widgetDef.factory(elNL);
-  iNL.renderValue({
+  const iNL = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><path data-key="a" d="M4 4h2v2z"/></svg>',
     elements: { key: ["a"], x0: [4], y0: [4], x1: [6], y1: [6] },
     options: { hover: true, select: true, brush: true, zoom: true, toolbar: true, selectMode: "multiple", lasso: false }
-  });
+  }).inst;
   ok(iNL._test.availableModes().indexOf("lasso") === -1, "lasso=false: lasso is excluded from the mode cycle");
 }
 
@@ -66,14 +60,10 @@ installCrosstalk();
     { key: "b", tooltip: "B", x0: 20, y0: 1, x1: 25, y1: 6 },
     { key: "c", tooltip: "C", x0: 40, y0: 1, x1: 45, y1: 6 }
   ];
-  const elF = document.createElement("div");
-  document.body.appendChild(elF);
-  const iF = widgetDef.factory(elF);
-  iF.renderValue({
+  const { el: elF, inst: iF, svg: svgFEl } = mount({
     svg: svgF, elements: elemsF,
     options: { tooltip: true, hover: true, select: true, brush: true, nearest: true, selectMode: "multiple" }
   });
-  const svgFEl = elF.querySelector("svg");
   const whole = { x0: 0, y0: 0, x1: 90, y1: 30 };
 
   // Before filtering, a brush over the whole region hits all three.
@@ -112,10 +102,7 @@ installCrosstalk();
 }
 {
   // Legend "hide" is inert for brush/select too (not just hover).
-  const elLH = document.createElement("div");
-  document.body.appendChild(elLH);
-  const iLH = widgetDef.factory(elLH);
-  iLH.renderValue({
+  const { el: elLH, inst: iLH } = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
       '<path data-key="p1" d="M1 1h5v5z"/><path data-key="q1" d="M20 1h5v5z"/>' +
@@ -155,14 +142,11 @@ installCrosstalk();
   const area = Object.assign({}, L, { key: "A", mark: "polygon" });
   ok(JSON.stringify(T.dropPartialSeries([area], ["A"], inside)) === "[]", "an area (polygon series) is dropped too");
 
-  const elLine = document.createElement("div");
-  document.body.appendChild(elLine);
   const svgLine =
     '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">' +
     '<g data-vellum-panel="panel-1-1"><path data-key="L" d="M20 80 L380 20" stroke="#000" fill="none"/>' +
     '<path data-key="p1" d="M109 49h2v2z"/><path data-key="p2" d="M289 49h2v2z"/></g></svg>';
-  const iLine = widgetDef.factory(elLine, 400, 100);
-  iLine.renderValue({
+  const { el: elLine, inst: iLine } = mount({
     svg: svgLine,
     elements: [L, P1, { key: "p2", mark: "point", x0: 289, y0: 49, x1: 291, y1: 51, ix: 75, iy: 25 }],
     panels: {
@@ -172,7 +156,7 @@ installCrosstalk();
     },
     interactions: { selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: ["x"] }] },
     options: { hover: true, select: true, brush: true, selectMode: "multiple", axisZoom: false }
-  });
+  }, 400, 100);
   const q = (k) => elLine.querySelector('[data-key="' + k + '"]');
   const res = iLine._test.brushInterval({ x0: 92, y0: 20, x1: 200, y1: 80 }); // data 20..50
   ok(res && res.keys.indexOf("L") >= 0 && res.keys.indexOf("p1") >= 0,

@@ -1,13 +1,10 @@
 // The continuous colorbar filter (srcts/features/colorbar.ts).
 "use strict";
-const { ok, document, widgetDef, fireOn, finish } = require("./harness");
+const { ok, mount, fireOn, finish } = require("./harness");
 
 // ===================== continuous colorbar filter (#12) =====================
 {
   function mountCB(withCb) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e);
     const payload = {
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="100" viewBox="0 0 120 100">' +
         '<path data-key="m1" d="M10 10h4v4z"/><path data-key="m2" d="M20 10h4v4z"/>' +
@@ -20,8 +17,7 @@ const { ok, document, widgetDef, fireOn, finish } = require("./harness");
       options: { hover: true, select: true, brush: true, selectMode: "multiple" }
     };
     if (withCb) payload.colorbar = { x0: 100, y0: 10, x1: 112, y1: 90, lo: 0, hi: 50, orientation: "v", reverse: false };
-    i.renderValue(payload);
-    return { el: e, inst: i };
+    return mount(payload);
   }
   // absent without a colorbar payload
   ok(mountCB(false).inst._test.hasColorbar() === false, "colorbar: no control without a colorbar payload");

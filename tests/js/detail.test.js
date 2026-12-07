@@ -1,7 +1,7 @@
 // The raster detail and mixed tiers: glyph sizes, flagged runs and their
 // fallbacks (srcts/features/detail.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require("./harness");
+const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./harness");
 
 // ============ the raster detail tier ============
 {
@@ -28,18 +28,14 @@ const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require(
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">50</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">25</text></g></svg>';
   function mountTier(opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    return mount({
       svg: svg,
       elements: { key: ["p1", "p2", "p3", "p4", "r1"], mark: ["point", "point", "point", "point", "rect"] },
       panels: [panel],
       marks: { href: "data:image/png;base64,", width: 200, height: 100, panels: "panel-1-1" },
       displayList: DL,
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", a11y: true }, opts || {})
-    });
-    return { el: e, inst: inst };
+    }, 200, 100);
   }
   const t = mountTier({ detailMarks: 4 });
   ok(t.inst._test.markTier() === "overview" && t.inst._test.axisZoomActive(), "tier: a raster render starts in the overview tier");
@@ -123,16 +119,13 @@ const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require(
   const ctx = recCtx();
   const orig = proto.getContext;
   proto.getContext = function () { return ctx; };
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 200, 100);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#fff"/></svg>',
     elements: { key: ["p1", "p2"], mark: ["point", "point"], x0: [57, 137], y0: [47, 47], x1: [63, 143], y1: [53, 53] },
     marks: { href: "data:image/png;base64,ORIGINAL", width: 400, height: 200 },
     displayList: dl,
     options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", detailMarks: 1 }
-  });
+  }, 200, 100);
   const radii = () => ctx.log.filter((r) => r.op === "fill").flatMap((r) => r.rs);
   const widths = () => ctx.log.filter((r) => r.op === "stroke").map((r) => r.lw);
   inst._test.setView({ x: 50, y: 25, w: 100, h: 50 }); inst._test.evalTier();
@@ -149,18 +142,13 @@ const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require(
   const d = mountDetailNoPanel();
   function mountDetailNoPanel() {
     proto.getContext = function () { return recCtx(); };
-    const e2 = document.createElement("div");
-    document.body.appendChild(e2);
-    const i2 = widgetDef.factory(e2, 200, 100);
-    i2.renderValue({
+    return mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#fff"/></svg>',
       elements: { key: ["p1", "p2"], mark: ["point", "point"], x0: [57, 137], y0: [47, 47], x1: [63, 143], y1: [53, 53] },
       marks: { href: "data:image/png;base64,ORIGINAL", width: 400, height: 200 },
       displayList: dl,
       options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", detailMarks: 100 }
-    });
-    i2.inst = i2;
-    return { el: e2, inst: i2 };
+    }, 200, 100);
   }
   d.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 }); d.inst._test.evalTier();
   const node = d.el.querySelector('.vellumwidget-detail [data-key="p1"]');
@@ -239,11 +227,8 @@ const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require(
     proto.getContext = o.perCanvas
       ? function () { if (!this._rc) { this._rc = first ? ctx : recCtx(); first = false; } return this._rc; }
       : function () { return ctx; };
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
     const flagged = o.noFlagged ? null : { runs: o.runHrefs || ["data:image/png;base64,RUN1", "data:image/png;base64,RUN2"], svg: o.runSvg, width: 200, height: 100 };
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: o.svg || (o.panels ? below : raw),
       // (the flagged p2 and p4 are shapes that scale with the zoom unless a
       // test makes them text or glyphs)
@@ -256,7 +241,7 @@ const { ok, window, document, widgetDef, T, fireOn, f32, u8, finish } = require(
       interactions: { selections: [{ name: "pick", kind: "point", on: "click", empty: true }],
         conditions: [o.cond || { selection: "pick", aes: "color", if_false: null, empty: true }], filters: [] },
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", detailMarks: o.detailMarks || 1 }, o.options || {})
-    });
+    }, 200, 100);
     return { el: e, inst: inst, ctx: ctx, restore: function () { proto.getContext = orig; } };
   }
   const seq = (ctx) => ctx.log.map((r) => r.op === "img" ? "img:" + r.src.slice(-4) : "fill:" + r.xs.join("/")).join(",");

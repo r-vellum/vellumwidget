@@ -1,7 +1,7 @@
 // Accessibility: screen-reader names, the keyboard cursor and the data table
 // (srcts/features/a11y.ts).
 "use strict";
-const { ok, window, document, widgetDef, mount, finish } = require("./harness");
+const { ok, window, document, mount, finish } = require("./harness");
 
 // A tip-less auto-keyed label reads its own text to a screen
 // reader: a text mark's own text, a label box the unkeyed text anchored in it
@@ -23,7 +23,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       { key: "p1-1:l3:2", mark: "roundrect", x0: 40, y0: 1, x1: 49, y1: 10 }
     ],
     options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
-  });
+  }).el;
   const txt = e.querySelector('[data-key="p1-1:l2:1"]');
   ok(txt.getAttribute("aria-label") === "42", "a tip-less text mark is named by its text (" + txt.getAttribute("aria-label") + ")");
   const box = e.querySelector('[data-key="p1-1:l3:1"]');
@@ -59,7 +59,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       y: { type: "continuous", transform: "identity", aes: "y", data_lo: 0, data_hi: 10, native_lo: 0, native_hi: 10 }
     }],
     options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
-  });
+  }).el;
   const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
   ok(name("p1-1:l1:1") === "bar 1, x a, y 0 to 5, fill u", "a key-less bar is named from its data (" + name("p1-1:l1:1") + ")");
   ok(name("p1-1:l1:2") === "bar 2, x b, y 0 to 10, fill v", "the second bar (" + name("p1-1:l1:2") + ")");
@@ -98,7 +98,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       y: { type: "discrete", transform: "identity", aes: "y", data_lo: 0.5, data_hi: 2.5, native_lo: 0.5, native_hi: 2.5, levels: ["p", "q"] }
     }],
     options: { tooltip: true, hover: true, select: true, nearest: true, a11y: true }
-  });
+  }).el;
   const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
   ok(name("p1-1:l1:1") === "tile 1, x a, y p, fill u", "a heatmap tile is named a tile, its fill series 'fill' (" + name("p1-1:l1:1") + ")");
   ok(name("p1-1:l2:1") === "rect 1, x b, y q, color v", "a mark_rect() rect is a rect, a colour series 'color' (" + name("p1-1:l2:1") + ")");
@@ -127,7 +127,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       y: { type: "continuous", transform: "identity", aes: "y", data_lo: 0, data_hi: 10, native_lo: 0, native_hi: 10 }
     }],
     options: { tooltip: true, hover: true, select: true, a11y: true }
-  });
+  }).el;
   const name = (k) => e.querySelector('[data-key="' + k + '"]').getAttribute("aria-label");
   ok(name("p1-1:l1:1") === "point 1, x 3.162, y 5" && name("p1-1:l1:2") === "point 2, x 10, y 5" && name("p1-1:l1:3") === "point 3, x 100000, y 5",
     "log-axis values keep their digits (" + [1, 2, 3].map((i) => name("p1-1:l1:" + i)).join(" / ") + ")");
@@ -147,7 +147,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true,
       nearest: true, a11y: true, selectMode: "multiple"
     }
-  });
+  }).el;
   const svgA = elA11y.querySelector("svg");
   const xNode = elA11y.querySelector('[data-key="x"]');
   const yNode = elA11y.querySelector('[data-key="y"]');
@@ -188,7 +188,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30" role="img"><path data-key="x" d="M1 1h9v9z"/></svg>',
     elements: [{ key: "x", tooltip: "X", x0: 1, y0: 1, x1: 10, y1: 10 }],
     options: { tooltip: true, hover: true, select: true, a11y: false, selectMode: "multiple" }
-  });
+  }).el;
   ok(elOff.querySelector("svg").getAttribute("role") === "img", "a11y off: svg role is left untouched");
   ok(elOff.querySelector('[data-key="x"]').getAttribute("tabindex") === null, "a11y off: marks are not focusable");
   ok(!elOff.querySelector("table.vellumwidget-data-table"), "a11y off: no data table is built");
@@ -203,7 +203,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
       '<path data-key="x" d="M1 1h9v9z"/></svg>',
     elements: [{ key: "x", tooltip: "X", x0: 1, y0: 1, x1: 10, y1: 10 }],
     options: { tooltip: true, hover: true, select: true, a11y: true, alt: "My explicit alt.", selectMode: "multiple" }
-  });
+  }).el;
   const svgAlt = elAlt.querySelector("svg");
   ok(svgAlt.getAttribute("aria-label") === "My explicit alt.", "alt: explicit alt becomes the aria-label");
   ok(svgAlt.getAttribute("aria-labelledby") === null, "alt: vellum's aria-labelledby is removed so alt wins the accessible name");
@@ -211,10 +211,7 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
   // roving tabindex skips marks hidden by a cross-filter. Drive the real filter
   // path (_call("filter", showKeys)) rather than poking the class, so the runtime's
   // filtered-key state (which the skip now consults) is populated.
-  const elFdiv = document.createElement("div");
-  document.body.appendChild(elFdiv);
-  const instF = widgetDef.factory(elFdiv);
-  instF.renderValue({
+  const { el: elFdiv, inst: instF, svg: svgF } = mount({
     svg:
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 30">' +
       '<path data-key="a" d="M1 1h9v9z"/><path data-key="b" d="M30 1h9v9z"/><path data-key="c" d="M60 1h9v9z"/></svg>',
@@ -225,7 +222,6 @@ const { ok, window, document, widgetDef, mount, finish } = require("./harness");
     ],
     options: { tooltip: true, hover: true, select: true, a11y: true, selectMode: "multiple" }
   });
-  const svgF = elFdiv.querySelector("svg");
   const aN = elFdiv.querySelector('[data-key="a"]');
   const bN = elFdiv.querySelector('[data-key="b"]');
   const cN = elFdiv.querySelector('[data-key="c"]');

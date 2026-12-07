@@ -1,20 +1,17 @@
 // Raster mode: the base image, split render, crisp-zoom canvas, export and
 // fallback dots (srcts/features/raster.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, fireOn, slowChecks, f32, u8, installCrosstalk, finish } = require("./harness");
+const { ok, window, document, T, installCrosstalk, mount, fireOn, f32, u8, slowChecks, finish } = require("./harness");
 
 installCrosstalk();
 
 // ===================== raster mode without a display list ignores a cross-filter =====================
 {
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 120, 20);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"><image width="120" height="20" href="data:,"/></svg>',
     elements: { key: ["k0", "k1", "k2"], x0: [0, 10, 20], y0: [0, 0, 0], x1: [4, 14, 24], y1: [4, 4, 4] },
     options: { hover: true, select: true, nearest: true, raster: true, selectMode: "multiple", crosstalk: "rasterNoList" }
-  });
+  }, 120, 20);
   new window.crosstalk.FilterHandle("rasterNoList").set(["k0"]);
   ok(inst._test.rasterMode() && inst._test.displayListSize() === 0, "setup: raster mode, no display list");
   ok(!inst._test.inert("k1") && !inst._test.inert("k2"),
@@ -34,15 +31,12 @@ installCrosstalk();
   const N = 12;
   const key = [], x0 = [], y0 = [], x1 = [], y1 = [], tt = [];
   for (let i = 0; i < N; i++) { key.push("k" + i); const gx = i * 10; x0.push(gx); y0.push(0); x1.push(gx + 4); y1.push(4); tt.push("pt " + i); }
-  const eR = document.createElement("div");
-  document.body.appendChild(eR);
-  const iR = widgetDef.factory(eR, 120, 20);
-  iR.renderValue({
+  const { el: eR, inst: iR } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20" role="img" aria-labelledby="vw-t">' +
       '<title id="vw-t">My cloud</title><image width="120" height="20" href="data:,"/></svg>',
     elements: { key: key, x0: x0, y0: y0, x1: x1, y1: y1, tooltip: tt },
     options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, a11y: true, raster: true, selectMode: "multiple" }
-  });
+  }, 120, 20);
 
   ok(iR._test.rasterMode() === true, "raster: rasterMode flag on");
   ok(iR._test.largeDim() === false, "raster: large-dim path off in raster mode");
@@ -75,14 +69,11 @@ installCrosstalk();
   // selection above the ring cap draws no rings (the selection is still tracked)
   const BIG = 2100, bk = [], bx0 = [], by0 = [], bx1 = [], by1 = [];
   for (let i = 0; i < BIG; i++) { bk.push("b" + i); bx0.push(i); by0.push(0); bx1.push(i + 1); by1.push(1); }
-  const eB = document.createElement("div");
-  document.body.appendChild(eB);
-  const iB = widgetDef.factory(eB, 100, 20);
-  iB.renderValue({
+  const { el: eB, inst: iB } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2100 20"><image width="2100" height="20" href="data:,"/></svg>',
     elements: { key: bk, x0: bx0, y0: by0, x1: bx1, y1: by1 },
     options: { select: true, raster: true, selectMode: "multiple" }
-  });
+  }, 100, 20);
   iB._call("select", bk); // 2100 > cap 2000
   ok(eB.querySelector(".vellumwidget-dim-layer").querySelectorAll("circle").length === 0,
     "raster: selection above the ring cap draws no rings (still tracked/reported)");
@@ -103,15 +94,12 @@ installCrosstalk();
 
   // A raster widget creates a canvas layer; jsdom has no 2D context, so the layer
   // gracefully stays empty and inert (sampling no-ops), and zooming never throws.
-  const eC = document.createElement("div");
-  document.body.appendChild(eC);
-  const iC = widgetDef.factory(eC, 120, 20);
-  iC.renderValue({
+  const { el: eC, inst: iC } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20">' +
       '<image width="120" height="20" href="data:,"/></svg>',
     elements: { key: ["k0", "k1"], x0: [0, 10], y0: [0, 0], x1: [4, 14], y1: [4, 4] },
     options: { hover: true, select: true, zoom: true, brush: true, toolbar: true, nearest: true, raster: true, selectMode: "multiple" }
-  });
+  }, 120, 20);
   ok(iC._test.hasCanvas() === true, "canvas: raster mode creates the crisp-zoom canvas layer");
   ok(!!eC.querySelector("canvas.vellumwidget-canvas"), "canvas: the canvas element is in the DOM");
   ok(iC._test.pointCount() === 0, "canvas: no 2D context (jsdom) -> sampling no-ops, image-only fallback");
@@ -120,14 +108,11 @@ installCrosstalk();
   ok(!threw, "canvas: zooming a raster widget without a 2D context does not throw");
 
   // SVG mode never creates a canvas.
-  const eS = document.createElement("div");
-  document.body.appendChild(eS);
-  const iS = widgetDef.factory(eS, 60, 30);
-  iS.renderValue({
+  const iS = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path data-key="a" d="M1 1h9v9z"/></svg>',
     elements: { key: ["a"], x0: [1], y0: [1], x1: [10], y1: [10] },
     options: { hover: true, select: true, selectMode: "multiple" }
-  });
+  }, 60, 30).inst;
   ok(iS._test.hasCanvas() === false, "canvas: SVG mode does not create a canvas layer");
 }
 
@@ -151,18 +136,14 @@ installCrosstalk();
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">50</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">25</text></g></svg>';
   function mountSplit(names, panels, marksPanels, opts) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const i = widgetDef.factory(e, 400, 100);
-    i.renderValue({
+    return mount({
       svg: furn(names),
       elements: { key: ["a", "b"], mark: { levels: "point", codes: [0, 0] },
         x0: [100, 300], y0: [50, 50], x1: [102, 302], y1: [52, 52] },
       panels: panels,
       marks: { href: PNG1, width: 400, height: 100, panels: marksPanels },
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }, opts || {})
-    });
-    return { el: e, inst: i };
+    }, 400, 100);
   }
 
   // one panel: a <use> in the pan group, the image defined once, axis zoom on.
@@ -223,15 +204,12 @@ installCrosstalk();
   ok(root.inst._test.axisZoomActive() === false, "split: the root fallback keeps viewBox zoom");
 
   // no marks layer (older vellum: one base image) keeps today's behaviour.
-  const e0 = document.createElement("div");
-  document.body.appendChild(e0);
-  const i0 = widgetDef.factory(e0, 400, 100);
-  i0.renderValue({
+  const { el: e0, inst: i0 } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><image width="400" height="100" href="' + PNG1 + '"/></svg>',
     elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
     panels: [panel("panel-1-1", 20, 180)],
     options: { raster: true, zoom: true }
-  });
+  }, 400, 100);
   ok(i0._test.axisZoomActive() === false && !e0.querySelector(".vellumwidget-marks"),
     "split: without a marks layer raster mode is unchanged (viewBox zoom)");
 
@@ -294,11 +272,8 @@ installCrosstalk();
     const ctx = recCtx();
     const proto = window.HTMLCanvasElement.prototype, orig = proto.getContext;
     proto.getContext = function () { return ctx; };
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
     const keys = Array.from({ length: o.n }, (_, i) => "p" + (i + 1));
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: svg,
       elements: { key: keys, mark: keys.map(() => "point"),
         cond: o.cond ? keys.map(() => ["pick:color"]) : undefined, filt: o.filt ? keys.map(() => ["pick"]) : undefined,
@@ -312,7 +287,7 @@ installCrosstalk();
         filters: o.filt ? [{ selection: "pick" }] : []
       },
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }, o.options || {})
-    });
+    }, 200, 100);
     proto.getContext = orig;
     const canvas = e.querySelector("canvas.vellumwidget-canvas");
     const img = () => e.querySelector("use.vellumwidget-marks").style.visibility;
@@ -538,10 +513,7 @@ installCrosstalk();
     const orig = proto.getContext;
     // (no list: the old pixel-sampling path would need an Image, so no context)
     proto.getContext = function () { return o.nolist ? null : screen; };
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: below,
       elements: { key: ["p1", "p2", "p3", "p4"], mark: ["point", "point", "point", "point"], cond: [["pick:color"], ["pick:color"], ["pick:color"], ["pick:color"]] },
       panels: [panel],
@@ -551,7 +523,7 @@ installCrosstalk();
       interactions: { selections: [{ name: "pick", kind: "point", on: "click", empty: true }],
         conditions: [{ selection: "pick", aes: "color", if_false: null, empty: true }], filters: [] },
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }, o.options || {})
-    });
+    }, 200, 100);
     proto.getContext = orig;
     return { el: e, inst: inst, screen: screen };
   }
@@ -636,9 +608,6 @@ installCrosstalk();
     '<g data-vellum-id="layer-2-rule" role="presentation"><path class="ref" d="M20 30 L180 30" stroke="#ff0000" stroke-width="2"/></g></g></g>' +
     '<g data-vellum-panel="axis-x-3"></g><text class="title" x="5" y="5">T</text></svg>';
   function mountAbove(withAbove, extra) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
     const payload = (ab) => ({
       svg: below,
       elements: { key: ["a", "b"], mark: { levels: "point", codes: [0, 0] }, x0: [60, 120], y0: [50, 50], x1: [62, 122], y1: [52, 52] },
@@ -647,7 +616,7 @@ installCrosstalk();
       above: ab ? above : null,
       options: Object.assign({ raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }, extra || {})
     });
-    inst.renderValue(payload(withAbove));
+    const { el: e, inst } = mount(payload(withAbove), 200, 100);
     return { el: e, inst: inst, payload: payload };
   }
   const t = mountAbove(true);
@@ -742,17 +711,14 @@ installCrosstalk();
     return im;
   };
   function mountFB(markColors) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
         '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
       elements: { key: ["p1", "p2", "p3"], mark: ["point", "point", "point"],
         x0: [38, 78, 118], y0: [48, 48, 48], x1: [42, 82, 122], y1: [52, 52, 52] },
       markColors: markColors,
       options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 200, 100);
     inst._test.setView({ x: 0, y: 0, w: 180, h: 90 });
     return { el: e, inst: inst };
   }
@@ -809,17 +775,14 @@ installCrosstalk();
     return im;
   };
   function mountSh(markColors) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const inst = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
         '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
       elements: { key: ["p1", "p2", "p3", "p4"], mark: ["point", "point", "point", "point"],
         x0: [36, 76, 116, 156], y0: [46, 46, 46, 46], x1: [44, 84, 124, 164], y1: [54, 54, 54, 54] },
       markColors: markColors,
       options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 200, 100).inst;
     inst._test.setView({ x: 0, y: 0, w: 180, h: 90 });
     return inst;
   }
@@ -879,17 +842,14 @@ installCrosstalk();
     return im;
   };
   function mountH(markColors) {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const inst = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
         '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
       elements: { key: ["p1", "p2", "p3"], mark: ["point", "point", "point"],
         x0: [36, 76, 116], y0: [46, 46, 46], x1: [44, 84, 124], y1: [54, 54, 54] },
       markColors: markColors,
       options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple" }
-    });
+    }, 200, 100).inst;
     inst._test.setView({ x: 0, y: 0, w: 180, h: 90 });
     return inst;
   }

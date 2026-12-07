@@ -1,7 +1,7 @@
 // The view report (_zoom) and the maximum zoom on every zoom path
 // (srcts/features/viewport.ts).
 "use strict";
-const { ok, untype, window, document, widgetDef, T, firePointer, finish } = require("./harness");
+const { ok, untype, window, T, mount, firePointer, finish } = require("./harness");
 
 // ===================== view report -> input$<id>_zoom (#4) =====================
 {
@@ -10,15 +10,12 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   const savedMode = window.HTMLWidgets.shinyMode;
   window.HTMLWidgets.shinyMode = true;
   window.Shiny = { setInputValue: function (nm, v) { captured[untype(nm)] = v; } };
-  const elZ = document.createElement("div");
-  elZ.id = "zt"; // shinyInput keys off el.id
-  document.body.appendChild(elZ);
-  const iZ = widgetDef.factory(elZ);
-  iZ.renderValue({
+  // shinyInput keys off el.id
+  const { el: elZ, inst: iZ } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="a" d="M0 0h10v10z"/></svg>',
     elements: { key: ["a"], x0: [0], y0: [0], x1: [10], y1: [10] },
     options: { hover: true, select: true, zoom: true, toolbar: true, selectMode: "multiple" }
-  });
+  }, 100, 100, "zt");
   const svgZ = elZ.querySelector("svg");
   const wheelZ = new window.WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: 0, clientY: 0 });
   Object.defineProperty(wheelZ, "target", { value: svgZ });
@@ -69,16 +66,12 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
 
   // integration: SVG mode, plain viewBox zoom
   const mountZ = (opts) => {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 200, 100);
-    inst.renderValue({
+    const { el: e, inst, svg: s } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
         '<path data-key="a" d="M100 50h0.01v0.01z"/><path data-key="b" d="M10 10h10v10z"/></svg>',
       elements: [{ key: "a", x0: 100, y0: 50, x1: 100.01, y1: 50.01 }, { key: "b", x0: 10, y0: 10, x1: 20, y1: 20 }],
       options: Object.assign({ hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, selectMode: "multiple" }, opts)
-    });
-    const s = e.querySelector("svg");
+    }, 200, 100);
     s.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 });
     return { e: e, inst: inst, svg: s };
   };
@@ -151,14 +144,11 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
   ok(g2.e.classList.contains("vellumwidget-zoom-max"), "max zoom: the linked receiver shows it is at the cap");
 
   // raster mode: the same cap through the same paths
-  const eR = document.createElement("div");
-  document.body.appendChild(eR);
-  const iR = widgetDef.factory(eR, 120, 20);
-  iR.renderValue({
+  const { el: eR, inst: iR } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"><image width="120" height="20" href="data:,"/></svg>',
     elements: { key: ["k0", "k1"], x0: [0, 10], y0: [0, 0], x1: [4, 10.001], y1: [4, 0.001] },
     options: { hover: true, select: true, zoom: true, nearest: true, raster: true, maxZoom: 8, selectMode: "multiple" }
-  });
+  }, 120, 20);
   iR._call("zoom", ["k1"]);
   const vr = T.parseViewBox(eR.querySelector("svg").getAttribute("viewBox"));
   ok(iR._test.rasterMode() && near(vr.w, 15) && near(vr.h, 2.5), "max zoom: raster mode caps zoom-to at maxZoom too");
@@ -175,10 +165,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
     '<g data-vellum-panel="axis-x-5"><text x="20" y="4" transform="matrix(1 0 0 1 220 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-y-2"><text x="-4" y="0" transform="matrix(1 0 0 1 220 90)" font-size="12">0</text></g></svg>';
-  const eA = document.createElement("div");
-  document.body.appendChild(eA);
-  const iA = widgetDef.factory(eA, 400, 100);
-  iA.renderValue({
+  const { el: eA, inst: iA } = mount({
     svg: svgAZ,
     elements: { key: ["o1", "o2", "d1", "d2"], mark: ["point", "point", "point", "point"],
       x0: [59, 139, 259, 339], y0: [49, 49, 49, 49], x1: [61, 141, 261, 341], y1: [51, 51, 51, 51], ix: [25, 75, 25, 75] },
@@ -191,7 +178,7 @@ const { ok, untype, window, document, widgetDef, T, firePointer, finish } = requ
       conditions: [], filters: [], binds: [{ selection: "br", aes: "x", cell: "cell-2" }]
     },
     options: { axisZoom: true, hover: true, select: true, brush: true, zoom: true, maxZoom: 50, selectMode: "multiple" }
-  });
+  }, 400, 100);
   eA.querySelector("svg").getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 100, right: 400, bottom: 100 });
   ok(iA._test.axisZoomActive() === true, "max zoom: the axis-zoom fixture is axis-zoomable");
   const sxOf = (name) => Number(/matrix\(([^ ]+)/.exec(iA._test.panTransforms().filter((p) => p.name === name)[0].transform)[1]);

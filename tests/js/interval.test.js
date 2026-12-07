@@ -1,7 +1,7 @@
 // Interval selections: select_interval() brushes in data space, across facets
 // and cells (srcts/features/interval.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, svg2paths, finish } = require("./harness");
+const { ok, untype, window, HTMLWidgets, T, mount, firePointer, svg2paths, finish } = require("./harness");
 
 // ============ declarative interactivity: interval selections (select_interval) ============
 // A brush fills a named interval selection whose membership is by DATA VALUE: the
@@ -73,16 +73,13 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     "interval: an xy brush requires both channels inside");
 
   // --- runtime: condition + filter react; clearing empties ---
-  const elI = document.createElement("div");
-  document.body.appendChild(elI);
   const svgI =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="1" fill="#ff0000" d="M118 300h4v4h-4z"/>' +
     '<path data-key="2" fill="#ff0000" d="M218 200h4v4h-4z"/>' +
     '<path data-key="3" fill="#ff0000" d="M418 100h4v4h-4z"/>' +
     "</g></svg>";
-  const iI = widgetDef.factory(elI, 600, 420);
-  iI.renderValue({
+  const { el: elI, inst: iI } = mount({
     svg: svgI,
     // Data values deliberately disagree with pixel positions for key 3: it is drawn
     // at x=420 px (data 80) but its data value is 30, so only data-value membership
@@ -98,7 +95,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       conditions: [{ selection: "br", aes: "color", if_false: "#cccccc", empty: true }]
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 420);
   const q = (k) => elI.querySelector('[data-key="' + k + '"]');
   const grey = (n) => n.style.fill === "rgb(204, 204, 204)" || n.style.fill === "#cccccc";
   ok(!q("1").style.fill && !q("2").style.fill, "interval: an empty selection leaves every element at its true colour");
@@ -121,10 +118,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
 // that panel's own scale; one inside a single panel keeps the top-level range.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const elF = document.createElement("div");
-  document.body.appendChild(elF);
-  const iF = widgetDef.factory(elF, 600, 300);
-  iF.renderValue({
+  const { el: elF, inst: iF } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
       '<path data-key="l1" d="M50 100h4v4z"/><path data-key="l9" d="M250 100h4v4z"/>' +
       '<path data-key="r120" d="M370 100h4v4z"/><path data-key="r190" d="M550 100h4v4z"/></svg>',
@@ -144,7 +138,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       conditions: [], filters: []
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 300);
   // px 150..450: facet 1 data 5..10, facet 2 data 100..150
   const r2 = iF._test.brushInterval({ x0: 150, y0: 50, x1: 450, y1: 150 });
   ok(r2 && JSON.stringify(r2.keys.slice().sort()) === '["l9","r120"]',
@@ -185,10 +179,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
 // is still brushed by pixels in the space between the panels.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const elG = document.createElement("div");
-  document.body.appendChild(elG);
-  const iG = widgetDef.factory(elG, 600, 300);
-  iG.renderValue({
+  const iG = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
       '<path data-key="a" d="M50 100h4v4z"/><path data-key="free" d="M298 100h4v4z"/></svg>',
     elements: [
@@ -204,7 +195,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       conditions: [], filters: []
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 300).inst;
   const rg = iG._test.brushInterval({ x0: 285, y0: 50, x1: 315, y1: 150 });
   ok(rg && !rg.cleared && JSON.stringify(rg.keys) === '["free"]',
     "a mark outside every panel is still brushed in the gap (" + JSON.stringify(rg && rg.keys) + ")");
@@ -213,32 +204,26 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
 // it; a selection the inset doesn't register is left alone.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const mountInset = (cells) => {
-    const e = document.createElement("div");
-    document.body.appendChild(e);
-    const inst = widgetDef.factory(e, 600, 300);
-    inst.renderValue({
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
-        '<path data-key="cell-1:b1" d="M50 250h4v4z"/><path data-key="cell-1:bhid" d="M420 100h4v4z"/>' +
-        '<path data-key="cell-1:inset-1:i1" d="M440 80h4v4z"/></svg>',
-      elements: [
-        { key: "cell-1:b1", x0: 50, y0: 250, x1: 54, y1: 254, ix: 1, iy: 1 },
-        // a base mark drawn under the inset box (base data ~16, 7)
-        { key: "cell-1:bhid", x0: 420, y0: 100, x1: 424, y1: 104, ix: 16, iy: 7 },
-        { key: "cell-1:inset-1:i1", x0: 440, y0: 80, x1: 444, y1: 84, ix: 600, iy: 600 }
-      ],
-      panels: [
-        { name: "cell-1-panel-1-1", cell: "cell-1", px0: 0, py0: 0, px1: 600, py1: 300, x: ax(0, 20), y: ax(0, 10) },
-        { name: "cell-1-inset-1-panel-1-1", cell: "cell-1:inset-1", px0: 400, py0: 20, px1: 560, py1: 140, x: ax(500, 700), y: ax(500, 700) }
-      ],
-      interactions: {
-        selections: [{ name: "s", kind: "interval", on: "xy", region: "rect", empty: true, encodings: ["x", "y"], cells: cells }],
-        conditions: [], filters: []
-      },
-      options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-    });
-    return inst;
-  };
+  const mountInset = (cells) => mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
+      '<path data-key="cell-1:b1" d="M50 250h4v4z"/><path data-key="cell-1:bhid" d="M420 100h4v4z"/>' +
+      '<path data-key="cell-1:inset-1:i1" d="M440 80h4v4z"/></svg>',
+    elements: [
+      { key: "cell-1:b1", x0: 50, y0: 250, x1: 54, y1: 254, ix: 1, iy: 1 },
+      // a base mark drawn under the inset box (base data ~16, 7)
+      { key: "cell-1:bhid", x0: 420, y0: 100, x1: 424, y1: 104, ix: 16, iy: 7 },
+      { key: "cell-1:inset-1:i1", x0: 440, y0: 80, x1: 444, y1: 84, ix: 600, iy: 600 }
+    ],
+    panels: [
+      { name: "cell-1-panel-1-1", cell: "cell-1", px0: 0, py0: 0, px1: 600, py1: 300, x: ax(0, 20), y: ax(0, 10) },
+      { name: "cell-1-inset-1-panel-1-1", cell: "cell-1:inset-1", px0: 400, py0: 20, px1: 560, py1: 140, x: ax(500, 700), y: ax(500, 700) }
+    ],
+    interactions: {
+      selections: [{ name: "s", kind: "interval", on: "xy", region: "rect", empty: true, encodings: ["x", "y"], cells: cells }],
+      conditions: [], filters: []
+    },
+    options: { hover: true, select: true, brush: true, selectMode: "multiple" }
+  }, 600, 300).inst;
   const inBox = { x0: 405, y0: 25, x1: 555, y1: 135 };
   const iA = mountInset(["cell-1"]); // (a) the selection lives on the base only
   ok(iA._test.brushInterval(inBox) === null && !iA._test.intervals().s,
@@ -259,11 +244,8 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
 // bind_scale's source is the largest part, the first drawn on a tie.
 {
   const ax = (lo, hi) => ({ type: "continuous", transform: "identity", data_lo: lo, data_hi: hi, native_lo: lo, native_hi: hi });
-  const elS = document.createElement("div");
-  document.body.appendChild(elS);
-  const iS = widgetDef.factory(elS, 600, 300);
   // shared scales 0..10 in both facets
-  iS.renderValue({
+  const iS = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">' +
       '<path data-key="a2" d="M70 100h4v4z"/><path data-key="a8" d="M226 100h4v4z"/>' +
       '<path data-key="b2" d="M370 100h4v4z"/><path data-key="b8" d="M526 100h4v4z"/></svg>',
@@ -282,7 +264,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       conditions: [], filters: []
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 300).inst;
   // facet 1 px 202..280 -> 7..10; facet 2 px 320..398 -> 0..3: equal parts
   const rS = iS._test.brushInterval({ x0: 202, y0: 50, x1: 398, y1: 150 });
   ok(rS && JSON.stringify(rS.keys.slice().sort()) === '["a8","b2"]',
@@ -306,9 +288,6 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
-  const elJ = document.createElement("div");
-  elJ.id = "ivplot";
-  document.body.appendChild(elJ);
   const svgJ =
     '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="a" d="M140 300h20v100h-20z"/>' +
@@ -316,8 +295,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     '<path data-key="c" d="M340 100h20v300h-20z"/>' +
     '<path data-key="d" d="M440 250h20v150h-20z"/>' +
     "</g></svg>";
-  const iJ = widgetDef.factory(elJ, 600, 420);
-  iJ.renderValue({
+  const { el: elJ, inst: iJ } = mount({
     svg: svgJ,
     elements: [
       { key: "a", x0: 140, y0: 300, x1: 160, y1: 400, ixd: "a", filt: ["cat"] },
@@ -335,7 +313,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       filters: [{ selection: "cat" }]
     },
     options: { hover: true, select: true, brush: true, selectMode: "multiple" }
-  });
+  }, 600, 420, "ivplot");
   const q = (k) => elJ.querySelector('[data-key="' + k + '"]');
   const last = (name) => calls.filter((c) => c.id === "ivplot_" + name).pop();
   const res = iJ._test.brushInterval({ x0: 180, y0: 50, x1: 360, y1: 60 });
@@ -366,11 +344,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
   const calls = [];
   window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
   HTMLWidgets.shinyMode = true;
-  const elK = document.createElement("div");
-  elK.id = "ivdrag";
-  document.body.appendChild(elK);
-  const iK = widgetDef.factory(elK, 100, 100);
-  iK.renderValue({
+  const { el: elK, inst: iK } = mount({
     svg: svg2paths,
     elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10, ix: 1 }, { key: "y", x0: 40, y0: 1, x1: 49, y1: 10, ix: 9 }],
     panels: {
@@ -379,7 +353,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     },
     interactions: { selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }] },
     options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, selectMode: "multiple" }
-  });
+  }, 100, 100, "ivdrag");
   const svgK = elK.querySelector("svg");
   const last = (name) => calls.filter((c) => c.id === "ivdrag_" + name).pop();
   firePointer(svgK, "pointerdown", 1, 5, 5);
@@ -409,10 +383,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
     '<g data-vellum-panel="axis-x-3"><text x="20" y="4" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-x-5"><text x="20" y="4" transform="matrix(1 0 0 1 220 90)" font-size="12">0</text></g>' +
     '<g data-vellum-panel="axis-y-1"><text x="-4" y="0" transform="matrix(1 0 0 1 20 90)" font-size="12">0</text></g></svg>';
-  const e = document.createElement("div");
-  document.body.appendChild(e);
-  const inst = widgetDef.factory(e, 400, 100);
-  inst.renderValue({
+  const { el: e, inst } = mount({
     svg: svgF,
     elements: { key: ["a", "c", "b"], mark: ["point", "point", "point"], x0: [99, 30, 299], y0: [49, 49, 49],
       x1: [101, 32, 301], y1: [51, 51, 51], ix: [60, 5, 60], cond: ["br:color", "br:color", "br:color"] },
@@ -425,7 +396,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, firePointer, sv
       conditions: [{ selection: "br", aes: "color", empty: true }]
     },
     options: { axisZoom: true, hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
-  });
+  }, 400, 100);
   e.querySelector("svg").getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 100, right: 400, bottom: 100 });
   ok(inst._test.axisZoomActive() === true, "interval+axis_zoom facets: fixture is axis-zoomable");
   // panel 2 px 300..340 -> data 50..75
