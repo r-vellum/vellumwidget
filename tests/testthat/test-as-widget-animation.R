@@ -157,4 +157,11 @@ test_that("as_widget() on an animation warns once about the arguments it ignores
     toolbar = TRUE,
     render = render_options(loop = FALSE)
   ))
+  # an option object equal to the default (an integer for a double) is no
+  # change either
+  expect_no_warning(as_widget(
+    a,
+    tooltip = tooltip_options(delay = 0L),
+    export = export_options(scale = 1L)
+  ))
 })
