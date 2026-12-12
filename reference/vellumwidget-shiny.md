@@ -25,7 +25,10 @@ renderVellumwidget(expr, env = parent.frame(), quoted = FALSE)
 
 - expr:
 
-  An expression producing a `vellumwidget` widget.
+  An expression producing a `vellumwidget` widget, or anything
+  [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md)
+  takes (a `vellumplot` plot, a `vellum` scene), which it is passed
+  through with the default arguments.
 
 - env, quoted:
 
