@@ -152,3 +152,17 @@ test_that("an untagged element (older vellumplot) falls back to the plot data", 
   expect_identical(as.character(prov$fields), c("wt", "mpg"))
   expect_length(prov$values, 3L)
 })
+
+test_that("a failing source payload warns and the widget renders without it", {
+  df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::inspect_source()
+  local_mocked_bindings(
+    provenance_payload = function(...) stop("no rows for you"),
+    .package = "vellumplot"
+  )
+  expect_snapshot(w <- as_widget(p))
+  expect_null(w$x$provenance)
+  expect_match(w$x$svg, "<svg")
+})

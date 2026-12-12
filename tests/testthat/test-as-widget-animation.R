@@ -129,3 +129,32 @@ test_that("an animation widget reserves a row below the plot for its controls", 
   expect_equal(w$sizingPolicy$defaultHeight, dims$height + 30)
   expect_equal(w$width, dims$width)
 })
+
+test_that("as_widget() on an animation warns once about the arguments it ignores", {
+  skip_if_not_installed("vellumplot")
+  a <- vellumplot::vplot(mtcars) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::transition_states(cyl) |>
+    vellumplot::animate(nframes = 4)
+  expect_snapshot(
+    w <- as_widget(
+      a,
+      toolbar = FALSE,
+      group = "g",
+      crosstalk = "g",
+      tooltip = tooltip_options(delay = 100),
+      navigator = TRUE,
+      alt = "An animation"
+    )
+  )
+  expect_true(isTRUE(w$x$options$animated))
+  # the arguments an animation uses, and defaults passed explicitly, say nothing
+  expect_no_warning(as_widget(
+    a,
+    width = 300,
+    alt = "An animation",
+    a11y = FALSE,
+    toolbar = TRUE,
+    render = render_options(loop = FALSE)
+  ))
+})

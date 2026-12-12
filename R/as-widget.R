@@ -38,7 +38,9 @@
 #'   pauses on the chosen frame. When the reader's system asks for reduced
 #'   motion (`prefers-reduced-motion`), the animation starts paused on its
 #'   still frame; the button still plays it. Without JavaScript (the SVG on
-#'   its own) it loops as before.
+#'   its own) it loops as before. An animation uses `width`, `height`, `alt`,
+#'   `a11y`, `elementId` and `render`; it warns about any other argument set
+#'   away from its default.
 #' @param width,height Widget size (any valid CSS size, or `NULL` to size from the
 #'   scene). Passed to [htmlwidgets::createWidget()]. The plot scales down to
 #'   fit a narrower page; with `height = NULL` the widget's height then follows
@@ -113,7 +115,8 @@
 #'   links correctly even across differently-sized plots (e.g. small multiples).
 #' @param crosstalk Optional [crosstalk::SharedData] (or a crosstalk group name
 #'   string) to link this widget with the crosstalk ecosystem (plotly, leaflet,
-#'   DT, and crosstalk's `filter_*` inputs). The widget's `data_id`s must match the
+#'   DT, and crosstalk's `filter_*` inputs); a group name needs the crosstalk
+#'   package installed. The widget's `data_id`s must match the
 #'   SharedData's keys. A crosstalk filter hides the non-matching elements
 #'   (display-tier cross-filter). A line, path or polygon series drawn from
 #'   several rows stays while any of its rows is kept; a selection of any of
@@ -281,6 +284,18 @@ as_widget <- function(
   # SVG that plays on its own -- its marks move every frame, so there is no stable
   # per-element geometry to hover, and the interactive machinery is skipped.
   if (.is_animation(x)) {
+    .warn_animation_ignores(list(
+      toolbar = !isTRUE(toolbar),
+      navigator = !is.null(navigator),
+      hover_mode = hover_mode != "closest",
+      crosshair = isTRUE(crosshair),
+      legend_click = legend_click != "select",
+      tooltip = !identical(tooltip, tooltip_options()),
+      export = !identical(export, export_options()),
+      group = !is.null(group),
+      crosstalk = !is.null(crosstalk),
+      select_mode = select_mode != "multiple"
+    ))
     return(.animation_widget(x, width, height, elementId, alt, a11y, render))
   }
   scene <- vellum::as_vellum_scene(x)
@@ -464,9 +479,7 @@ as_widget <- function(
 
   # Load crosstalk's client library only when a SharedData/group is used, so a
   # plain widget carries no crosstalk dependency.
-  deps <- if (
-    !is.null(ct_group) && requireNamespace("crosstalk", quietly = TRUE)
-  ) {
+  deps <- if (!is.null(ct_group) && .has_crosstalk()) {
     crosstalk::crosstalkLibs()
   } else {
     NULL
@@ -566,6 +579,25 @@ as_widget <- function(
       padding = 0
     )
   )
+}
+
+# An animation plays as an embedded SVG with no interaction index, so the
+# interaction and host options have nothing to act on. `changed` flags, per
+# argument, whether the caller set it away from its default; one warning
+# names every such argument.
+.warn_animation_ignores <- function(changed, call = parent.frame()) {
+  ignored <- names(changed)[vapply(changed, isTRUE, logical(1))]
+  if (!length(ignored)) {
+    return(invisible())
+  }
+  cli::cli_warn(
+    c(
+      "An animation ignores {.arg {ignored}}.",
+      i = "It plays as an embedded SVG with no hover, selection, toolbar or linking."
+    ),
+    call = call
+  )
+  invisible()
 }
 
 # Height of the animation playback bar's row below the plot, in px: a 26px
@@ -711,10 +743,19 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     return(NULL)
   }
   with_values <- isTRUE(src$values)
-  pp <- getExportedValue("vellumplot", "provenance_payload")
+  provenance_payload <- getExportedValue("vellumplot", "provenance_payload")
+  # Click-to-source is an inspection aid on top of the plot: when its payload
+  # can't be built the plot still renders, without it, and says why.
   pl <- tryCatch(
-    pp(x, values = with_values),
-    error = function(e) NULL
+    provenance_payload(x, values = with_values),
+    error = function(e) {
+      cli::cli_warn(
+        "Can't build the click-to-source payload; the widget has none.",
+        parent = e,
+        call = quote(as_widget())
+      )
+      NULL
+    }
   )
   if (is.null(pl) || !length(pl$elements)) {
     return(NULL)
@@ -764,6 +805,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   out
 }
 
+# Whether the crosstalk package is installed (a seam for the tests).
+.has_crosstalk <- function() {
+  requireNamespace("crosstalk", quietly = TRUE)
+}
+
 # Resolve the crosstalk group name from `crosstalk`: a crosstalk::SharedData (use
 # its group), a group-name string, or NULL (no crosstalk).
 .crosstalk_group <- function(crosstalk, call = parent.frame()) {
@@ -779,6 +825,17 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
       !is.na(crosstalk) &&
       nzchar(crosstalk)
   ) {
+    # The group links only through crosstalk's client library, which the
+    # widget can load only when the package is installed.
+    if (!.has_crosstalk()) {
+      cli::cli_abort(
+        c(
+          "{.arg crosstalk} needs the {.pkg crosstalk} package.",
+          i = "Install it with {.code install.packages(\"crosstalk\")}, or link widgets with {.arg group} instead."
+        ),
+        call = call
+      )
+    }
     return(crosstalk)
   }
   cli::cli_abort(

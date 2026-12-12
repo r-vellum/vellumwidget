@@ -153,6 +153,12 @@ test_that("host options round-trip into the payload, with their defaults", {
   }
 })
 
+test_that("crosstalk = <group> without the crosstalk package is an error", {
+  local_mocked_bindings(.has_crosstalk = function() FALSE)
+  expect_snapshot(as_widget(two_point_scene(), crosstalk = "g"), error = TRUE)
+  expect_no_error(as_widget(two_point_scene()))
+})
+
 test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(
