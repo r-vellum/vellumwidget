@@ -37,7 +37,9 @@ cover it: a play/pause button and a frame scrubber. Dragging the scrubber
 pauses on the chosen frame. When the reader's system asks for reduced
 motion (\code{prefers-reduced-motion}), the animation starts paused on its
 still frame; the button still plays it. Without JavaScript (the SVG on
-its own) it loops as before.}
+its own) it loops as before. An animation uses \code{width}, \code{height}, \code{alt},
+\code{a11y}, \code{elementId} and \code{render}; it warns about any other argument set
+away from its default.}
 
 \item{width, height}{Widget size (any valid CSS size, or \code{NULL} to size from the
 scene). Passed to \code{\link[htmlwidgets:createWidget]{htmlwidgets::createWidget()}}. The plot scales down to
@@ -122,7 +124,8 @@ links correctly even across differently-sized plots (e.g. small multiples).}
 
 \item{crosstalk}{Optional \link[crosstalk:SharedData]{crosstalk::SharedData} (or a crosstalk group name
 string) to link this widget with the crosstalk ecosystem (plotly, leaflet,
-DT, and crosstalk's \verb{filter_*} inputs). The widget's \code{data_id}s must match the
+DT, and crosstalk's \verb{filter_*} inputs); a group name needs the crosstalk
+package installed. The widget's \code{data_id}s must match the
 SharedData's keys. A crosstalk filter hides the non-matching elements
 (display-tier cross-filter). A line, path or polygon series drawn from
 several rows stays while any of its rows is kept; a selection of any of
