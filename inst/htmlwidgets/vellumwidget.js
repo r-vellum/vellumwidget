@@ -9446,7 +9446,7 @@ void main() {
     for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) return true;
     return false;
   }
-  function createGLPainter(onLost, msaa = true) {
+  function createGLPainter(onLost, msaa = true, onRestored) {
     glLastError = "";
     const canvas = document.createElement("canvas");
     canvas.className = "vellumwidget-gl";
@@ -9466,6 +9466,9 @@ void main() {
       e.preventDefault();
       lost = true;
       if (!disposed) onLost();
+    });
+    canvas.addEventListener("webglcontextrestored", function() {
+      if (!disposed && onRestored) onRestored();
     });
     const g = gl;
     const compile = function(type, src) {
@@ -9982,11 +9985,20 @@ void main() {
       }
       if (!glp) {
         const base = ws.canvasEl;
-        glp = base && base.parentNode ? createGLPainter(function() {
+        if (!ws.el.isConnected) {
+          glLast = "detached";
+          return false;
+        }
+        const mine = base && base.parentNode ? createGLPainter(function() {
           glOff = true;
           if (glp) glp.canvas.style.display = "none";
           drawPoints();
-        }, glPaths) : null;
+        }, glPaths, function() {
+          if (glp !== mine) return;
+          releaseGL();
+          drawPoints();
+        }) : null;
+        glp = mine;
         if (!glp) {
           glOff = true;
           glLast = glReason(dl) || "unavailable";
@@ -10000,6 +10012,22 @@ void main() {
         return false;
       }
       return true;
+    }
+    function releaseGL() {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = 0;
+      }
+      if (glp) {
+        glp.dispose();
+        glp = null;
+      }
+      glOff = false;
+      glFail = null;
+      glForDl = null;
+      glForRuns = null;
+      glWhy = null;
+      glLast = "not drawn yet";
     }
     function glState() {
       return { on: !!(glp && glp.canvas.style.display === "block"), why: glLast };
@@ -10682,7 +10710,7 @@ void main() {
     function setHover(k) {
       setHoverKeys(ws.fx.linkedKeys(k));
     }
-    return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState };
+    return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState, releaseGL };
   }
 
   // srcts/ink.ts
@@ -10751,6 +10779,83 @@ void main() {
       }
     }
     return { panel, plot };
+  }
+
+  // srcts/linking.ts
+  var vellumwidgetBus = {};
+  function busJoin(group, m) {
+    (vellumwidgetBus[group] = vellumwidgetBus[group] || []).push(m);
+  }
+  function busLeave(group, token) {
+    const members = vellumwidgetBus[group];
+    if (!members) return;
+    const rest = members.filter((m) => m.token !== token);
+    if (rest.length) vellumwidgetBus[group] = rest;
+    else delete vellumwidgetBus[group];
+  }
+  function liveMembers(group) {
+    const members = vellumwidgetBus[group] || [];
+    const live = [];
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i];
+      if (m.el && m.el.isConnected === false) {
+        if (m.onGone) m.onGone();
+        else busLeave(group, m.token);
+        continue;
+      }
+      live.push(m);
+    }
+    return live;
+  }
+  function busPublish(group, sender, keys, msg) {
+    const members = liveMembers(group);
+    for (let i = 0; i < members.length; i++) {
+      if (members[i].token !== sender) members[i].onSelect(keys, msg);
+    }
+  }
+  function busPublishView(group, sender, v) {
+    const members = liveMembers(group);
+    for (let i = 0; i < members.length; i++) {
+      if (members[i].token !== sender && members[i].onView) members[i].onView(v);
+    }
+  }
+  var watched = [];
+  var observer = null;
+  function sweepRemoved() {
+    const gone = [];
+    watched = watched.filter((w) => {
+      if (w.el.isConnected) {
+        w.seen = true;
+        return true;
+      }
+      if (!w.seen) return true;
+      gone.push(w);
+      return false;
+    });
+    if (!watched.length && observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    for (let i = 0; i < gone.length; i++) gone[i].cb();
+  }
+  function watchRemoval(el, cb) {
+    const w = { el, seen: el.isConnected, cb };
+    watched.push(w);
+    const MO = typeof window !== "undefined" ? window.MutationObserver : void 0;
+    if (!observer && MO && typeof document !== "undefined" && document.documentElement) {
+      observer = new MO(sweepRemoved);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    return function() {
+      watched = watched.filter((x) => x !== w);
+      if (!watched.length && observer) {
+        observer.disconnect();
+        observer = null;
+      }
+    };
+  }
+  function getCrosstalk() {
+    return window.crosstalk || null;
   }
 
   // srcts/shiny.ts
@@ -11015,7 +11120,17 @@ void main() {
         cur.push(vals[i]);
       }
     }
+    function teardown() {
+      ws.unwatchRemoval = null;
+      ws.fx.releaseGL();
+      ws.fx.teardownLinking();
+      ws.fx.hideTip();
+      ws.fx.cancelLegendClick();
+      ws.fx.animPlay(false);
+    }
     function renderValue(x) {
+      if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
+      ws.fx.releaseGL();
       ws.fx.clearHover();
       ws.fx.hideTip();
       if (ws.sourcePopover) {
@@ -11244,83 +11359,6 @@ void main() {
       ws.fx.drawPoints();
     }
     return { renderValue, resize, panelClip };
-  }
-
-  // srcts/linking.ts
-  var vellumwidgetBus = {};
-  function busJoin(group, m) {
-    (vellumwidgetBus[group] = vellumwidgetBus[group] || []).push(m);
-  }
-  function busLeave(group, token) {
-    const members = vellumwidgetBus[group];
-    if (!members) return;
-    const rest = members.filter((m) => m.token !== token);
-    if (rest.length) vellumwidgetBus[group] = rest;
-    else delete vellumwidgetBus[group];
-  }
-  function liveMembers(group) {
-    const members = vellumwidgetBus[group] || [];
-    const live = [];
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
-      if (m.el && m.el.isConnected === false) {
-        if (m.onGone) m.onGone();
-        else busLeave(group, m.token);
-        continue;
-      }
-      live.push(m);
-    }
-    return live;
-  }
-  function busPublish(group, sender, keys, msg) {
-    const members = liveMembers(group);
-    for (let i = 0; i < members.length; i++) {
-      if (members[i].token !== sender) members[i].onSelect(keys, msg);
-    }
-  }
-  function busPublishView(group, sender, v) {
-    const members = liveMembers(group);
-    for (let i = 0; i < members.length; i++) {
-      if (members[i].token !== sender && members[i].onView) members[i].onView(v);
-    }
-  }
-  var watched = [];
-  var observer = null;
-  function sweepRemoved() {
-    const gone = [];
-    watched = watched.filter((w) => {
-      if (w.el.isConnected) {
-        w.seen = true;
-        return true;
-      }
-      if (!w.seen) return true;
-      gone.push(w);
-      return false;
-    });
-    if (!watched.length && observer) {
-      observer.disconnect();
-      observer = null;
-    }
-    for (let i = 0; i < gone.length; i++) gone[i].cb();
-  }
-  function watchRemoval(el, cb) {
-    const w = { el, seen: el.isConnected, cb };
-    watched.push(w);
-    const MO = typeof window !== "undefined" ? window.MutationObserver : void 0;
-    if (!observer && MO && typeof document !== "undefined" && document.documentElement) {
-      observer = new MO(sweepRemoved);
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    }
-    return function() {
-      watched = watched.filter((x) => x !== w);
-      if (!watched.length && observer) {
-        observer.disconnect();
-        observer = null;
-      }
-    };
-  }
-  function getCrosstalk() {
-    return window.crosstalk || null;
   }
 
   // srcts/features/selection.ts
@@ -11568,9 +11606,6 @@ void main() {
         }
         ws.ctGroup = ctg;
       }
-      if ((ws.joinedGroup != null || ws.ctGroup != null) && !ws.unwatchRemoval) {
-        ws.unwatchRemoval = watchRemoval(ws.el, teardownLinking);
-      }
     }
     function closeCrosstalk() {
       if (ws.ctSel && ws.ctSel.close) ws.ctSel.close();
@@ -11583,10 +11618,6 @@ void main() {
       if (ws.joinedGroup != null) busLeave(ws.joinedGroup, ws.selfToken);
       ws.joinedGroup = null;
       closeCrosstalk();
-      if (ws.unwatchRemoval) {
-        ws.unwatchRemoval();
-        ws.unwatchRemoval = null;
-      }
     }
     return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking, markKeys };
   }
