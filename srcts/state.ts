@@ -372,6 +372,7 @@ export interface WidgetFns {
   legendDblClick: (series: string) => void;
   cancelLegendClick: () => void;
   linkedKeys: (k: string) => string[];
+  markKeys: (keys: string[]) => string[];
   markFocused: () => boolean;
   navToView: (xFrac: number, wFrac: number) => void;
   nearestAxisKey: (axis: "x" | "y", coord: number) => string | null;

@@ -24,10 +24,13 @@ export function proxyFeature(ws: WidgetState): Pick<WidgetFns, "proxyCall"> {
   }
 
   // Frame the given keys' union bbox; empty keys reset to the full view.
+  // The keys are read as vw_select() reads them: a data id stands for every
+  // mark carrying it (each composition cell's), a row for the marks that draw it.
   function proxyZoomToKeys(keys: string[]): void {
     if (!keys.length) { ws.fx.resetZoom(); return; }
     const sel: Record<string, boolean> = {};
-    for (let i = 0; i < keys.length; i++) sel[keys[i]] = true;
+    const marks = ws.fx.markKeys(keys);
+    for (let i = 0; i < marks.length; i++) sel[marks[i]] = true;
     const bb = unionBbox(ws.elements, sel);
     if (bb) ws.fx.zoomTo(bb);
   }

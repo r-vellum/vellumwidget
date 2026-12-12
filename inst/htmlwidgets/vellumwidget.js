@@ -8294,7 +8294,8 @@
         return;
       }
       const sel = {};
-      for (let i = 0; i < keys.length; i++) sel[keys[i]] = true;
+      const marks = ws.fx.markKeys(keys);
+      for (let i = 0; i < marks.length; i++) sel[marks[i]] = true;
       const bb = unionBbox(ws.elements, sel);
       if (bb) ws.fx.zoomTo(bb);
     }
@@ -11577,7 +11578,7 @@ void main() {
         ws.unwatchRemoval = null;
       }
     }
-    return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking };
+    return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking, markKeys };
   }
 
   // srcts/features/source.ts
