@@ -15,7 +15,9 @@ renderVellumwidget(expr, env = parent.frame(), quoted = FALSE)
 
 \item{width, height}{Widget size.}
 
-\item{expr}{An expression producing a \code{vellumwidget} widget.}
+\item{expr}{An expression producing a \code{vellumwidget} widget, or anything
+\code{\link[=as_widget]{as_widget()}} takes (a \code{vellumplot} plot, a \code{vellum} scene), which it is
+passed through with the default arguments.}
 
 \item{env, quoted}{Standard non-standard-evaluation plumbing.}
 }
