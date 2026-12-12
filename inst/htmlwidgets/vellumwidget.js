@@ -4651,6 +4651,10 @@
       const v = ws.opts.detailMarks;
       return v == null ? DETAIL_DEFAULT : v;
     }
+    function cancelTier() {
+      if (timer) clearTimeout(timer);
+      timer = 0;
+    }
     function scheduleTier() {
       if (timer) clearTimeout(timer);
       timer = 0;
@@ -5194,7 +5198,7 @@
       ws.fx.showMarksLayer(true);
       ws.fx.drawPoints();
     }
-    return { scheduleTier, evalTier, ringMode, leaveDetail };
+    return { scheduleTier, evalTier, ringMode, leaveDetail, cancelTier };
   }
 
   // srcts/binds.ts
@@ -9989,6 +9993,7 @@ void main() {
           glLast = "detached";
           return false;
         }
+        ws.fx.watchRemoval();
         const mine = base && base.parentNode ? createGLPainter(function() {
           glOff = true;
           if (glp) glp.canvas.style.display = "none";
@@ -10028,6 +10033,9 @@ void main() {
       glForRuns = null;
       glWhy = null;
       glLast = "not drawn yet";
+    }
+    function reviveGL() {
+      if (glOff || glp && !glp.alive()) releaseGL();
     }
     function glState() {
       return { on: !!(glp && glp.canvas.style.display === "block"), why: glLast };
@@ -10710,7 +10718,7 @@ void main() {
     function setHover(k) {
       setHoverKeys(ws.fx.linkedKeys(k));
     }
-    return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState, releaseGL };
+    return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState, releaseGL, reviveGL };
   }
 
   // srcts/ink.ts
@@ -11123,14 +11131,18 @@ void main() {
     function teardown() {
       ws.unwatchRemoval = null;
       ws.fx.releaseGL();
+      ws.fx.cancelTier();
       ws.fx.teardownLinking();
       ws.fx.hideTip();
       ws.fx.cancelLegendClick();
       ws.fx.animPlay(false);
     }
-    function renderValue(x) {
+    function watchForRemoval() {
       if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
-      ws.fx.releaseGL();
+    }
+    function renderValue(x) {
+      watchForRemoval();
+      ws.fx.reviveGL();
       ws.fx.clearHover();
       ws.fx.hideTip();
       if (ws.sourcePopover) {
@@ -11358,7 +11370,7 @@ void main() {
       ws.calib = null;
       ws.fx.drawPoints();
     }
-    return { renderValue, resize, panelClip };
+    return { renderValue, resize, panelClip, watchRemoval: watchForRemoval };
   }
 
   // srcts/features/selection.ts

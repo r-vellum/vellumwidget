@@ -1,7 +1,7 @@
 // The WebGL painter's pure parts and path meshes (srcts/features/webgl.ts,
 // srcts/features/glmesh.ts).
 "use strict";
-const { ok, window, document, mount, f32, u8, asyncChecks, finish } = require("./harness");
+const { ok, window, document, mount, f32, u8, asyncChecks, slowChecks, finish } = require("./harness");
 
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
@@ -279,6 +279,12 @@ const inst = mount({
   zoomIn(iG);
   ok(iG._test.glState().on, "a restored context draws with WebGL again (" + JSON.stringify(iG._test.glState()) + ")");
   ok(live() === 1, "a restored context replaces the lost painter, leaving one live context (" + live() + ")");
+  // a re-render of a healthy widget keeps its context
+  const before = made.length;
+  iG.renderValue(payload());
+  zoomIn(iG);
+  ok(made.length === before && live() === 1 && iG._test.glState().on,
+    "a re-render keeps a healthy WebGL context (" + (made.length - before) + " made, " + live() + " live)");
   // a loss that is never restored lasts only until the next render
   const lostAt = made.length - 1;
   made[lostAt].st.lost = true;
@@ -293,8 +299,22 @@ const inst = mount({
   asyncChecks.push(function () {
     ok(live() === 0, "removing the widget's element releases its WebGL context (" + live() + " live)");
     ok(!eG.querySelector("canvas.vellumwidget-gl"), "removing the widget's element drops its WebGL canvas");
-    proto.getContext = origGetContext;
+    // put back on the page without a new render, it draws with WebGL again
+    // and a second removal gives that context back too
+    document.body.appendChild(eG);
+    setTimeout(function () {
+      zoomIn(iG);
+      ok(live() === 1 && iG._test.glState().on, "a re-attached widget draws with a new WebGL context (" + live() + " live)");
+      eG.remove();
+    }, 0);
   });
+  slowChecks.push(new Promise(function (resolve) {
+    setTimeout(function () {
+      ok(live() === 0, "removing a re-attached widget releases its WebGL context (" + live() + " live)");
+      proto.getContext = origGetContext;
+      resolve();
+    }, 50);
+  }));
 }
 
 finish();

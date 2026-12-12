@@ -21,7 +21,7 @@ export const DETAIL_DEFAULT = 3000;
 
 export function detailFeature(
   ws: WidgetState
-): Pick<WidgetFns, "scheduleTier" | "evalTier" | "ringMode" | "leaveDetail"> {
+): Pick<WidgetFns, "scheduleTier" | "evalTier" | "ringMode" | "leaveDetail" | "cancelTier"> {
   let timer = 0;
 
   // Raster feedback by rings (no nodes to style) -- every raster tier but detail.
@@ -32,6 +32,12 @@ export function detailFeature(
   function enterAt(): number {
     const v = ws.opts.detailMarks;
     return v == null ? DETAIL_DEFAULT : v;
+  }
+
+  // Drop a pending tier decision (the widget left the page).
+  function cancelTier(): void {
+    if (timer) clearTimeout(timer);
+    timer = 0;
   }
 
   function scheduleTier(): void {
@@ -593,5 +599,5 @@ export function detailFeature(
     ws.fx.drawPoints(); // the canvas (or the image) takes over again
   }
 
-  return { scheduleTier, evalTier, ringMode, leaveDetail };
+  return { scheduleTier, evalTier, ringMode, leaveDetail, cancelTier };
 }

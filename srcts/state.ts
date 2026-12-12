@@ -349,6 +349,9 @@ export interface WidgetFns {
   hideCanvas: () => void;
   glState: () => { on: boolean; why: string | null };
   releaseGL: () => void;
+  reviveGL: () => void;
+  watchRemoval: () => void;
+  cancelTier: () => void;
   exportMarksImage: (scale: number) => { href: string; x: number; y: number; w: number; h: number; layers?: { href: string; blend: string }[] } | null;
   scheduleTier: () => void;
   evalTier: () => void;

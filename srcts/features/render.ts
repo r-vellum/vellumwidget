@@ -19,7 +19,7 @@ let marksSeq = 0;
 let aboveSeq = 0;
 let clipSeq = 0;
 
-export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | "resize" | "panelClip"> {
+export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | "resize" | "panelClip" | "watchRemoval"> {
   // The clip-path value that confines a copy of a whole-scene image in panel
   // `name`'s pan group to that panel's own area. The pan group is
   // transformed by the panel's T, and a userSpaceOnUse clip on an element
@@ -275,19 +275,27 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
   function teardown(): void {
     ws.unwatchRemoval = null;
     ws.fx.releaseGL();
+    ws.fx.cancelTier();
     ws.fx.teardownLinking();
     ws.fx.hideTip();
     ws.fx.cancelLegendClick();
     ws.fx.animPlay(false);
   }
 
+  // Watch for the element leaving the page, unless already watched. Armed by
+  // every render and again by a new WebGL context (the widget may have been
+  // taken off the page and put back since).
+  function watchForRemoval(): void {
+    if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
+  }
+
   function renderValue(x: Payload) {
     // Every widget, linked or not, frees its resources once its element
     // leaves the page.
-    if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
+    watchForRemoval();
     // A context lost under the previous render may be back, or a new one
     // may be had: let this render try WebGL again.
-    ws.fx.releaseGL();
+    ws.fx.reviveGL();
     // A hover and an open source popover belong to the scene being replaced:
     // end them against the old state, before it is rebuilt below.
     ws.fx.clearHover();
@@ -571,5 +579,5 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.fx.drawPoints();
   }
 
-  return { renderValue, resize, panelClip };
+  return { renderValue, resize, panelClip, watchRemoval: watchForRemoval };
 }
