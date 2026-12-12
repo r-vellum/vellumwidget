@@ -58,7 +58,9 @@ as_widget(
   scrubber pauses on the chosen frame. When the reader's system asks for
   reduced motion (`prefers-reduced-motion`), the animation starts paused
   on its still frame; the button still plays it. Without JavaScript (the
-  SVG on its own) it loops as before.
+  SVG on its own) it loops as before. An animation uses `width`,
+  `height`, `alt`, `a11y`, `elementId` and `render`; it warns about any
+  other argument set away from its default.
 
 - width, height:
 
@@ -184,17 +186,17 @@ as_widget(
   [crosstalk::SharedData](https://rdrr.io/pkg/crosstalk/man/SharedData.html)
   (or a crosstalk group name string) to link this widget with the
   crosstalk ecosystem (plotly, leaflet, DT, and crosstalk's `filter_*`
-  inputs). The widget's `data_id`s must match the SharedData's keys. A
-  crosstalk filter hides the non-matching elements (display-tier
-  cross-filter). A line, path or polygon series drawn from several rows
-  stays while any of its rows is kept; a selection of any of its rows
-  selects it, and selecting it (a click, or an interval brush over any
-  part of it) sends all its rows to the linked views and to
-  `input$<id>_selected`. This needs a vellumplot that lists each series'
-  rows (`row_keys`), which it does up to 1000 runs of keys (`r1` to
-  `r20000`, in any order, is one run); a series beyond that cap is
-  matched by its first row only. A legend swatch's own key is never
-  sent. In a composition
+  inputs); a group name needs the crosstalk package installed. The
+  widget's `data_id`s must match the SharedData's keys. A crosstalk
+  filter hides the non-matching elements (display-tier cross-filter). A
+  line, path or polygon series drawn from several rows stays while any
+  of its rows is kept; a selection of any of its rows selects it, and
+  selecting it (a click, or an interval brush over any part of it) sends
+  all its rows to the linked views and to `input$<id>_selected`. This
+  needs a vellumplot that lists each series' rows (`row_keys`), which it
+  does up to 1000 runs of keys (`r1` to `r20000`, in any order, is one
+  run); a series beyond that cap is matched by its first row only. A
+  legend swatch's own key is never sent. In a composition
   ([`hconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
   [`vconcat()`](https://r-vellum.github.io/vellumplot/reference/concat.html),
   [`wrap_plots()`](https://r-vellum.github.io/vellumplot/reference/concat.html))

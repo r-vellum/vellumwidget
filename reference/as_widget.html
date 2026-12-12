@@ -120,7 +120,9 @@ cover it: a play/pause button and a frame scrubber. Dragging the scrubber
 pauses on the chosen frame. When the reader's system asks for reduced
 motion (<code>prefers-reduced-motion</code>), the animation starts paused on its
 still frame; the button still plays it. Without JavaScript (the SVG on
-its own) it loops as before.</p></dd>
+its own) it loops as before. An animation uses <code>width</code>, <code>height</code>, <code>alt</code>,
+<code>a11y</code>, <code>elementId</code> and <code>render</code>; it warns about any other argument set
+away from its default.</p></dd>
 
 
 <dt id="arg-width-height">width, height<a class="anchor" aria-label="anchor" href="#arg-width-height"></a></dt>
@@ -229,7 +231,8 @@ links correctly even across differently-sized plots (e.g. small multiples).</p><
 <dt id="arg-crosstalk">crosstalk<a class="anchor" aria-label="anchor" href="#arg-crosstalk"></a></dt>
 <dd><p>Optional <a href="https://rdrr.io/pkg/crosstalk/man/SharedData.html" class="external-link">crosstalk::SharedData</a> (or a crosstalk group name
 string) to link this widget with the crosstalk ecosystem (plotly, leaflet,
-DT, and crosstalk's <code>filter_*</code> inputs). The widget's <code>data_id</code>s must match the
+DT, and crosstalk's <code>filter_*</code> inputs); a group name needs the crosstalk
+package installed. The widget's <code>data_id</code>s must match the
 SharedData's keys. A crosstalk filter hides the non-matching elements
 (display-tier cross-filter). A line, path or polygon series drawn from
 several rows stays while any of its rows is kept; a selection of any of
