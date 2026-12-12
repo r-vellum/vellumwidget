@@ -2893,7 +2893,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'
 #' @param outputId Shiny output slot id.
 #' @param width,height Widget size.
-#' @param expr An expression producing a `vellumwidget` widget.
+#' @param expr An expression producing a `vellumwidget` widget, or anything
+#'   [as_widget()] takes (a `vellumplot` plot, a `vellum` scene), which it is
+#'   passed through with the default arguments.
 #' @param env,quoted Standard non-standard-evaluation plumbing.
 #' @return `vellumwidgetOutput()`: a Shiny output UI element. `renderVellumwidget()`: a Shiny
 #'   render function.
@@ -2916,5 +2918,18 @@ renderVellumwidget <- function(expr, env = parent.frame(), quoted = FALSE) {
   if (!quoted) {
     expr <- substitute(expr)
   }
+  # The expression's value goes through as_widget() unless it already is a
+  # widget, so a plot or scene renders as it prints. The function object is
+  # inlined in the call, so `env` need not see the package's internals.
+  expr <- as.call(list(.as_rendered_widget, expr))
   htmlwidgets::shinyRenderWidget(expr, vellumwidgetOutput, env, quoted = TRUE)
+}
+
+# renderVellumwidget()'s value: a widget (or NULL, which renders nothing) as
+# it is, anything else through as_widget().
+.as_rendered_widget <- function(x) {
+  if (is.null(x) || inherits(x, "htmlwidget")) {
+    return(x)
+  }
+  as_widget(x)
 }
