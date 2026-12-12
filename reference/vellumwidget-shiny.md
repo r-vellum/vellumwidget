@@ -132,8 +132,8 @@ named lists.
   alone. The range a
   [`vellumplot::bind_scale()`](https://r-vellum.github.io/vellumplot/reference/bind_scale.html)
   follows is the owner's; for a shared brush, the panel holding the
-  largest part of it (the first drawn on a tie). Clearing the brush sets
-  the input to `NULL`. An event input.
+  largest part of it (the first drawn on a tie). Clearing the brush, or
+  a re-render, sets the input to `NULL`. An event input.
 
 - `input$plot_colorfilter`:
 
@@ -166,7 +166,8 @@ named lists.
   when a zoom/pan settles (wheel, drag-pan release, pinch, keyboard,
   reset, zoom-to-selection, a proxy
   [`vw_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
-  or a brush that moves a bound panel).
+  or a brush that moves a bound panel). A re-render starts at the full
+  view and resets it to `NULL`.
 
 Data-space coordinates (`x0d`/…, `zoom$data` and `zoom$panels`) come
 from the per-panel scale descriptors `vellumplot` attaches to the scene;

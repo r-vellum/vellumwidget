@@ -171,7 +171,8 @@ range only to the marks drawn in that panel. A brush owned by a panel in
 a cell that does not register the selection leaves it alone. The range
 a <code><a href="https://r-vellum.github.io/vellumplot/reference/bind_scale.html" class="external-link">vellumplot::bind_scale()</a></code> follows is the owner's; for a shared brush,
 the panel holding the largest part of it (the first drawn on a tie).
-Clearing the brush sets the input to <code>NULL</code>. An event input.</p></dd>
+Clearing the brush, or a re-render, sets the input to <code>NULL</code>. An event
+input.</p></dd>
 
 <dt><code>input$plot_colorfilter</code></dt>
 <dd><p>A length-2 numeric <code>c(lo, hi)</code> — the value
@@ -199,7 +200,8 @@ are enacted in SVG mode, and in raster mode with a vellum that has the
 split render (<code>render_options(mode = "raster")</code>, or <code>"auto"</code> above the
 threshold); with an older vellum a raster render ignores them. Updates as state when a zoom/pan
 settles (wheel, drag-pan release, pinch, keyboard, reset, zoom-to-selection,
-a proxy <code><a href="vellumwidget-proxy-verbs.html">vw_zoom()</a></code>, or a brush that moves a bound panel).</p></dd>
+a proxy <code><a href="vellumwidget-proxy-verbs.html">vw_zoom()</a></code>, or a brush that moves a bound panel). A re-render
+starts at the full view and resets it to <code>NULL</code>.</p></dd>
 
 
 </dl><p>Data-space coordinates (<code>x0d</code>/…, <code>zoom$data</code> and <code>zoom$panels</code>) come from the per-panel scale
