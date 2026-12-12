@@ -22,7 +22,7 @@ export function rasterFeature(
 ): Pick<
   WidgetFns,
   "ensureCanvas" | "clearPointData" | "sampleBaseRaster" | "drawPoints" | "clearGroup"
-  | "drawSelFeedback" | "setHoverKeys" | "setHover" | "showMarksLayer" | "exportMarksImage" | "hideCanvas" | "glState"
+  | "drawSelFeedback" | "setHoverKeys" | "setHover" | "showMarksLayer" | "exportMarksImage" | "hideCanvas" | "glState" | "releaseGL" | "reviveGL"
 > {
   // --- crisp-zoom canvas point layer (raster mode) ---
   // Create the canvas once (sits above the base image, below the overlay rings).
@@ -310,6 +310,7 @@ export function rasterFeature(
   // (a flagged record exists only in the image, which can't be restyled).
   // The WebGL painter, created on the first list it can draw; `glOff`
   // once WebGL2 is missing or its context was lost (the canvas then paints).
+  // A restored context or a new render tries WebGL again (`reviveGL()`).
   let glp: GLPainter | null = null, glOff = false;
   // The eligibility of the list last asked about. Keyed on the run images
   // too: attachRuns() sets them on the same list object once they load, and
@@ -357,17 +358,48 @@ export function rasterFeature(
     if (glp && glp.msaa !== glPaths) { glp.dispose(); glp = null; }
     if (!glp) {
       const base = ws.canvasEl;
-      glp = base && base.parentNode ? createGLPainter(function () {
+      // A widget off the page makes no context: browsers cap the live ones,
+      // and the removal teardown has already given this widget's back.
+      if (!ws.el.isConnected) { glLast = "detached"; return false; }
+      // The removal teardown gives the context back. A widget taken off the
+      // page and put back without a render is not watched any more: watch it
+      // again before it holds a new context.
+      ws.fx.watchRemoval();
+      const mine = base && base.parentNode ? createGLPainter(function () {
         glOff = true;
         if (glp) glp.canvas.style.display = "none";
         drawPoints();
-      }, glPaths) : null;
+      }, glPaths, function () {
+        if (glp !== mine) return;
+        releaseGL();
+        drawPoints();
+      }) : null;
+      glp = mine;
       if (!glp) { glOff = true; glLast = glReason(dl) || "unavailable"; return false; }
       base!.parentNode!.insertBefore(glp.canvas, base!.nextSibling);
     }
     if (!glp.alive()) { glOff = true; glLast = glReason(dl) || "unavailable"; return false; }
     return true;
   }
+  // Give the WebGL context back and forget why GL was off, so the next draw
+  // makes a fresh painter (a re-render, a restored context) or none at all
+  // (the widget left the page). A pending settled redraw goes too.
+  function releaseGL(): void {
+    if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
+    if (glp) { glp.dispose(); glp = null; }
+    glOff = false;
+    glFail = null;
+    glForDl = null; glForRuns = null; glWhy = null;
+    glLast = "not drawn yet";
+  }
+
+  // On a new render: a painter that lost its context, or WebGL switched off
+  // after a loss or a failed creation, gets a fresh try. A live painter stays,
+  // so a re-render does not cost a new context and its shaders.
+  function reviveGL(): void {
+    if (glOff || (glp && !glp.alive())) releaseGL();
+  }
+
   // For tests: whether the GL layer shows, and why the last drawList() did
   // not draw with it (null when it did).
   function glState(): { on: boolean; why: string | null } {
@@ -1113,5 +1145,5 @@ export function rasterFeature(
     setHoverKeys(ws.fx.linkedKeys(k));
   }
 
-  return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState };
+  return { ensureCanvas, clearPointData, sampleBaseRaster, drawPoints, clearGroup, drawSelFeedback, setHoverKeys, setHover, showMarksLayer, exportMarksImage, hideCanvas, glState, releaseGL, reviveGL };
 }

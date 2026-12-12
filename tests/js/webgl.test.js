@@ -1,7 +1,7 @@
 // The WebGL painter's pure parts and path meshes (srcts/features/webgl.ts,
 // srcts/features/glmesh.ts).
 "use strict";
-const { ok, mount, finish } = require("./harness");
+const { ok, window, document, mount, f32, u8, asyncChecks, slowChecks, finish } = require("./harness");
 
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
@@ -206,6 +206,115 @@ const inst = mount({
   ok(mc[4 * sv + 2] === 255 && mc[4 * sv + 3] === 255, "a stroke corner takes its record's stroke");
   const mcH = t.glMeshColors(dl, m, { flags: Uint8Array.from([0, 2, 0, 0]), color: new Uint32Array(4), palette: [], dimAlpha: 0.3, alpha: null, alphaPal: [] });
   ok(mcH[4 * fv + 3] === 0, "a hidden key's path is not drawn");
+}
+
+// --- the WebGL context's lifetime: loss, restore, re-render, removal ---
+// jsdom has no WebGL2, so a stand-in context answers every call; it counts
+// the contexts made and the ones given back (loseContext()).
+{
+  const proto = window.HTMLCanvasElement.prototype;
+  const origGetContext = proto.getContext;
+  const made = [];
+  const glStub = function (canvas) {
+    const st = { lost: false, released: false };
+    const fixed = {
+      canvas: canvas,
+      isContextLost: function () { return st.lost; },
+      getShaderParameter: function () { return true; },
+      getProgramParameter: function () { return true; },
+      getExtension: function (n) { return n === "WEBGL_lose_context" ? { loseContext: function () { st.released = true; st.lost = true; } } : null; },
+      getParameter: function () { return 4096; }
+    };
+    const gl = new Proxy(fixed, {
+      get: function (t, k) {
+        if (k in t) return t[k];
+        if (typeof k === "string" && /^[A-Z0-9_]+$/.test(k)) return 1;
+        return function () { return {}; };
+      }
+    });
+    made.push({ canvas: canvas, st: st });
+    return gl;
+  };
+  const ctx2d = new Proxy({}, {
+    get: function (t, k) { return k in t ? t[k] : function () {}; },
+    set: function (t, k, v) { t[k] = v; return true; }
+  });
+  proto.getContext = function (kind) { return kind === "webgl2" ? glStub(this) : ctx2d; };
+  const dl = {
+    format: "vellum-display-list", version: 2, width: 200, height: 100, n: 2,
+    record: { kind: { type: "u8", n: 2, const: 0 }, paint: { type: "u8", n: 2, const: 0 }, key: { type: "u32", n: 2, seq: [0, 1] },
+      flags: { type: "u8", n: 2, const: 0 }, clip: { type: "u8", n: 2, const: 0 }, panel: { type: "u8", n: 2, const: 0 },
+      group: { type: "u8", n: 2, const: 0 } },
+    point: { cx: f32([40, 80]), cy: { type: "f32", n: 2, const: 50 }, r: { type: "f32", n: 2, const: 3 }, shape: { type: "u8", n: 2, const: 0 } },
+    rect: { x: f32([]), y: f32([]), w: f32([]), h: f32([]) },
+    path: { xy: { type: "f32", n: 0, data: "" }, run_offset: { type: "u8", n: 1, const: 0 }, path_offset: { type: "u8", n: 1, const: 0 },
+      closed: { type: "u8", n: 0, data: "" }, evenodd: { type: "u8", n: 0, data: "" } },
+    paints: { fill: ["#ff0000ff"], stroke: [null], stroke_width: [0], dash: [null], linecap: ["round"], linejoin: ["round"], fill_gradient: [0] },
+    clips: null, keys: ["p1", "p2"], panels: null, gradients: null, clip_paths: null, groups: null
+  };
+  const payload = function () {
+    return {
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#fff"/></svg>',
+      elements: { key: ["p1", "p2"], mark: ["point", "point"] },
+      marks: { href: "data:image/png;base64,ORIGINAL", width: 200, height: 100, panels: null },
+      displayList: dl,
+      options: { raster: true, hover: true, zoom: true, webgl: "always", detailMarks: 0 }
+    };
+  };
+  const zoomIn = function (inst) { inst._test.setView({ x: 20, y: 0, w: 160, h: 80 }); };
+  const live = function () { return made.filter((m) => !m.st.released).length; };
+
+  const { el: eG, inst: iG } = mount(payload(), 200, 100);
+  zoomIn(iG);
+  ok(made.length === 1 && iG._test.glState().on, "a zoomed raster view draws with a WebGL context (" + JSON.stringify(iG._test.glState()) + ")");
+  // a lost context: the canvas paints instead ...
+  const lost = new window.Event("webglcontextlost", { cancelable: true });
+  made[0].st.lost = true;
+  made[0].canvas.dispatchEvent(lost);
+  ok(lost.defaultPrevented, "a lost context asks the browser to restore it");
+  ok(!iG._test.glState().on, "a lost context hands the drawing to the canvas");
+  // ... until the browser restores it: WebGL draws again
+  made[0].st.lost = false;
+  made[0].canvas.dispatchEvent(new window.Event("webglcontextrestored"));
+  zoomIn(iG);
+  ok(iG._test.glState().on, "a restored context draws with WebGL again (" + JSON.stringify(iG._test.glState()) + ")");
+  ok(live() === 1, "a restored context replaces the lost painter, leaving one live context (" + live() + ")");
+  // a re-render of a healthy widget keeps its context
+  const before = made.length;
+  iG.renderValue(payload());
+  zoomIn(iG);
+  ok(made.length === before && live() === 1 && iG._test.glState().on,
+    "a re-render keeps a healthy WebGL context (" + (made.length - before) + " made, " + live() + " live)");
+  // a loss that is never restored lasts only until the next render
+  const lostAt = made.length - 1;
+  made[lostAt].st.lost = true;
+  made[lostAt].canvas.dispatchEvent(new window.Event("webglcontextlost", { cancelable: true }));
+  ok(!iG._test.glState().on, "setup: the context is lost again");
+  iG.renderValue(payload());
+  zoomIn(iG);
+  ok(iG._test.glState().on, "a re-render tries WebGL again after a lost context (" + JSON.stringify(iG._test.glState()) + ")");
+  // a widget whose element leaves the page gives its context back
+  ok(live() === 1, "setup: one live context before removal (" + live() + ")");
+  eG.remove();
+  asyncChecks.push(function () {
+    ok(live() === 0, "removing the widget's element releases its WebGL context (" + live() + " live)");
+    ok(!eG.querySelector("canvas.vellumwidget-gl"), "removing the widget's element drops its WebGL canvas");
+    // put back on the page without a new render, it draws with WebGL again
+    // and a second removal gives that context back too
+    document.body.appendChild(eG);
+    setTimeout(function () {
+      zoomIn(iG);
+      ok(live() === 1 && iG._test.glState().on, "a re-attached widget draws with a new WebGL context (" + live() + " live)");
+      eG.remove();
+    }, 0);
+  });
+  slowChecks.push(new Promise(function (resolve) {
+    setTimeout(function () {
+      ok(live() === 0, "removing a re-attached widget releases its WebGL context (" + live() + " live)");
+      proto.getContext = origGetContext;
+      resolve();
+    }, 50);
+  }));
 }
 
 finish();

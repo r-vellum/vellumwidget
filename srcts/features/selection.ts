@@ -1,7 +1,7 @@
 // Selection: Shiny read-back, select / toggle / clear, linked selection and
 // cross-filtering, and joining the linking bus / crosstalk.
 
-import { busJoin, busLeave, busPublish, getCrosstalk, watchRemoval } from "../linking";
+import { busJoin, busLeave, busPublish, getCrosstalk } from "../linking";
 import type { WidgetFns, WidgetState } from "../state";
 
 // Broadcast ids: page-unique, so a selection sent over both the bus
@@ -348,10 +348,6 @@ export function selectionFeature(
       }
       ws.ctGroup = ctg;
     }
-    // Free the widget's channels once its element leaves the page.
-    if ((ws.joinedGroup != null || ws.ctGroup != null) && !ws.unwatchRemoval) {
-      ws.unwatchRemoval = watchRemoval(ws.el, teardownLinking);
-    }
   }
 
   function closeCrosstalk(): void {
@@ -362,13 +358,12 @@ export function selectionFeature(
     ws.ctGroup = null;
   }
 
-  // Leave every linking channel (the element was removed from the page). A later
-  // render of the same element joins again.
+  // Leave every linking channel (the element was removed from the page, see
+  // teardown() in render.ts). A later render of the same element joins again.
   function teardownLinking(): void {
     if (ws.joinedGroup != null) busLeave(ws.joinedGroup, ws.selfToken);
     ws.joinedGroup = null;
     closeCrosstalk();
-    if (ws.unwatchRemoval) { ws.unwatchRemoval(); ws.unwatchRemoval = null; }
   }
 
   return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking, markKeys };

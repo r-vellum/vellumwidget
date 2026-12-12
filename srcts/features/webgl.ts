@@ -617,7 +617,7 @@ export function glHasPaths(dl: DisplayList): boolean {
   return false;
 }
 
-export function createGLPainter(onLost: () => void, msaa = true): GLPainter | null {
+export function createGLPainter(onLost: () => void, msaa = true, onRestored?: () => void): GLPainter | null {
   glLastError = "";
   const canvas = document.createElement("canvas");
   canvas.className = "vellumwidget-gl";
@@ -638,6 +638,11 @@ export function createGLPainter(onLost: () => void, msaa = true): GLPainter | nu
     e.preventDefault();
     lost = true;
     if (!disposed) onLost();
+  });
+  // The restored context has none of this painter's programs or buffers;
+  // the owner replaces the painter.
+  canvas.addEventListener("webglcontextrestored", function () {
+    if (!disposed && onRestored) onRestored();
   });
   const g = gl;
   const compile = function (type: number, src: string): WebGLShader | null {
