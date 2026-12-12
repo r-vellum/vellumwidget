@@ -48,7 +48,9 @@ the same `outputId` you gave
 [`vellumwidgetOutput()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-shiny.md),
 then pipe the handle through one or more of the verbs below. Each verb
 sends a single custom message to the browser and returns the proxy
-invisibly, so calls chain with the pipe.
+invisibly, so calls chain with the pipe. A call that reaches the page
+before the widget has rendered (an observer running in the same flush as
+the output's first render) waits for that render and applies after it.
 
 - [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
 

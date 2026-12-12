@@ -10867,10 +10867,24 @@ void main() {
   }
 
   // srcts/shiny.ts
+  var PENDING_MAX = 100;
+  var pendingCalls = {};
   function dispatchProxyCall(msg, findInstance) {
     if (!msg || msg.id == null) return;
     const inst = findInstance(msg.id);
-    if (inst && typeof inst._call === "function") inst._call(msg.method, msg.args);
+    if (inst && typeof inst._call === "function") {
+      inst._call(msg.method, msg.args);
+      return;
+    }
+    const q = pendingCalls[msg.id] || (pendingCalls[msg.id] = []);
+    if (q.length >= PENDING_MAX) q.shift();
+    q.push(msg);
+  }
+  function takePendingCalls(id) {
+    const q = pendingCalls[id];
+    if (!q) return [];
+    delete pendingCalls[id];
+    return q;
   }
   function cssEscape2(value) {
     const C = typeof window !== "undefined" ? window.CSS : void 0;
@@ -11364,6 +11378,10 @@ void main() {
         ws.fx.setupLinking();
         ws.fx.shinyInput("selected", ws.fx.selectedKeys());
         registerProxyHandler();
+        if (ws.el.id) {
+          const pend = takePendingCalls(ws.el.id);
+          for (let i = 0; i < pend.length; i++) ws.fx.proxyCall(pend[i].method, pend[i].args);
+        }
       }
     }
     function resize() {

@@ -100,7 +100,9 @@ piped into <code><a href="vellumwidget-proxy-verbs.html">vw_select()</a></code> 
     <p>Call it inside an <code><a href="https://rdrr.io/pkg/shiny/man/observe.html" class="external-link">observe()</a></code> / <code><a href="https://rdrr.io/pkg/shiny/man/observeEvent.html" class="external-link">observeEvent()</a></code> with the same <code>outputId</code> you
 gave <code><a href="vellumwidget-shiny.html">vellumwidgetOutput()</a></code>, then pipe the handle through one or more of the verbs
 below. Each verb sends a single custom message to the browser and returns the
-proxy invisibly, so calls chain with the pipe.</p>
+proxy invisibly, so calls chain with the pipe. A call that reaches the page
+before the widget has rendered (an observer running in the same flush as
+the output's first render) waits for that render and applies after it.</p>
 <dl><dt><code><a href="vellumwidget-proxy-verbs.html">vw_select()</a></code></dt>
 <dd><p>Replace the widget's selection with <code>keys</code> (the
 element <code>data_id</code>s; a key of any row of a line series selects that
