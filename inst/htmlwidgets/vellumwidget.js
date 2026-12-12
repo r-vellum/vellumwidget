@@ -11016,6 +11016,13 @@ void main() {
       }
     }
     function renderValue(x) {
+      ws.fx.clearHover();
+      ws.fx.hideTip();
+      if (ws.sourcePopover) {
+        ws.sourcePopover.remove();
+        ws.sourcePopover = null;
+      }
+      ws.fx.shinyInput("zoom", null);
       ws.opts = Object.assign(
         // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
         // zoom are on unless the payload overrides them. (as_widget() does not
@@ -11071,6 +11078,8 @@ void main() {
       ws.selected = {};
       ws.lastBrush = null;
       ws.intervals = {};
+      ws.scaleBinds = {};
+      ws.scaleBoundBy = {};
       ws.intervalEl = null;
       ws.intervalExtra = [];
       ws.intervalParts = null;
@@ -11216,6 +11225,7 @@ void main() {
         ws.fx.buildNavigator();
         ws.fx.buildColorbar();
         ws.fx.setupInteractions();
+        ws.fx.applyScaleBinds();
         ws.fx.setupAxisZoom();
         ws.xZoom = !!ws.opts.navigator && (!ws.rasterMode || ws.marksLayer === "pans");
         ws.fx.applyAspect();

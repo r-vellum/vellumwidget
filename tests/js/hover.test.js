@@ -449,4 +449,23 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(T2.nearestKeyAt(1, 1, 1000) === "n1", "nearest-hover still finds a node when near it");
 }
 
+// A re-render while a mark is hovered: the new scene starts unhovered, so the
+// old tooltip, the dimming and the hovering flag go with the old scene.
+{
+  const pay = {
+    svg: svg,
+    elements: [{ key: "a", tooltip: "Alpha" }, { key: "b", tooltip: "Beta" }],
+    options: { tooltip: true, hover: true }
+  };
+  const { el: eR, inst: iR } = mount(pay, 400, 300);
+  const sR = eR.querySelector("svg");
+  fireOn(sR, "pointermove", sR.querySelector('[data-key="a"]'), { clientX: 20, clientY: 20 });
+  const tR = eR.querySelector(".vellumwidget-tip");
+  ok(iR._test.hovering() && tR.classList.contains("vellumwidget-show"), "re-render fixture: the mark is hovered");
+  iR.renderValue(pay);
+  ok(!iR._test.hovering(), "a re-render clears the hovering flag");
+  ok(!tR.classList.contains("vellumwidget-show"), "a re-render hides the old tooltip");
+  ok(!eR.classList.contains("vellumwidget-hovering"), "a re-render drops the hover dimming");
+}
+
 finish();

@@ -117,6 +117,27 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, finish }
   ok(pop && pop.querySelectorAll("th")[1].textContent === evilField, "xss: a field name is shown literally");
 }
 
+// --- click-to-source popover: a re-render closes it (its rows belong to the old scene) ---
+{
+  const pay = {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+      '<g data-vellum-panel="panel-1-1">' +
+      '<path data-key="a" data-vellum-id="layer-1-point-g1" d="M10 10h5v5h-5z"/>' +
+      "</g></svg>",
+    elements: [{ key: "a" }],
+    provenance: { on: "click", byId: { "layer-1-point-g1": [1] }, fields: ["name"], values: [{ name: "A" }] },
+    options: {}
+  };
+  const { el: eP, inst: iP } = mount(pay, 200, 100, "wid_src_rerender");
+  const ev = new window.MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 });
+  Object.defineProperty(ev, "target", { value: eP.querySelector('[data-key="a"]'), enumerable: true });
+  eP.querySelector("svg").dispatchEvent(ev);
+  ok(eP.querySelector(".vellumwidget-source") !== null, "re-render fixture: the source popover is open");
+  iP.renderValue(pay);
+  ok(eP.querySelector(".vellumwidget-source") === null, "a re-render closes the source popover");
+}
+
 // --- click-to-source: each mark reads its OWN source table ---
 // A layer drawn from its own `data =` indexes that layer's table (`sourceOf` +
 // `sources`), not the plot data; plot-data and untagged marks keep the top-level
