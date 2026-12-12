@@ -102,7 +102,8 @@ range only to the marks drawn in that panel. A brush owned by a panel in
 a cell that does not register the selection leaves it alone. The range
 a \code{vellumplot::bind_scale()} follows is the owner's; for a shared brush,
 the panel holding the largest part of it (the first drawn on a tie).
-Clearing the brush sets the input to \code{NULL}. An event input.}
+Clearing the brush, or a re-render, sets the input to \code{NULL}. An event
+input.}
 \item{\code{input$plot_colorfilter}}{A length-2 numeric \code{c(lo, hi)} — the value
 range selected on a continuous colorbar (see the interactive colorbar
 filter); \code{NULL} when the full range is shown. State input.}

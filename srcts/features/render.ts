@@ -275,6 +275,9 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     // server holds from the old one is stale. A report during this render
     // (one that starts zoomed) replaces it.
     ws.fx.shinyInput("zoom", null);
+    // The old scene's brush is gone with its intervals (reset below); a first
+    // render has none to clear.
+    if (ws.svgEl) ws.fx.shinyInput("brush", null, { priority: "event" });
     ws.opts = Object.assign(
       // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
       // zoom are on unless the payload overrides them. (as_widget() does not
@@ -344,7 +347,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.selected = {};
     ws.lastBrush = null;
     ws.intervals = {};
-    // bind_scale() domains follow the intervals; with those gone, so are they.
+    // bind_scale() domains follow the intervals; with those gone, so are
+    // they. Nothing else unbinds a panel on a re-render.
     ws.scaleBinds = {};
     ws.scaleBoundBy = {};
     ws.intervalEl = null;
@@ -518,7 +522,6 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       ws.fx.buildNavigator();
       ws.fx.buildColorbar();
       ws.fx.setupInteractions(); // index the declarative interaction block (conditions/…)
-      ws.fx.applyScaleBinds(); // the new binds against the (empty) intervals
       ws.fx.setupAxisZoom(); // scale the data region + re-tick (after the nav clone)
       // The range navigator drives an x-only zoom (the full y-range stays on
       // screen). Rendered through axis_zoom when it's active (fixed frame, crisp

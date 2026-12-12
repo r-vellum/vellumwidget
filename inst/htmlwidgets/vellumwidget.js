@@ -11023,6 +11023,7 @@ void main() {
         ws.sourcePopover = null;
       }
       ws.fx.shinyInput("zoom", null);
+      if (ws.svgEl) ws.fx.shinyInput("brush", null, { priority: "event" });
       ws.opts = Object.assign(
         // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
         // zoom are on unless the payload overrides them. (as_widget() does not
@@ -11225,7 +11226,6 @@ void main() {
         ws.fx.buildNavigator();
         ws.fx.buildColorbar();
         ws.fx.setupInteractions();
-        ws.fx.applyScaleBinds();
         ws.fx.setupAxisZoom();
         ws.xZoom = !!ws.opts.navigator && (!ws.rasterMode || ws.marksLayer === "pans");
         ws.fx.applyAspect();

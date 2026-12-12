@@ -237,7 +237,11 @@ const { ok, untype, window, document, T, mount, firePointer, finish } = require(
     const iRe = mountOD("bindre" + (ix ? "same" : "none"), odIx());
     iRe._test.brushInterval({ x0: 60, y0: 20, x1: 100, y1: 80 });
     ok(tOf(iRe, "cell-2-panel-1-1") === "matrix(4 0 0 1 -820 0)", "re-render fixture: the brush zooms the detail");
+    const brushId = (ix ? "bindresame" : "bindrenone") + "_brush";
+    captured[brushId] = { keys: ["o1"] }; // the brush the server last heard
     iRe.renderValue(odPayload(ix));
+    ok(brushId in captured && captured[brushId] === null,
+      "a re-render with " + label + " resets input$<id>_brush to NULL");
     ok(tOf(iRe, "cell-2-panel-1-1") === "matrix(1 0 0 1 0 0)",
       "a re-render with " + label + " drops the bound zoom (" + tOf(iRe, "cell-2-panel-1-1") + ")");
     const zb = captured[(ix ? "bindresame" : "bindrenone") + "_zoom"];
