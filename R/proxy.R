@@ -11,7 +11,9 @@
 #' Call it inside an `observe()` / `observeEvent()` with the same `outputId` you
 #' gave [vellumwidgetOutput()], then pipe the handle through one or more of the verbs
 #' below. Each verb sends a single custom message to the browser and returns the
-#' proxy invisibly, so calls chain with the pipe.
+#' proxy invisibly, so calls chain with the pipe. A call that reaches the page
+#' before the widget has rendered (an observer running in the same flush as
+#' the output's first render) waits for that render and applies after it.
 #'
 #' \describe{
 #'   \item{[vw_select()]}{Replace the widget's selection with `keys` (the

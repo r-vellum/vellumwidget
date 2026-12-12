@@ -30,7 +30,9 @@ pan/zoom). This mirrors \code{leaflet::leafletProxy()} / \code{DT::dataTableProx
 Call it inside an \code{observe()} / \code{observeEvent()} with the same \code{outputId} you
 gave \code{\link[=vellumwidgetOutput]{vellumwidgetOutput()}}, then pipe the handle through one or more of the verbs
 below. Each verb sends a single custom message to the browser and returns the
-proxy invisibly, so calls chain with the pipe.
+proxy invisibly, so calls chain with the pipe. A call that reaches the page
+before the widget has rendered (an observer running in the same flush as
+the output's first render) waits for that render and applies after it.
 
 \describe{
 \item{\code{\link[=vw_select]{vw_select()}}}{Replace the widget's selection with \code{keys} (the
