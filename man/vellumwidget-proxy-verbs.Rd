@@ -29,7 +29,9 @@ vw_reset_zoom(proxy)
 \code{vellumplot} mark declares). For \code{\link[=vw_select]{vw_select()}}/\code{\link[=vw_filter]{vw_filter()}} an empty vector is
 meaningful (select nothing / hide everything); use \code{\link[=vw_clear_selection]{vw_clear_selection()}} /
 \code{\link[=vw_clear_filter]{vw_clear_filter()}} to \emph{remove} a selection or filter. For \code{\link[=vw_zoom]{vw_zoom()}} an empty
-vector resets to the full view.}
+vector resets to the full view. \code{\link[=vw_select]{vw_select()}} and \code{\link[=vw_zoom]{vw_zoom()}} read keys
+the same way: in a composition a \code{data_id} stands for its mark in every
+cell, and a row's key for the line, path or polygon that draws it.}
 }
 \value{
 The \code{proxy}, invisibly (for piping).

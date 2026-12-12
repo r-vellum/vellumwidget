@@ -63,6 +63,43 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finis
   ok(!threw, "proxy: an unknown method is ignored without throwing");
 }
 
+// zoom() reads keys as select() does: a composition join id stands for each
+// cell's mark, and a row key for the multi-row mark that draws it.
+{
+  const svgC =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+    '<g data-vellum-panel="cell-1-panel-1-1"><path data-key="cell-1:a" d="M10 10h5v5h-5z"/>' +
+    '<path data-key="cell-1:ln" d="M20 60L60 80"/></g>' +
+    '<g data-vellum-panel="cell-2-panel-1-1"><path data-key="cell-2:a" d="M150 10h5v5h-5z"/></g></svg>';
+  const { inst: iC, svg: sC } = mount({
+    svg: svgC,
+    elements: {
+      key: ["cell-1:a", "cell-1:ln", "cell-2:a"], join: ["a", null, "a"],
+      row_keys: { at: 1, v: [["cell-1:r1", "cell-1:r2"]] }, row_joins: { at: 1, v: [["r1", "r2"]] },
+      x0: [10, 20, 150], y0: [10, 60, 10], x1: [15, 60, 155], y1: [15, 80, 15]
+    },
+    panels: [
+      { name: "cell-1-panel-1-1", cell: "cell-1", px0: 0, py0: 0, px1: 100, py1: 100 },
+      { name: "cell-2-panel-1-1", cell: "cell-2", px0: 100, py0: 0, px1: 200, py1: 100 }
+    ],
+    options: { zoom: true, axisZoom: false, select: true, selectMode: "multiple" }
+  }, 200, 100);
+  const vb = () => T.parseViewBox(sC.getAttribute("viewBox"));
+  iC._call("zoom", ["a"]);
+  const vj = vb();
+  ok(vj && vj.h < 100 && vj.x <= 10 && vj.x + vj.w >= 155,
+    "proxy: zoom() on a join id frames every cell's mark (" + sC.getAttribute("viewBox") + ")");
+  iC._call("resetZoom");
+  iC._call("zoom", "r1");
+  const vr = vb();
+  ok(vr && vr.w < 200 && vr.x <= 20 && vr.x + vr.w >= 60 && vr.y + vr.h >= 80,
+    "proxy: zoom() on a row key frames the mark that draws the row (" + sC.getAttribute("viewBox") + ")");
+  iC._call("resetZoom");
+  iC._call("zoom", ["cell-2:a"]);
+  const ve = vb();
+  ok(ve && ve.w < 200 && ve.x > 100, "proxy: zoom() still takes an element key (" + sC.getAttribute("viewBox") + ")");
+}
+
 // dispatchProxyCall routes a message to the instance resolved by id.
 {
   const seen = [];

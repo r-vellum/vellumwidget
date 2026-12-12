@@ -24,7 +24,7 @@ export function selectionFeature(
 ): Pick<
   WidgetFns,
   "refreshSelected" | "shinyInput" | "selectedKeys" | "toggleSelect" | "setSelection" | "clearSelection"
-  | "applyFilter" | "inert" | "dropInert" | "setupLinking" | "teardownLinking"
+  | "applyFilter" | "inert" | "dropInert" | "setupLinking" | "teardownLinking" | "markKeys"
 > {
   // --- Shiny read-back ---
   // Push an interaction to a Shiny input (`input$<outputId>_<event>`). A no-op
@@ -115,7 +115,7 @@ export function selectionFeature(
     return out;
   }
 
-  // Incoming keys (a linked view, crosstalk, vw_select()) as this widget's
+  // Incoming keys (a linked view, crosstalk, vw_select(), vw_zoom()) as this widget's
   // marks: an element key as itself, a data id as every mark carrying it
   // (each composition cell's), plus every multi-row mark that draws
   // that row, so selecting row r3 elsewhere selects the line through it.
@@ -371,5 +371,5 @@ export function selectionFeature(
     if (ws.unwatchRemoval) { ws.unwatchRemoval(); ws.unwatchRemoval = null; }
   }
 
-  return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking };
+  return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking, markKeys };
 }
