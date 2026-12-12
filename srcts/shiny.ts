@@ -3,15 +3,36 @@
 
 import type { ProxyMessage, WidgetInstance } from "./types";
 
-// Route a server->client proxy message to its target widget instance. Split out
-// (and given an injectable resolver) so it is unit-testable without a live Shiny.
+// Calls for an output id with no widget yet, oldest first. Under Shiny,
+// htmlwidgets makes an output's instance on its first render, and the server
+// writes a custom message as soon as it is sent but output values only at the
+// end of its flush: a proxy call from an observer in the same flush as the
+// first render arrives first. It waits here for that render (renderValue()
+// takes it); a cap keeps an id that never renders from growing the queue.
+const PENDING_MAX = 100;
+const pendingCalls: Record<string, ProxyMessage[]> = {};
+
+// Route a server->client proxy message to its target widget instance, or hold
+// it until that widget renders. Split out (and given an injectable resolver)
+// so it is unit-testable without a live Shiny.
 export function dispatchProxyCall(
   msg: ProxyMessage | null | undefined,
   findInstance: (id: string) => WidgetInstance | null
 ): void {
   if (!msg || msg.id == null) return;
   const inst = findInstance(msg.id);
-  if (inst && typeof inst._call === "function") inst._call(msg.method, msg.args);
+  if (inst && typeof inst._call === "function") { inst._call(msg.method, msg.args); return; }
+  const q = pendingCalls[msg.id] || (pendingCalls[msg.id] = []);
+  if (q.length >= PENDING_MAX) q.shift();
+  q.push(msg);
+}
+
+// The calls waiting for output `id`, removed from the queue.
+export function takePendingCalls(id: string): ProxyMessage[] {
+  const q = pendingCalls[id];
+  if (!q) return [];
+  delete pendingCalls[id];
+  return q;
 }
 
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older

@@ -9,7 +9,7 @@ import { DEFAULT_MAX_ZOOM, DIM_OVERLAY_MIN, SVGNS } from "./constants";
 import { cssEscape } from "../css";
 import { isDarkBg, sceneBackgrounds } from "../ink";
 import { watchRemoval } from "../linking";
-import { registerProxyHandler } from "../shiny";
+import { registerProxyHandler, takePendingCalls } from "../shiny";
 import type { WidgetFns, WidgetState } from "../state";
 import type { FlaggedLayer, MarksLayer, Payload } from "../types";
 import { fmtViewBox, parseViewBox } from "../viewbox";
@@ -569,6 +569,14 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       ws.fx.shinyInput("selected", ws.fx.selectedKeys());
       // In case Shiny attached after this bundle first evaluated.
       registerProxyHandler();
+      // Proxy calls that reached the page before this widget existed. Here,
+      // inside the svg branch, because they act on the rendered scene (its
+      // keys, nodes and view); a payload with no svg leaves them queued for
+      // a render that has one.
+      if (ws.el.id) {
+        const pend = takePendingCalls(ws.el.id);
+        for (let i = 0; i < pend.length; i++) ws.fx.proxyCall(pend[i].method, pend[i].args);
+      }
     }
   }
 

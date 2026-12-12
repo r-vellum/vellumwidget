@@ -117,6 +117,34 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finis
   ok(!dThrew, "dispatchProxyCall: a null / id-less message is a safe no-op");
 }
 
+// Under Shiny, htmlwidgets makes a widget's instance on its first render, and
+// the server writes custom messages at once but output values at the end of
+// its flush: a vw_select() from an observer in the first flush reaches the
+// page before the widget exists. The calls wait for its first render.
+{
+  T.dispatchProxyCall({ id: "early", method: "select", args: ["x"] }, () => null);
+  T.dispatchProxyCall({ id: "early", method: "filter", args: "x" }, () => null);
+  T.dispatchProxyCall({ id: "other", method: "select", args: ["y"] }, () => null);
+  const { el: eE, inst: iE } = mount({
+    svg: svg2paths,
+    elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }, { key: "y", x0: 40, y0: 1, x1: 49, y1: 10 }],
+    options: { select: true, selectMode: "multiple" }
+  }, 60, 30, "early");
+  ok(eE.querySelector('[data-key="x"]').classList.contains("vellumwidget-selected"),
+    "proxy: a call sent before the widget's first render applies once it renders");
+  ok(eE.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtered"),
+    "proxy: calls sent before the first render apply in the order sent");
+  ok(!eE.querySelector('[data-key="y"]').classList.contains("vellumwidget-selected"),
+    "proxy: a call for another output id waits for that widget");
+  iE.renderValue({
+    svg: svg2paths,
+    elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }, { key: "y", x0: 40, y0: 1, x1: 49, y1: 10 }],
+    options: { select: true, selectMode: "multiple" }
+  });
+  ok(!eE.querySelector('[data-key="x"]').classList.contains("vellumwidget-selected"),
+    "proxy: a queued call applies once, not again on the next render");
+}
+
 // The proxy finds its widget by an escaped id selector: Shiny module ids
 // carry "." or ":"; a bare "#"+id selector would miss them (or throw).
 {
