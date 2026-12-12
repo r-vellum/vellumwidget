@@ -266,6 +266,18 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
   }
 
   function renderValue(x: Payload) {
+    // A hover and an open source popover belong to the scene being replaced:
+    // end them against the old state, before it is rebuilt below.
+    ws.fx.clearHover();
+    ws.fx.hideTip();
+    if (ws.sourcePopover) { ws.sourcePopover.remove(); ws.sourcePopover = null; }
+    // The new scene starts at its full view with nothing bound, so a zoom the
+    // server holds from the old one is stale. A report during this render
+    // (one that starts zoomed) replaces it.
+    ws.fx.shinyInput("zoom", null);
+    // The old scene's brush is gone with its intervals (reset below); a first
+    // render has none to clear.
+    if (ws.svgEl) ws.fx.shinyInput("brush", null, { priority: "event" });
     ws.opts = Object.assign(
       // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
       // zoom are on unless the payload overrides them. (as_widget() does not
@@ -335,6 +347,10 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.selected = {};
     ws.lastBrush = null;
     ws.intervals = {};
+    // bind_scale() domains follow the intervals; with those gone, so are
+    // they. Nothing else unbinds a panel on a re-render.
+    ws.scaleBinds = {};
+    ws.scaleBoundBy = {};
     ws.intervalEl = null;
     ws.intervalExtra = [];
     ws.intervalParts = null;

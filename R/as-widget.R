@@ -2845,7 +2845,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     a cell that does not register the selection leaves it alone. The range
 #'     a `vellumplot::bind_scale()` follows is the owner's; for a shared brush,
 #'     the panel holding the largest part of it (the first drawn on a tie).
-#'     Clearing the brush sets the input to `NULL`. An event input.}
+#'     Clearing the brush, or a re-render, sets the input to `NULL`. An event
+#'     input.}
 #'   \item{`input$plot_colorfilter`}{A length-2 numeric `c(lo, hi)` — the value
 #'     range selected on a continuous colorbar (see the interactive colorbar
 #'     filter); `NULL` when the full range is shown. State input.}
@@ -2869,7 +2870,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     split render (`render_options(mode = "raster")`, or `"auto"` above the
 #'     threshold); with an older vellum a raster render ignores them. Updates as state when a zoom/pan
 #'     settles (wheel, drag-pan release, pinch, keyboard, reset, zoom-to-selection,
-#'     a proxy [vw_zoom()], or a brush that moves a bound panel).}
+#'     a proxy [vw_zoom()], or a brush that moves a bound panel). A re-render
+#'     starts at the full view and resets it to `NULL`.}
 #' }
 #'
 #' Data-space coordinates (`x0d`/…, `zoom$data` and `zoom$panels`) come from the per-panel scale

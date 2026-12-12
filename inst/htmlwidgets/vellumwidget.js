@@ -11016,6 +11016,14 @@ void main() {
       }
     }
     function renderValue(x) {
+      ws.fx.clearHover();
+      ws.fx.hideTip();
+      if (ws.sourcePopover) {
+        ws.sourcePopover.remove();
+        ws.sourcePopover = null;
+      }
+      ws.fx.shinyInput("zoom", null);
+      if (ws.svgEl) ws.fx.shinyInput("brush", null, { priority: "event" });
       ws.opts = Object.assign(
         // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
         // zoom are on unless the payload overrides them. (as_widget() does not
@@ -11071,6 +11079,8 @@ void main() {
       ws.selected = {};
       ws.lastBrush = null;
       ws.intervals = {};
+      ws.scaleBinds = {};
+      ws.scaleBoundBy = {};
       ws.intervalEl = null;
       ws.intervalExtra = [];
       ws.intervalParts = null;

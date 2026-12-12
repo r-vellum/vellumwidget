@@ -216,6 +216,40 @@ const { ok, untype, window, document, T, mount, firePointer, finish } = require(
   iX._test.brushInterval({ x0: 100, y0: 20, x1: 300, y1: 80 });
   iX._test.clearSelection();
   ok(iX._test.intervalBands().length === 0, "clearing removes every band rect");
+
+  // A re-render starts the binds over: the brush is gone, so the detail must
+  // not stay zoomed to it, whether the new payload has no binds or the same.
+  const odIx = () => ({
+    selections: [{ name: "br", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x", cells: "cell-1" }],
+    conditions: [], filters: [],
+    binds: [{ selection: "br", aes: "x", cell: "cell-2" }]
+  });
+  const odPayload = (ix) => ({
+    svg: svgOD, elements: elsOD,
+    panels: [
+      { name: "cell-1-panel-1-1", cell: "cell-1", px0: 20, py0: 10, px1: 180, py1: 90, x: lin(100), y: linY },
+      { name: "cell-2-panel-1-1", cell: "cell-2", px0: 220, py0: 10, px1: 380, py1: 90, x: lin(100), y: linY }
+    ],
+    interactions: ix,
+    options: { axisZoom: true, hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" }
+  });
+  for (const [label, ix] of [["no interactions", null], ["the same binds", odIx()]]) {
+    const iRe = mountOD("bindre" + (ix ? "same" : "none"), odIx());
+    iRe._test.brushInterval({ x0: 60, y0: 20, x1: 100, y1: 80 });
+    ok(tOf(iRe, "cell-2-panel-1-1") === "matrix(4 0 0 1 -820 0)", "re-render fixture: the brush zooms the detail");
+    const brushId = (ix ? "bindresame" : "bindrenone") + "_brush";
+    captured[brushId] = { keys: ["o1"] }; // the brush the server last heard
+    iRe.renderValue(odPayload(ix));
+    ok(brushId in captured && captured[brushId] === null,
+      "a re-render with " + label + " resets input$<id>_brush to NULL");
+    ok(tOf(iRe, "cell-2-panel-1-1") === "matrix(1 0 0 1 0 0)",
+      "a re-render with " + label + " drops the bound zoom (" + tOf(iRe, "cell-2-panel-1-1") + ")");
+    const zb = captured[(ix ? "bindresame" : "bindrenone") + "_zoom"];
+    ok(!zb || !zb.bound, "a re-render with " + label + " reports no bound panel");
+    iRe._test.brushInterval({ x0: 60, y0: 20, x1: 100, y1: 80 });
+    ok(tOf(iRe, "cell-2-panel-1-1") === (ix ? "matrix(4 0 0 1 -820 0)" : "matrix(1 0 0 1 0 0)"),
+      "after a re-render with " + label + " a brush " + (ix ? "binds again" : "binds nothing"));
+  }
   window.Shiny = savedShiny; window.HTMLWidgets.shinyMode = savedMode;
 }
 

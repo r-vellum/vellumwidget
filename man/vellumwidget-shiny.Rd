@@ -102,7 +102,8 @@ range only to the marks drawn in that panel. A brush owned by a panel in
 a cell that does not register the selection leaves it alone. The range
 a \code{vellumplot::bind_scale()} follows is the owner's; for a shared brush,
 the panel holding the largest part of it (the first drawn on a tie).
-Clearing the brush sets the input to \code{NULL}. An event input.}
+Clearing the brush, or a re-render, sets the input to \code{NULL}. An event
+input.}
 \item{\code{input$plot_colorfilter}}{A length-2 numeric \code{c(lo, hi)} — the value
 range selected on a continuous colorbar (see the interactive colorbar
 filter); \code{NULL} when the full range is shown. State input.}
@@ -126,7 +127,8 @@ are enacted in SVG mode, and in raster mode with a vellum that has the
 split render (\code{render_options(mode = "raster")}, or \code{"auto"} above the
 threshold); with an older vellum a raster render ignores them. Updates as state when a zoom/pan
 settles (wheel, drag-pan release, pinch, keyboard, reset, zoom-to-selection,
-a proxy \code{\link[=vw_zoom]{vw_zoom()}}, or a brush that moves a bound panel).}
+a proxy \code{\link[=vw_zoom]{vw_zoom()}}, or a brush that moves a bound panel). A re-render
+starts at the full view and resets it to \code{NULL}.}
 }
 
 Data-space coordinates (\code{x0d}/…, \code{zoom$data} and \code{zoom$panels}) come from the per-panel scale
