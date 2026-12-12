@@ -36,6 +36,9 @@ vw_reset_zoom(proxy)
   vector is meaningful (select nothing / hide everything); use
   `vw_clear_selection()` / `vw_clear_filter()` to *remove* a selection
   or filter. For `vw_zoom()` an empty vector resets to the full view.
+  `vw_select()` and `vw_zoom()` read keys the same way: in a composition
+  a `data_id` stands for its mark in every cell, and a row's key for the
+  line, path or polygon that draws it.
 
 ## Value
 

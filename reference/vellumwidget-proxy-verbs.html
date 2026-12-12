@@ -87,7 +87,9 @@ to the browser and returns the proxy invisibly, so they chain.</p>
 <code>vellumplot</code> mark declares). For <code>vw_select()</code>/<code>vw_filter()</code> an empty vector is
 meaningful (select nothing / hide everything); use <code>vw_clear_selection()</code> /
 <code>vw_clear_filter()</code> to <em>remove</em> a selection or filter. For <code>vw_zoom()</code> an empty
-vector resets to the full view.</p></dd>
+vector resets to the full view. <code>vw_select()</code> and <code>vw_zoom()</code> read keys
+the same way: in a composition a <code>data_id</code> stands for its mark in every
+cell, and a row's key for the line, path or polygon that draws it.</p></dd>
 
 </dl></div>
     <div class="section level2">
