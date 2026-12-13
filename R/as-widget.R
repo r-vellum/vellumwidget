@@ -2071,8 +2071,9 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # polar or scale-less panel, which axis-aware zoom skips), with their finite,
 # non-empty device-px rects to 0.01 px, as columns. Axis-aware zoom finds a
 # skipped panel by this rect, not by its drawn background, which a blank
-# `panel.background` leaves out. The plot background and the strips are no
-# panels an axis belongs to. NULL when there is none.
+# `panel.background` leaves out. The plot background, the strips and the axis
+# viewports (which a vellumplot that draws ticks outward lays out around the
+# panels) are no panels an axis belongs to. NULL when there is none.
 .vellumwidget_panel_rects <- function(model, described = NULL) {
   p <- model$panels
   if (is.null(p) || !nrow(p) || is.null(p$px0)) {
@@ -2091,7 +2092,10 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     px1 > px0 &
     py1 > py0 &
     !name %in% known &
-    !grepl("(^|-)(plot-background|strip-[0-9]+-[0-9]+)$", name)
+    !grepl(
+      "(^|-)(plot-background|strip-[0-9]+-[0-9]+|axis-(x|y)2?-[0-9]+)$",
+      name
+    )
   if (!any(ok)) {
     return(NULL)
   }

@@ -421,18 +421,20 @@ test_that("the payload carries the rects of panels it does not describe", {
         "panel-1-1",
         "strip-1-1",
         "cell-2-panel-1-1",
-        "panel-1-2"
+        "panel-1-2",
+        "axis-x-3",
+        "cell-2-axis-y2-1"
       ),
-      px0 = c(0, 10, 10, 200.123456, 300),
-      py0 = c(0, 20, 5, 20, 20),
-      px1 = c(400, 190, 190, 380.987654, 300),
-      py1 = c(300, 280, 20, 280, 280)
+      px0 = c(0, 10, 10, 200.123456, 300, 10, 381),
+      py0 = c(0, 20, 5, 20, 20, 280, 20),
+      px1 = c(400, 190, 190, 380.987654, 300, 190, 395),
+      py1 = c(300, 280, 20, 280, 280, 295, 280)
     )
   )
   described <- list(list(name = "panel-1-1"))
   r <- vellumwidget:::.vellumwidget_panel_rects(model, described)
-  # a described panel, the plot background, a strip and an empty rect are
-  # left out; the rest is rounded to 0.01 px and stays an array
+  # a described panel, the plot background, a strip, the axis viewports and
+  # an empty rect are left out; the rest is rounded to 0.01 px and stays an array
   expect_identical(as.character(r$name), "cell-2-panel-1-1")
   expect_s3_class(r$name, "AsIs")
   expect_equal(as.numeric(r$px0), 200.12)
