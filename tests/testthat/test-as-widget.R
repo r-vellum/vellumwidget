@@ -13,12 +13,13 @@ test_that("as_widget() on a vellumplot plot builds a vellumwidget htmlwidget wit
   expect_s3_class(w, "htmlwidget")
   expect_match(w$x$svg, 'data-key="Mazda RX4"', fixed = TRUE)
   # payload is columnar: one vector per field, aligned by index
-  expect_length(w$x$elements$key, nrow(df))
-  keys <- w$x$elements$key
+  el <- .decode_elements_r(w$x$elements)
+  expect_length(el$key, nrow(df))
+  keys <- el$key
   expect_setequal(keys, df$model)
   # tooltip carried per element
   i <- which(keys == "Mazda RX4")
-  expect_equal(w$x$elements$tooltip[i], "Mazda RX4")
+  expect_equal(el$tooltip[i], "Mazda RX4")
   # options round-trip (hover tooltip is interactive-by-default, not a flag)
   expect_equal(w$x$options$selectMode, "multiple")
 })
@@ -34,7 +35,7 @@ test_that("as_widget() works on a raw vellum scene (no vellumplot)", {
   w <- as_widget(scene)
   expect_s3_class(w, "vellumwidget")
   expect_match(w$x$svg, 'data-key="x"', fixed = TRUE)
-  expect_setequal(w$x$elements$key, c("x", "y"))
+  expect_setequal(.decode_elements_r(w$x$elements)$key, c("x", "y"))
 })
 
 test_that("a plot with no interactivity yields a static widget (no keyed elements)", {
@@ -44,7 +45,7 @@ test_that("a plot with no interactivity yields a static widget (no keyed element
     as_widget()
   expect_s3_class(w, "vellumwidget")
   expect_no_match(w$x$svg, "data-key")
-  expect_length(w$x$elements, 0L)
+  expect_length(.decode_elements_r(w$x$elements), 0L)
 })
 
 test_that("host options round-trip into the payload, with their defaults", {
@@ -169,7 +170,7 @@ test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
       key = c("a", "b")
     ))
   w <- as_widget(scene)
-  el <- w$x$elements
+  el <- .decode_elements_r(w$x$elements)
   expect_true(all(c("x0", "y0", "x1", "y1") %in% names(el)))
   expect_true(is.numeric(el$x0) && el$x1[1] > el$x0[1] && el$y1[1] > el$y0[1])
   # bbox is in the SVG's viewBox (device-px) space: centre near 0.25*200 = 50
@@ -201,8 +202,9 @@ test_that("elements carry the mark kind (for constant-size glyphs under zoom)", 
     ))
   w <- as_widget(scene)
   # the mark kind rides along per element so the runtime can classify glyphs
-  expect_true("mark" %in% names(w$x$elements))
-  expect_true(all(w$x$elements$mark == "point"))
+  el <- .decode_elements_r(w$x$elements)
+  expect_true("mark" %in% names(el))
+  expect_true(all(el$mark == "point"))
 })
 
 test_that("the payload carries per-panel scale descriptors from vellumplot", {
@@ -291,7 +293,7 @@ test_that("data-space inversion round-trips a mark's pixel position back to its 
   }
   panel_of <- function(w, nm) Filter(function(p) p$name == nm, w$x$panels)[[1]]
   ctr <- function(w, key) {
-    e <- w$x$elements
+    e <- .decode_elements_r(w$x$elements)
     i <- which(e$key == key)
     c(x = (e$x0[i] + e$x1[i]) / 2, y = (e$y0[i] + e$y1[i]) / 2)
   }
@@ -369,9 +371,13 @@ test_that("a continuous colour plot emits a colorbar descriptor + per-mark filte
   expect_true(cb$orientation %in% c("v", "h"))
   expect_true(cb$x1 > cb$x0 && cb$y1 > cb$y0) # a real device-px rect
   # per-mark value carried for the runtime to range-test
-  expect_true("filter_value" %in% names(w$x$elements))
-  i <- which(w$x$elements$key == "Mazda RX4")
-  expect_equal(w$x$elements$filter_value[i], df$hp[df$m == "Mazda RX4"])
+  el <- .decode_elements_r(w$x$elements)
+  expect_true("filter_value" %in% names(el))
+  i <- which(el$key == "Mazda RX4")
+  expect_equal(
+    el$filter_value[i],
+    df$hp[df$m == "Mazda RX4"]
+  )
 })
 
 test_that("a plot with no continuous colour scale emits no colorbar", {
@@ -381,7 +387,7 @@ test_that("a plot with no continuous colour scale emits no colorbar", {
     vellumplot::mark_point(x = wt, y = mpg, data_id = m) |>
     as_widget()
   expect_null(w$x$colorbar)
-  expect_false("filter_value" %in% names(w$x$elements))
+  expect_false("filter_value" %in% names(.decode_elements_r(w$x$elements)))
 })
 
 test_that("a raw vellum scene (no scales meta) yields no panels payload", {
@@ -406,7 +412,7 @@ test_that("hover_group is carried into the element table", {
       meta = list(list(hover_group = "g"), list(hover_group = "g"))
     ))
   w <- as_widget(scene)
-  expect_equal(w$x$elements$hover_group, c("g", "g"))
+  expect_equal(.decode_elements_r(w$x$elements)$hover_group, c("g", "g"))
 })
 
 test_that("per-element grammar colours flow into the payload, normalised", {
@@ -421,7 +427,7 @@ test_that("per-element grammar colours flow into the payload, normalised", {
       selected_color = "grey20"
     ) |>
     as_widget()
-  el <- w$x$elements
+  el <- .decode_elements_r(w$x$elements)
   expect_equal(el$hover_color[1], "#ff0000")
   expect_equal(el$selected_color[1], "#333333")
 })
@@ -453,7 +459,7 @@ test_that("a composition ships the join crosstalk matches on", {
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, data_id = id)
   w <- as_widget(vellumplot::hconcat(p, p), crosstalk = sd)
-  el <- w$x$elements
+  el <- .decode_elements_r(w$x$elements)
   keyed <- !startsWith(el$key, "legend:")
   # every cell's mark keeps its crosstalk key as its join, whatever prefix
   # its own key carries
@@ -473,10 +479,10 @@ test_that("discrete legend swatches + series membership flow into the payload", 
   w <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = wt, y = mpg, color = cyl, data_id = model) |>
     as_widget()
-  el <- w$x$elements
+  el <- .decode_elements_r(w$x$elements)
   # swatches carry `legend_for` (and NOT `legend`); marks carry `legend` membership
   is_swatch <- !is.na(el$legend_for)
-  has_legend <- lengths(el$legend) > 0L
+  has_legend <- !is.na(el$legend)
   expect_equal(sum(is_swatch), nlevels(df$cyl))
   expect_equal(sum(has_legend), nrow(df))
   expect_setequal(el$legend_for[is_swatch], paste0("color:", levels(df$cyl)))
@@ -538,7 +544,7 @@ test_that("as_widget() keys an error bar's segments to one addressable unit", {
       tooltip = g
     ) |>
     as_widget()
-  keys <- w$x$elements$key
+  keys <- .decode_elements_r(w$x$elements)$key
   # each bar contributes several keyed segment rows sharing its datum key
   expect_setequal(unique(keys), c("a", "b", "c"))
   expect_gt(sum(keys == "b"), 1L)
@@ -554,7 +560,7 @@ test_that("as_widget() keys each boxplot box by its category", {
   w <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_boxplot(x = factor(cyl), y = mpg, data_id = cyl) |>
     as_widget()
-  keys <- w$x$elements$key
+  keys <- .decode_elements_r(w$x$elements)$key
   expect_true(all(c("4", "6", "8") %in% keys))
 })
 

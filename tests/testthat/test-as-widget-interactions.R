@@ -33,7 +33,7 @@ test_that("condition membership tags reach the element metadata", {
     ) |>
     vellumplot::select_point("hi", on = "hover")
   w <- as_widget(p)
-  els <- w$x$elements
+  els <- .decode_elements_r(w$x$elements)
   # columnar payload: the `cond` column is present and tags every point
   expect_true("cond" %in% names(els))
 })
@@ -81,7 +81,9 @@ test_that("a per-row if_false ships as CSS colours per condition tag", {
       color = vellumplot::condition("pick", g, col)
     ) |>
     vellumplot::select_point("pick", on = "click")
-  els <- as_widget(p, render = render_options(mode = "svg"))$x$elements
+  els <- .decode_elements_r(
+    as_widget(p, render = render_options(mode = "svg"))$x$elements
+  )
   expect_named(els$cond_value, "pick:color")
   cv <- stats::setNames(els$cond_value[["pick:color"]], els$key)
   expect_identical(
@@ -104,7 +106,7 @@ test_that("a per-row if_false ships as CSS colours per condition tag", {
       color = vellumplot::condition("pick", g, "grey80")
     ) |>
     vellumplot::select_point("pick", on = "click")
-  expect_null(as_widget(p0)$x$elements$cond_value)
+  expect_null(.decode_elements_r(as_widget(p0)$x$elements)$cond_value)
 })
 
 test_that(".meta_cond_value() keeps colours and opacities, one column per tag", {
@@ -167,11 +169,11 @@ test_that("a cross-view composition carries join + filt for the target cell", {
       vellumplot::mark_point(x = x, y = y) |>
       vellumplot::filter_by(sel)
   )
-  els <- as_widget(comp)$x$elements
+  els <- .decode_elements_r(as_widget(comp)$x$elements)
   expect_true("join" %in% names(els))
   expect_true("filt" %in% names(els))
   # only the filtering cell (cell B) is tagged; both cells carry a join id
-  expect_equal(sum(lengths(els$filt) > 0), nrow(df))
+  expect_equal(sum(!is.na(els$filt)), nrow(df))
   expect_equal(length(els$join), 2L * nrow(df))
   # keys are unique across cells (no collision in one runtime)
   expect_equal(length(unique(els$key)), length(els$key))
@@ -211,7 +213,7 @@ test_that("an interval selection carries its spec record and data values", {
   sel <- w$x$interactions$selections[[1]]
   expect_identical(sel$type, "interval")
   expect_identical(unlist(sel$encodings), c("x", "y"))
-  els <- w$x$elements
+  els <- .decode_elements_r(w$x$elements)
   # the marks; a vellumplot that keys the legend swatches of a plot with a
   # selection sends them too, without interval values
   mk <- !startsWith(els$key, "legend:")
@@ -226,14 +228,15 @@ test_that("an interval selection carries its spec record and data values", {
       vellumplot::mark_point(x = d, y = y) |>
       vellumplot::select_interval("br", encodings = "x")
   )
-  expect_equal(wd$x$elements$ix, as.numeric(df$d))
-  expect_null(wd$x$elements$iy) # x-only selection: no y values
+  el_wd <- .decode_elements_r(wd$x$elements)
+  expect_equal(el_wd$ix, as.numeric(df$d))
+  expect_null(el_wd$iy) # x-only selection: no y values
   wc <- as_widget(
     vellumplot::vplot(df) |>
       vellumplot::mark_bar(x = g, y = y) |>
       vellumplot::select_interval("br")
   )
-  expect_setequal(wc$x$elements$ixd, df$g)
+  expect_setequal(.decode_elements_r(wc$x$elements)$ixd, df$g)
   expect_identical(unlist(wc$x$panels[[1]]$x$levels), c("a", "b", "c"))
 })
 
@@ -244,7 +247,9 @@ test_that("a plot without an interval selection ships no interval values", {
       vellumplot::mark_point(x = x, y = y) |>
       vellumplot::select_point("p")
   )
-  expect_false(any(c("ix", "iy", "ixd", "iyd") %in% names(w$x$elements)))
+  expect_false(any(
+    c("ix", "iy", "ixd", "iyd") %in% names(.decode_elements_r(w$x$elements))
+  ))
 })
 
 # --- bind_scale() / select_interval(bind = "scales") --------------------
@@ -357,7 +362,7 @@ test_that("a per-row alpha if_false ships as opacities", {
     vellumplot::select_point("s")
   for (mode in c("svg", "raster")) {
     w <- as_widget(p, render = render_options(mode = mode))
-    el <- w$x$elements
+    el <- .decode_elements_r(w$x$elements)
     cv <- el$cond_value$`s:alpha`
     expect_false(is.null(cv), label = mode)
     vals <- if (is.list(cv) && !is.null(cv$levels)) {
@@ -386,7 +391,7 @@ test_that("a per-row alpha if_false ships as opacities", {
       size = vellumplot::condition("s", 3, af * 4)
     ) |>
     vellumplot::select_point("s")
-  expect_null(as_widget(q)$x$elements$cond_value)
+  expect_null(.decode_elements_r(as_widget(q)$x$elements)$cond_value)
 })
 
 test_that("each composition cell's panel carries its gridline flags", {

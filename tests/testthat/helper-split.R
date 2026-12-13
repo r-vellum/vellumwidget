@@ -110,3 +110,74 @@
   }
   stop("unknown column form")
 }
+
+# A widget's element table back as plain columns, whatever each column's wire
+# form: the R twin of the runtime's `normalizeElements()`, kept columnar. Key,
+# bbox, string and numeric columns decode to vectors (`NA` for none), ragged
+# columns to lists; `row_keys`, `row_joins` stay as shipped.
+.decode_elements_r <- function(el) {
+  if (!length(el)) {
+    return(el)
+  }
+  keys <- .decode_keys_r(el$key)
+  n <- length(keys)
+  out <- list(key = keys)
+  if (!is.null(el$bbox)) {
+    b <- el$bbox
+    gx <- b$lo[1] + .dl_col(b$x0)
+    gy <- b$lo[2] + .dl_col(b$y0)
+    box <- list(
+      x0 = gx / 100,
+      y0 = gy / 100,
+      x1 = (gx + b$lo[3] + .dl_col(b$w)) / 100,
+      y1 = (gy + b$lo[4] + .dl_col(b$h)) / 100
+    )
+    set <- setdiff(seq_len(n), b$na + 1L)
+    for (f in names(box)) {
+      v <- rep(NA_real_, n)
+      v[set] <- box[[f]]
+      if (!is.null(b$ex)) {
+        v[b$ex$at + 1L] <- b$ex[[f]]
+      }
+      out[[f]] <- v
+    }
+  }
+  col <- function(v) {
+    if (!is.list(v)) {
+      return(v)
+    }
+    if (!is.null(v$at)) {
+      vals <- v$v
+      if (is.list(vals) && all(lengths(vals) == 1L)) {
+        vals <- unlist(vals)
+      }
+      res <- if (is.list(vals)) {
+        rep(list(character(0)), n)
+      } else {
+        rep(vals[NA_integer_], n)
+      }
+      res[v$at + 1L] <- vals
+      return(res)
+    }
+    if (!is.null(v$levels) && is.list(v$levels)) {
+      code <- if (!is.null(v$cb)) .dl_col(v$cb) else rep(v$rv + 1L, v$rl)
+      res <- rep(list(character(0)), n)
+      res[code > 0L] <- v$levels[code[code > 0L]]
+      return(res)
+    }
+    if (!is.null(v$levels) || !is.null(v$tpl)) {
+      return(.decode_column_r(v, n, keys))
+    }
+    v
+  }
+  for (f in setdiff(names(el), c("key", "bbox"))) {
+    out[[f]] <- if (f %in% c("row_keys", "row_joins")) {
+      el[[f]]
+    } else if (f == "cond_value") {
+      lapply(el[[f]], col)
+    } else {
+      col(el[[f]])
+    }
+  }
+  out
+}

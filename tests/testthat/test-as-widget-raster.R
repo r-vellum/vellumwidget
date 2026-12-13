@@ -108,7 +108,7 @@ test_that("raster mode ships the element index in the compact encoding", {
   wr <- as_widget(p, render = render_options(mode = "raster"))
   expect_identical(wr$x$elements$mark$levels, "point")
   ws <- as_widget(p, render = render_options(mode = "svg"))
-  expect_true(all(ws$x$elements$mark == "point"))
+  expect_true(all(.decode_elements_r(ws$x$elements)$mark == "point"))
 })
 
 test_that("the raster mark image is encoded in memory (no temp file)", {

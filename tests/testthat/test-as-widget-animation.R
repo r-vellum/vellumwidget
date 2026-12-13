@@ -28,7 +28,7 @@ test_that("an animation widget carries no interaction index (marks move each fra
   w <- as_widget(a)
   # no per-element geometry (positions change per frame) and the raster/canvas
   # path is off (the animated SVG is vector)
-  expect_length(w$x$elements, 0L)
+  expect_length(.decode_elements_r(w$x$elements), 0L)
   expect_false(isTRUE(w$x$options$raster))
 })
 
