@@ -4,6 +4,12 @@
 
 - **David Schoch**. Author, maintainer.
 
+- **Mapbox**. Copyright holder.  
+  earcut library, bundled in inst/htmlwidgets
+
+- **Volodymyr Agafonkin**. Copyright holder.  
+  flatbush and flatqueue libraries, bundled in inst/htmlwidgets
+
 ## Citation
 
 Source:
