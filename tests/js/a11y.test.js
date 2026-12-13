@@ -266,6 +266,12 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(table.textContent.indexOf("Mark 499") !== -1 && table.textContent.indexOf("Mark 500") === -1,
     "data table: the first 500 marks are listed, in order");
   ok(el.querySelectorAll('[role="graphics-symbol"]').length === n, "data table: every mark stays focusable");
+  // the arrow keys reach the marks past the table's 500
+  const m499 = el.querySelector('[data-key="m499"]'), m500 = el.querySelector('[data-key="m500"]');
+  m499.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+  el.querySelector("svg").dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  ok(m500.getAttribute("tabindex") === "0" && m499.getAttribute("tabindex") === "-1",
+    "data table: ArrowRight from mark 499 moves the roving tabindex to mark 500");
   const short = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70">' + paths + "</svg>",
     elements: els.slice(0, 500),
