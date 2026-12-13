@@ -10,6 +10,15 @@ import { detectTimeFormat, fmtTick, strftimeUTC } from "../ticks";
 import { stripTags } from "../tooltip";
 import type { AxisScale } from "../types";
 
+// The most marks the hidden data table lists. A screen-reader user does not
+// read thousands of rows, and each is DOM the page carries; past this the
+// table ends with a row saying how many marks it leaves out, which the
+// keyboard traversal still reaches one by one.
+export const MAX_TABLE_ROWS = 500;
+
+// The svgs that already carry the delegated focus listeners.
+const delegated = new WeakSet<Element>();
+
 export function a11yFeature(
   ws: WidgetState
 ): Pick<
@@ -262,18 +271,23 @@ export function a11yFeature(
     announce(focusLabel(k));
   }
 
-  // A mark received DOM focus (Tab or assistive tech): adopt it as the cursor.
+  // A mark received DOM focus (Tab or assistive tech): adopt it as the
+  // cursor. One focusin listener on the svg serves every mark, so a big plot
+  // does not carry a listener pair per mark.
   function onMarkFocus(ev: FocusEvent): void {
     if (ws.focusHold) return; // a raise putting focus back
-    const k = keyOf(ev.target);
+    const t = ev.target as Element | null;
+    if (!t || !t.hasAttribute || !t.hasAttribute("tabindex")) return;
+    const k = keyOf(t);
     if (k == null) return;
-    const i = ws.focusables.findIndex((f) => f.key === k);
+    const i = ws.focusables.findIndex((f) => f.node === t);
     if (i >= 0) showMarkFocus(i);
   }
 
   // Focus left a mark: if it did not move to another mark, exit traversal mode.
   function onMarkBlur(ev: FocusEvent): void {
     if (ws.focusHold) return; // a raise moving the focused node
+    if (ws.focusIdx < 0) return;
     const to = keyOf((ev as unknown as { relatedTarget: EventTarget | null }).relatedTarget);
     if (to == null) {
       ws.focusIdx = -1;
@@ -312,8 +326,9 @@ export function a11yFeature(
     return ws.opts.a11y && ws.focusIdx >= 0 && !!ws.focusables[ws.focusIdx];
   }
 
-  // A visually-hidden data table listing every mark (key + description), so a
-  // screen-reader user gets the underlying data even without traversing marks.
+  // A visually-hidden data table listing the marks (key + description), so a
+  // screen-reader user gets the underlying data even without traversing
+  // marks: the first MAX_TABLE_ROWS of them, then a row counting the rest.
   function buildDataTable(): void {
     if (ws.tableEl) {
       ws.tableEl.remove();
@@ -336,21 +351,41 @@ export function a11yFeature(
     head.appendChild(h2);
     tbl.appendChild(head);
     const seen: Record<string, boolean> = {};
+    let rows = 0, left = 0;
     for (let i = 0; i < ws.elements.length; i++) {
       const k = ws.elements[i].key;
       if (seen[k]) continue;
       seen[k] = true;
-      const desc = a11yLabel(k);
       // A tip-less label is listed by its text, not its made-up key, or not
       // at all when its text can't be found.
       const tipless = isTiplessLabel(ws.meta[k], k);
+      if (rows >= MAX_TABLE_ROWS) {
+        if (!tipless || labelText(k)) left++;
+        continue;
+      }
+      const desc = a11yLabel(k);
       if (tipless && !desc) continue;
+      rows++;
       const tr = document.createElement("tr");
       const th = document.createElement("th");
       th.setAttribute("scope", "row");
       th.textContent = tipless ? desc : itemName(k);
       const td = document.createElement("td");
       td.textContent = desc;
+      tr.appendChild(th);
+      tr.appendChild(td);
+      tbl.appendChild(tr);
+    }
+    if (left) {
+      const total = rows + left;
+      cap.textContent = "Data table, first " + rows + " of " + total + " marks";
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.setAttribute("scope", "row");
+      th.textContent = left + " more";
+      const td = document.createElement("td");
+      td.textContent = "Not listed: the table shows the first " + rows + " of " + total +
+        " marks. Move through the chart's marks with the arrow keys to reach every one.";
       tr.appendChild(th);
       tr.appendChild(td);
       tbl.appendChild(tr);
@@ -402,6 +437,12 @@ export function a11yFeature(
       ws.svgEl.setAttribute("aria-label", "Interactive chart");
     }
 
+    if (!delegated.has(ws.svgEl)) {
+      delegated.add(ws.svgEl);
+      ws.svgEl.addEventListener("focusin", onMarkFocus as EventListener);
+      ws.svgEl.addEventListener("focusout", onMarkBlur as EventListener);
+    }
+
     if (!ws.liveRegion) {
       ws.liveRegion = document.createElement("div");
       ws.liveRegion.className = "vellumwidget-sr-only";
@@ -427,8 +468,6 @@ export function a11yFeature(
       node.setAttribute("role", "graphics-symbol");
       node.setAttribute("tabindex", "-1");
       node.setAttribute("aria-label", label);
-      node.addEventListener("focus", onMarkFocus as EventListener);
-      node.addEventListener("blur", onMarkBlur as EventListener);
       ws.focusables.push({ key: k, node });
     }
     // The first mark carries tabindex=0 so a Tab press enters the mark set.
