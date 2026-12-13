@@ -15,8 +15,6 @@ test_that("option helpers return classed objects with the defaults", {
   expect_identical(r$mode, "auto")
   expect_identical(r$raster_threshold, 20000)
   expect_identical(r$text, "native")
-  expect_false(r$text_set)
-  expect_true(render_options(text = "native")$text_set)
   expect_identical(r$precision, "compact")
   expect_identical(render_options(precision = "f32")$precision, "f32")
   expect_error(render_options(precision = "u16"), "precision")
@@ -110,14 +108,14 @@ test_that("old flat arguments still work, with a deprecation warning", {
   expect_warning(w <- as_widget(s, navigator_height = 80))
   expect_false(w$x$options$navigator)
 
-  # the old `text` still warns in raster mode when set explicitly
-  local_single_raster()
+  # the old `text` reaches the SVG
   expect_warning(
-    expect_warning(
-      as_widget(s, mode = "raster", text = "outline"),
-      class = "lifecycle_warning_deprecated"
-    ),
-    "ignored in raster mode"
+    w <- as_widget(s, text = "outline"),
+    class = "lifecycle_warning_deprecated"
+  )
+  expect_identical(
+    w$x$svg,
+    as_widget(s, render = render_options(text = "outline"))$x$svg
   )
   # NULL meant "the default" for the old arguments
   expect_warning(w <- as_widget(s, tooltip_delay = NULL, export_scale = NULL))

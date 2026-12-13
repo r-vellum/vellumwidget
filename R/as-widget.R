@@ -143,8 +143,7 @@
 #'   `group` that holds widgets on crosstalk groups `"X"` and `"Y"` makes
 #'   `"X"` and `"Y"` one selection (and two linking groups bridged by one
 #'   crosstalk group likewise). Filters are not passed on. In raster mode without
-#'   the display list (an older vellum, or more marks than
-#'   `render_options(max_marks)`), the image can't hide marks, so a filter
+#'   the display list (more marks than `render_options(max_marks)`), the image can't hide marks, so a filter
 #'   leaves them all visible and pickable, as `vellumplot::filter_by()` does.
 #'   Requires the crosstalk package.
 #' @param render How the marks are drawn, from [render_options()]: per-element
@@ -326,32 +325,27 @@ as_widget <- function(
   elements <- .vellumwidget_elements(model, flat_ragged = use_raster)
   above <- NULL
   flagged <- NULL
-  if (use_raster && .split_render_supported()) {
-    # Split render (vellum >= 0.9.0.9000): the furniture (axes, gridlines,
-    # legend, text) stays real SVG, so axis zoom can re-tick it, and only the heavy
-    # keyed mark layer is a PNG, which the runtime places inside each panel's pan
-    # group. Restricting the mark layer to the data panels keeps the legend's
+  if (use_raster) {
+    # Split render: the furniture (axes, gridlines, legend, text) stays real
+    # SVG, so axis zoom can re-tick it, and only the heavy keyed mark layer is
+    # a PNG, which the runtime places inside each panel's pan group. Restricting the mark layer to the data panels keeps the legend's
     # keyed swatches in the furniture as real nodes.
     panel_names <- .scene_panel_names(model)
-    # Paint-order split: with a vellum that splits the furniture by
-    # paint order, what was drawn after the marks (a reference line or an
-    # annotation added after the points, the title) ships as its own SVG that
-    # the runtime stacks above the marks; the rest stays below them.
-    split <- .paint_order_supported()
+    # Paint-order split: what was drawn after the marks (a reference line or
+    # an annotation added after the points, the title) ships as its own SVG
+    # that the runtime stacks above the marks; the rest stays below them.
     svg <- vellum::scene_svg(
       scene,
       text = render$text,
-      layer = if (split) "unkeyed_below" else "unkeyed",
+      layer = "unkeyed_below",
       panels = panel_names
     )
-    if (split) {
-      above <- .svg_drawn_or_null(vellum::scene_svg(
-        scene,
-        text = render$text,
-        layer = "unkeyed_above",
-        panels = panel_names
-      ))
-    }
+    above <- .svg_drawn_or_null(vellum::scene_svg(
+      scene,
+      text = render$text,
+      layer = "unkeyed_above",
+      panels = panel_names
+    ))
     dims <- .svg_dims(svg)
     marks <- .raster_marks(scene, panel_names)
     # The list's records index the element table's keys, so the
@@ -378,19 +372,6 @@ as_widget <- function(
     # The mixed tier: the marks the display list flags, as one PNG per
     # run in paint order, so the runtime draws the rest exactly around them.
     flagged <- .raster_flagged(scene, panel_names, dlist, marks, render$text)
-  } else if (use_raster) {
-    # Raster mode bakes the marks (text included) into a single PNG, so the SVG
-    # `text` control has nothing to act on. Flag it only when the caller asked
-    # explicitly, so the drop is visible rather than silent.
-    if (isTRUE(render$text_set)) {
-      warning(
-        "`text` is ignored in raster mode; text is rendered into the base image.",
-        call. = FALSE
-      )
-    }
-    r <- .raster_svg(scene)
-    svg <- r$svg
-    dims <- list(width = r$width, height = r$height)
   } else {
     svg <- vellum::scene_svg(scene, text = render$text)
     dims <- .svg_dims(svg)
@@ -983,8 +964,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #   "pt 2", ...), when that is clearly smaller; see `.encode_template()`.
 # - the bbox columns are rounded outward to 1/100 px (a 0.01 px larger box is
 #   invisible to brush / nearest hit-testing, and it halves their JSON).
-#   When most of a big table has a box (no display list: above `max_marks`,
-#   or an older vellum), the four ship as one integer `bbox` (see
+#   When most of a big table has a box (no display list: above `max_marks`),
+#   the four ship as one integer `bbox` (see
 #   `.encode_bbox()`), the same 1/100 px values in about a fifth of the bytes.
 #
 # A ragged list-column (`legend`, `cond`, `filt`) whose entries all hold at most
@@ -1933,9 +1914,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   }
   n <- diff(c(starts, nrow(g) + 1L))
   # Ring runs: a new run wherever the element changes or the ring index does.
-  # `ring` arrives from vellum (>= 0.7.0); tolerate its absence rather than
-  # requiring it, so this stays readable against an older engine.
-  ring <- if (is.null(g$ring)) rep(1L, nrow(g)) else as.integer(g$ring)
+  ring <- as.integer(g$ring)
   el <- rep.int(seq_along(starts), n)
   m <- length(el)
   chg <- c(TRUE, el[-1L] != el[-m] | ring[-1L] != ring[-m])
@@ -2140,17 +2119,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-# Escape the XML metacharacters for embedding a scene title/description in the
-# raster shell's <title>/<desc>. Kept tiny (no dependency); attribute-safe too.
-.xml_escape <- function(s) {
-  s <- gsub("&", "&amp;", s, fixed = TRUE)
-  s <- gsub("<", "&lt;", s, fixed = TRUE)
-  s <- gsub(">", "&gt;", s, fixed = TRUE)
-  s
-}
-
 # Read a PNG's pixel dimensions from its IHDR chunk (bytes 17-24, big-endian),
-# dependency-free — the ground truth for the raster shell's viewBox so the element
+# dependency-free — the ground truth for the mark layer's frame so the element
 # bboxes (in the same device-px space) line up with the image. Takes the encoded
 # bytes, since `scene_png()` hands them over without touching disk.
 .png_dims <- function(bytes) {
@@ -2205,85 +2175,6 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   list(width = as.integer(round(w)), height = as.integer(round(h)))
 }
 
-# Render the scene to a PNG and wrap it as a self-contained `<svg><image></svg>`
-# shell in the scene's device-px viewBox space, so the client can pan/zoom it via
-# the viewBox and hit-test element bboxes against it without any rescaling. The
-# scene's title/description (if any) ride along as `<title>`/`<desc>` so the chart
-# keeps an accessible name. The image is a base64 data URI (self-contained widget).
-.raster_svg <- function(scene) {
-  png <- vellum::scene_png(scene, scale = .RASTER_SCALE)
-  d <- .png_dims(png)
-  if (is.null(d)) {
-    stop("could not read the rendered raster dimensions", call. = FALSE)
-  }
-  # The PNG is `.RASTER_SCALE` times the scene's device pixels; the shell stays in
-  # device pixels. That is the whole point: the element bboxes and the panel
-  # rectangles are device px, so the viewBox has to be too, and the browser gets
-  # more image pixels than CSS pixels to draw into. Dividing here rather than
-  # asking the scene keeps the image and the frame from ever disagreeing.
-  d <- .scene_dims(scene, d)
-  title <- tryCatch(scene@title, error = function(e) NULL)
-  desc <- tryCatch(scene@desc, error = function(e) NULL)
-  head <- ""
-  ids <- character(0)
-  if (!is.null(title) && nzchar(title)) {
-    head <- paste0(
-      head,
-      sprintf('<title id="vw-t">%s</title>', .xml_escape(title))
-    )
-    ids <- c(ids, "vw-t")
-  }
-  if (!is.null(desc) && nzchar(desc)) {
-    head <- paste0(
-      head,
-      sprintf('<desc id="vw-d">%s</desc>', .xml_escape(desc))
-    )
-    ids <- c(ids, "vw-d")
-  }
-  a11y <- if (length(ids)) {
-    sprintf(' role="img" aria-labelledby="%s"', paste(ids, collapse = " "))
-  } else {
-    ""
-  }
-  uri <- paste0("data:image/png;base64,", base64enc::base64encode(png))
-  svg <- sprintf(
-    paste0(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"%s>',
-      "%s",
-      '<image width="%d" height="%d" preserveAspectRatio="none" href="%s"/></svg>'
-    ),
-    d$width,
-    d$height,
-    d$width,
-    d$height,
-    a11y,
-    head,
-    d$width,
-    d$height,
-    uri
-  )
-  list(svg = svg, width = d$width, height = d$height)
-}
-
-# Does the installed vellum have the split render (`layer =` / `panels =` on
-# `scene_svg()` and `scene_png()`)? Older vellum (0.9.0) does not, and raster mode
-# then falls back to one PNG of the whole scene (`.raster_svg()`).
-.split_render_supported <- function() {
-  all(c("layer", "panels") %in% names(formals(vellum::scene_svg))) &&
-    all(c("layer", "panels") %in% names(formals(vellum::scene_png)))
-}
-
-# Does the installed vellum split the furniture by paint order relative to the
-# marks (`layer = "unkeyed_below"` / `"unkeyed_above"`)?
-.paint_order_supported <- function() {
-  .split_render_supported() &&
-    all(
-      c("unkeyed_below", "unkeyed_above") %in%
-        eval(formals(vellum::scene_svg)$layer)
-    ) &&
-    "unkeyed_above" %in% eval(formals(vellum::scene_png)$layer)
-}
-
 # An SVG document, or NULL when it draws nothing (only empty groups, defs and
 # the title/description), so a plot with nothing above its marks ships no layer.
 .svg_drawn_or_null <- function(svg) {
@@ -2297,49 +2188,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   if (grepl(drawn, body, perl = TRUE)) svg else NULL
 }
 
-# Does the installed vellum have the marks-only display list?
-.display_list_supported <- function() {
-  is.function(tryCatch(
-    getExportedValue("vellum", "scene_display_list"),
-    error = function(e) NULL
-  ))
-}
-
-# Can its records index a key table the widget already ships (`keys =`)?
-# Then the list carries only the keys the element table lacks.
-.display_list_keys_supported <- function() {
-  .display_list_v2_supported() &&
-    "keys" %in% names(formals(getExportedValue("vellum", "scene_display_list")))
-}
-
-# Can it ship the geometry as quantised integer columns (`precision =`)?
-.display_list_precision_supported <- function() {
-  .display_list_keys_supported() &&
-    "precision" %in%
-      names(formals(getExportedValue("vellum", "scene_display_list")))
-}
-
 # The coordinate error `render_options(precision = "compact")` asks vellum
 # for, in device px: half the 0.01 px grid of vellum's SVG coordinates, so
 # the display list's marks are as precise as SVG mode's and as the axes and
 # gridlines drawn around them (16 bits for a column up to 655 px across).
 .COMPACT_COORD_ERROR <- 0.005
-
-# Does it list gradients, path clips and opacity groups exactly (display list
-# version 2)? Older vellum has no `version` argument.
-.display_list_v2_supported <- function() {
-  .display_list_supported() &&
-    "version" %in%
-      names(formals(getExportedValue("vellum", "scene_display_list")))
-}
-
-# Does the installed vellum render the display list's flagged marks as their
-# own layer, run by run (`layer = "keyed_flagged"`, `run =`)?
-.flagged_layer_supported <- function() {
-  "keyed_flagged" %in%
-    eval(formals(vellum::scene_png)$layer) &&
-    "run" %in% names(formals(vellum::scene_png))
-}
 
 # More runs than this (flagged marks interleaved with exact ones many times)
 # keep today's behaviour: every mark stays on the PNG.
@@ -2354,8 +2207,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # gradients, gradient strokes, text) and numbers them into runs, one PNG of
 # each run at `.RASTER_SCALE`, in the mark layer's frame. The runtime draws
 # the exact marks itself and composites each run where it falls in paint
-# order. NULL with no flagged mark, an older vellum, a list without runs, or
-# more than `.MAX_FLAGGED_RUNS` runs.
+# order. NULL with no flagged mark, a list without runs, or more than
+# `.MAX_FLAGGED_RUNS` runs.
 #
 # Each run also ships as SVG (`svg`): the same layer as vector nodes
 # carrying their `data-key`s. A run's PNG bakes its marks' look in; the
@@ -2364,7 +2217,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # marks in every raster tier and in exports. Past `.MAX_FLAGGED_SVG_CHARS`
 # the SVGs are dropped, with a message.
 .raster_flagged <- function(scene, panels, dl, marks, text = "native") {
-  if (is.null(dl) || is.null(marks) || !.flagged_layer_supported()) {
+  if (is.null(dl) || is.null(marks)) {
     return(NULL)
   }
   runs <- dl$runs
@@ -2384,8 +2237,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   }
   # A mark under a blend mode (flag 32) mixes with what is beneath it. Its
   # run, rendered on its own, is its marks unblended, so the runtime can
-  # composite it only with the run's blend mode: with a vellum that reports
-  # it (`run_blend`) and a mode it knows. Otherwise keep the PNG path.
+  # composite it only with the run's blend mode, which the list reports
+  # (`run_blend`), and only a mode it knows. Otherwise keep the PNG path.
   if (!.run_blend_ok(dl, runs)) {
     .inform_flagged_inexact(
       "It has marks with a blend mode the browser can't composite on its own."
@@ -2481,13 +2334,12 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # The marks-only display list for raster mode: each keyed mark of the
 # data panels with its exact device-px geometry, paint and key, as vellum's
 # private columnar payload. The runtime draws the zoomed-in tier from it and
-# derives the hit-test bboxes, so the covered marks ship no bbox. NULL with an
-# older vellum, or above `max_marks` (with a message: the list would be big,
-# and a plot that size reads better as density). `keys`: the element table's
-# key column; with a vellum that takes it the records index it
-# (`keys_given`) instead of a key table of the list's own. `precision`
-# (`render_options()`): `"compact"` asks a vellum that can for
-# quantised coordinates; `"f32"`, or an older vellum, ships floats.
+# derives the hit-test bboxes, so the covered marks ship no bbox. NULL above
+# `max_marks` (with a message: the list would be big, and a plot that size
+# reads better as density). `keys`: the element table's key column; the
+# records index it (`keys_given`) instead of a key table of the list's own.
+# `precision` (`render_options()`): `"compact"` asks for quantised
+# coordinates, `"f32"` for floats.
 .raster_display_list <- function(
   scene,
   model,
@@ -2496,9 +2348,6 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   keys = NULL,
   precision = "compact"
 ) {
-  if (!.display_list_supported()) {
-    return(NULL)
-  }
   el <- model$elements
   keyed <- !is.na(el$key)
   if (!is.null(panels) && !is.null(el$panel)) {
@@ -2516,36 +2365,18 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     ))
     return(NULL)
   }
-  given <- !is.null(keys) && length(keys) && .display_list_keys_supported()
-  # (A vellum with `precision` has `keys` and version 2 too.)
-  if (identical(precision, "compact") && .display_list_precision_supported()) {
-    return(vellum::scene_display_list(
-      scene,
-      what = "keyed",
-      panels = panels,
-      version = 2L,
-      keys = if (given) keys,
-      precision = .COMPACT_COORD_ERROR
-    ))
-  }
-  if (given) {
-    return(vellum::scene_display_list(
-      scene,
-      what = "keyed",
-      panels = panels,
-      version = 2L,
-      keys = keys
-    ))
-  }
-  if (.display_list_v2_supported()) {
-    return(vellum::scene_display_list(
-      scene,
-      what = "keyed",
-      panels = panels,
-      version = 2L
-    ))
-  }
-  vellum::scene_display_list(scene, what = "keyed", panels = panels)
+  vellum::scene_display_list(
+    scene,
+    what = "keyed",
+    panels = panels,
+    version = 2L,
+    keys = if (length(keys)) keys,
+    precision = if (identical(precision, "compact")) {
+      .COMPACT_COORD_ERROR
+    } else {
+      "f32"
+    }
+  )
 }
 
 # The colour of each element-table row's mark, for the dots the runtime draws
@@ -2566,11 +2397,10 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # needs nothing: a marker's box is 2r wide whatever its shape.) `hollow`,
 # present when some mark is stroke-only (a transparent fill), is 1 for
 # such a row and 0 elsewhere, bit-packed: the runtime strokes that dot.
-# NULL at or under `max_marks` (the list itself ships) or without a vellum
-# whose list indexes the element keys.
+# NULL at or under `max_marks` (the list itself ships).
 .fallback_mark_colors <- function(scene, model, panels, max_marks, keys) {
   el <- model$elements
-  if (!.display_list_keys_supported() || !length(keys) || is.null(el)) {
+  if (!length(keys) || is.null(el)) {
     return(NULL)
   }
   keyed <- !is.na(el$key)
@@ -2777,7 +2607,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 
 # The split render's mark layer: the keyed marks alone, on a transparent page at
 # `.RASTER_SCALE`, as a data URI plus the scene's device-px size (the frame the
-# runtime places it in, like `.raster_svg()`).
+# runtime places it in).
 .raster_marks <- function(scene, panels) {
   png <- vellum::scene_png(
     scene,
@@ -2923,9 +2753,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #'     on its own (a wheel or pan moves only the cell under the pointer, and a
 #'     bound axis follows its selection), so `x`..`h` are the last-zoomed
 #'     cell's view and `zoomed` is `TRUE` while any cell is zoomed in. Binds
-#'     are enacted in SVG mode, and in raster mode with a vellum that has the
-#'     split render (`render_options(mode = "raster")`, or `"auto"` above the
-#'     threshold); with an older vellum a raster render ignores them. Updates as state when a zoom/pan
+#'     are enacted in SVG and raster mode alike. Updates as state when a zoom/pan
 #'     settles (wheel, drag-pan release, pinch, keyboard, reset, zoom-to-selection,
 #'     a proxy [vw_zoom()], or a brush that moves a bound panel). A re-render
 #'     starts at the full view and resets it to `NULL`.}

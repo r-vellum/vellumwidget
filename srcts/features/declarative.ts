@@ -227,7 +227,7 @@ export function declarativeFeature(
   function applyFilters(): boolean {
     const ix = ws.interactions;
     if (!ix || !ix.filters || !ix.filters.length) return false;
-    // No display list (older vellum, or above max_marks): the image can't hide
+    // No display list (above max_marks): the image can't hide
     // them, so they stay visible and pickable.
     if (ws.fx.ringMode() && !ws.dl) return false;
     const filters = ix.filters;

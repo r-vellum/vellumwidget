@@ -239,10 +239,10 @@ export function selectionFeature(
   // an element key matches too. `byKey` (filter_by(), whose show set
   // lists element keys, not rows) turns the row and join matching off.
   //
-  // Raster mode without a display list (above `max_marks`, or an older vellum)
-  // can't take marks off its image, so a filter there changes nothing: the
-  // marks stay visible and pickable, as filter_by() leaves them,
-  // rather than drawn but dead to the pointer.
+  // Raster mode without a display list (above `max_marks`) can't take marks
+  // off its image, so a filter there changes nothing: the marks stay visible
+  // and pickable, as filter_by() leaves them, rather than drawn but dead to
+  // the pointer.
   function applyFilter(showKeys: string[] | null, byKey?: boolean): void {
     ws.calib = null; // the set of measurable (non-inert) marks changed
     ws.fx.clearClass("vellumwidget-filtered");

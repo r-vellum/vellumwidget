@@ -424,7 +424,7 @@ export function rasterFeature(
     // reorder its pixels) at the overview zoom too.
     const raising = dl.exact && !!ws.fx.raiseOrder(dl);
     // An inexact list (flagged marks with no run images: more than
-    // .MAX_FLAGGED_RUNS runs, or an older vellum) keeps the mark image, which
+    // .MAX_FLAGGED_RUNS runs, or a blend mode it can't composite) keeps the mark image, which
     // alone holds the flagged marks. The canvas then redraws only the records
     // painted after every flagged one, so paint order holds: a label layer
     // over points keeps its labels. With none after them the scaled

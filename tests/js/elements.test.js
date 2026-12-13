@@ -146,7 +146,6 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
   ok(Array.isArray(enc[0].cond) && enc[0].cond[0] === "s:color" && enc[1].cond === undefined,
     "encoded: a flattened one-value cond column is re-wrapped as an array");
   ok(T.brushKeys(enc, { x0: -1, y0: -1, x1: 16, y1: 6 }).length === 2, "encoded: bboxes still hit-test");
-  ok(T.normalizeElements([{ key: "z" }]).length === 1, "columnar: a legacy record array is still accepted");
   ok(T.normalizeElements([]).length === 0 && T.normalizeElements(null).length === 0,
     "columnar: empty / null payloads yield no elements");
 

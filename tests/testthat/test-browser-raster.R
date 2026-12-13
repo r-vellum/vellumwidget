@@ -53,7 +53,6 @@ test_that("a raster widget decodes the compact index (click selects a point)", {
 
 test_that("a split-render raster widget zooms by axis and re-ticks", {
   skip_browser()
-  skip_if_no_split_render()
   set.seed(1)
   n <- 25000L
   df <- data.frame(
@@ -99,7 +98,6 @@ test_that("a split-render raster widget zooms by axis and re-ticks", {
 
 test_that("the zoomed canvas draws each mark's own colour from the display list", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(4)
   n <- 400L
   df <- data.frame(
@@ -159,7 +157,6 @@ test_that("the zoomed canvas draws each mark's own colour from the display list"
 
 test_that("with many marks in view the exact redraw waits for the zoom to settle", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(5)
   # (enough that about half of them, what the zoom below leaves in view,
   # stays well above the live-draw limit of 50k whatever the fonts make of
@@ -196,7 +193,6 @@ test_that("with many marks in view the exact redraw waits for the zoom to settle
 
 test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -284,7 +280,6 @@ test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
 
 test_that("a condition and filter_by() show in the overview and mid tiers", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -381,7 +376,6 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
 
 test_that("a per-row if_false paints non-members in the raster tiers", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(6)
   n <- 4000L
   df <- data.frame(
@@ -435,7 +429,6 @@ test_that("a per-row if_false paints non-members in the raster tiers", {
 
 test_that("a reference line added after the points is drawn over them", {
   skip_browser()
-  skip_if_not(.paint_order_supported(), "vellum without the paint-order split")
   set.seed(7)
   n <- 25000L
   df <- data.frame(
@@ -525,7 +518,6 @@ test_that("a reference line added after the points is drawn over them", {
 
 test_that("the toolbar export draws the marks as shown (condition, zoom)", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(6)
   n <- 25000L
   df <- data.frame(
@@ -586,10 +578,6 @@ test_that("the toolbar export draws the marks as shown (condition, zoom)", {
 
 test_that("gradient bars (display list v2) reach the detail tier", {
   skip_browser()
-  skip_if_not(
-    .split_render_supported() && .display_list_v2_supported(),
-    "vellum without display list v2"
-  )
   d <- data.frame(g = letters[1:6], v = c(3, 5, 2, 6, 4, 1), id = 1:6)
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_bar(
@@ -617,7 +605,6 @@ test_that("gradient bars (display list v2) reach the detail tier", {
 
 test_that("flagged marks are composited in paint order in the mid and detail tiers", {
   skip_browser()
-  skip_if_no_flagged_layer()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::circle_grob(
@@ -681,7 +668,6 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
 
 test_that("a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
   skip_browser()
-  skip_if_no_flagged_layer()
   # cartesian labels last in cell 1 and polar labels first in cell 2 make one
   # run; the polar panel has no pan group, so its <use> goes into the root
   set.seed(1)
@@ -718,7 +704,6 @@ test_that("a run spanning a pan-group panel and a root panel is drawn once in th
 
 test_that("a filter hides a flagged mark in the mid and detail tiers and the export", {
   skip_browser()
-  skip_if_no_flagged_layer()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::circle_grob(
@@ -790,7 +775,6 @@ test_that("a filter hides a flagged mark in the mid and detail tiers and the exp
 
 test_that("a blend-mode run blends with the furniture and marks beneath it", {
   skip_browser()
-  skip_if_no_flagged_layer()
   # unkeyed grey ground (furniture), an exact blue disc, a multiplied yellow disc
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
     vellum::draw(vellum::rect_grob(
@@ -895,7 +879,6 @@ test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte"
 
 test_that("a facet panned past its own data shows none of its neighbour's marks", {
   skip_browser()
-  skip_if_no_split_render()
   # red points in panel B only; panel A is panned onto B's scene region, so
   # an unclipped copy of the mark image (or of a run spanning both panels)
   # there would show B's red marks in A
@@ -976,7 +959,6 @@ test_that("a facet panned past its own data shows none of its neighbour's marks"
 
 test_that("flagged text keeps its pixel size under axis zoom in the mid and detail tiers", {
   skip_browser()
-  skip_if_no_flagged_layer()
   set.seed(4)
   df <- data.frame(x = runif(200), y = runif(200), id = paste0("p", 1:200))
   lab <- data.frame(x = 0.5, y = 0.5, l = "MMMM", id = "L1")
@@ -1047,7 +1029,6 @@ test_that("flagged text keeps its pixel size under axis zoom in the mid and deta
 
 test_that("a state on one flagged label leaves the other labels' pixels as they were", {
   skip_browser()
-  skip_if_no_flagged_layer()
   set.seed(8)
   df <- data.frame(x = rnorm(300), y = rnorm(300), id = paste0("p", 1:300))
   lab <- data.frame(
@@ -1108,7 +1089,6 @@ test_that("a state on one flagged label leaves the other labels' pixels as they 
 
 test_that("WebGL draws a big display list live, and falls back to the canvas", {
   skip_browser()
-  skip_if_no_display_list()
   set.seed(5)
   n <- 80000L
   df <- data.frame(

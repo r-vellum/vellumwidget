@@ -227,13 +227,13 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.el.addEventListener("keydown", ws.fx.onKey);
   }
 
-  // The mixed tier: with a vellum that renders the display list's
-  // flagged marks as their own rasters (one per run in paint order), the list
+  // The mixed tier: with the display list's flagged marks rendered as their
+  // own rasters (one per run in paint order), the list
   // is drawn in full anyway -- the exact records on the canvas or as detail
   // nodes, each run as its image where it falls in paint order -- so one
   // flagged mark does not keep every mark on the PNG. Until the images have
   // loaded (or when they don't match the list) nothing changes: the list
-  // stays inexact and the mark PNG is kept, as with an older vellum.
+  // stays inexact and the mark PNG is kept.
   function loadFlagged(f: FlaggedLayer): void {
     const dl = ws.dl;
     if (!dl || !dl.covered || !dl.nRuns) return;

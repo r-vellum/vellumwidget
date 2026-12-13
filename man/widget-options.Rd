@@ -66,23 +66,18 @@ the per-element SVG; \code{"raster"} always uses the image. In raster mode the
 marks are drawn once as a base image and all interaction (hover, click,
 brush, pan/zoom) is driven client-side from the element index (geometry +
 boxes + keys), so a very large scatter (100k+ points) stays navigable with a
-tiny DOM and a small payload. With a vellum that has the split render
-(\verb{layer =} on \code{\link[vellum:scene_svg]{vellum::scene_svg()}}), only the keyed marks are an image: the
-axes, gridlines, legend and text stay SVG, so axis-aware zoom re-ticks the
-real axes, and the navigator and \code{vellumplot::bind_scale()} work as in SVG
-mode. With a vellum that also splits the furniture by paint order, what was
-drawn after the marks (a reference line or annotation added after the
-points) stays on top of them. An older vellum draws the whole scene as one
-image, and zoom then
-magnifies it. The trade-offs of raster mode: there are no per-element DOM
+tiny DOM and a small payload. Only the keyed marks are an image: the axes,
+gridlines, legend and text stay SVG, so axis-aware zoom re-ticks the real
+axes, and the navigator and \code{vellumplot::bind_scale()} work as in SVG
+mode. What was drawn after the marks (a reference line or annotation
+added after the points) stays on top of them. The trade-offs of raster mode: there are no per-element DOM
 nodes until the detail tier (see \code{detail_marks}), so hover and selection
 show as rings and per-mark screen-reader focus is off. Zoomed in, the
 marks are redrawn exactly from vellum's marks-only display list (see
-\code{max_marks}), or as plain dots with an older vellum. With the display
+\code{max_marks}), or as plain dots above \code{max_marks}. With the display
 list, \code{vellumplot::condition()} colours and dimming, \code{vellumplot::filter_by()},
 cross-filters and legend hide/mute show at every zoom: the marks are then
-drawn on a canvas from the list. With a current vellum this includes
-gradient fills, clip paths and grouped (opacity) marks, which the list
+drawn on a canvas from the list. This includes gradient fills, clip paths and grouped (opacity) marks, which the list
 draws itself, and the marks it flags (masks, effects, hatches, patterns,
 text, gradient strokes), which are restyled from their own SVG. If that
 SVG would exceed 4 MB, the flagged marks keep their own look under these
@@ -90,8 +85,8 @@ states while the other marks follow them. If the flagged marks are
 interleaved with the rest more than 8 times, or use a blend mode the
 browser can't composite on its own, all the marks stay one image: these
 states show on none of them, at any zoom, and there is no detail tier
-(the widget says so with a message). The same holds without the list (an
-older vellum, or more marks than \code{max_marks}).}
+(the widget says so with a message). The same holds without the list
+(more marks than \code{max_marks}).}
 
 \item{raster_threshold}{Keyed-element count above which \code{mode = "auto"}
 switches to the raster image (default \code{20000}).}
@@ -101,12 +96,9 @@ switches to the raster image (default \code{20000}).}
 smaller when the page has the font, post-processable, and better for
 accessibility and LLMs; \code{"outline"} emits glyph outlines that are
 pixel-faithful and font-independent but not selectable. Applies to the
-SVG, including raster mode's SVG furniture under the split render; with an
-older vellum, raster mode bakes text into the base image and this argument
-is ignored (with a warning if set explicitly).}
+SVG, including raster mode's SVG furniture.}
 
-\item{max_marks}{In raster mode with a vellum that has the marks-only display
-list, the most marks whose exact geometry and paint ship with the widget
+\item{max_marks}{In raster mode, the most marks whose exact geometry and paint ship with the widget
 (default \code{2000000}). Zoomed-in marks are then redrawn exactly, with their
 own shape, colour, stroke and alpha. With \code{precision = "compact"} a
 scatter's widget takes about 5.4 MB per million points (1 million:
@@ -137,15 +129,13 @@ drawn on the canvas, as it is without WebGL2 or when the browser drops the
 context.}
 
 \item{precision}{How the display list ships its marks' coordinates (see
-\code{max_marks}). \code{"compact"} (default), with a vellum that supports it,
-quantises each coordinate column within its range so that no coordinate
+\code{max_marks}). \code{"compact"} (default) quantises each coordinate column within its range so that no coordinate
 is off by more than 0.005 px, the precision of the SVG vellum writes
 (SVG mode, and raster mode's axes and gridlines): 16 bits per value for a
 plot up to 655 px across, 24 above, instead of a 32-bit float. That
 halves the coordinates in the payload (a 200k-point scatter's whole
 widget: 2.2 to 1.1 MB) and keeps the error under half a pixel up to 100x
-zoom. \code{"f32"}
-ships 32-bit floats, as an older vellum always does.}
+zoom. \code{"f32"} ships 32-bit floats.}
 
 \item{max_zoom}{The most the view zooms in, per axis, over the full view
 (default \code{100}), in SVG and raster mode alike: the wheel, pinch, keys,

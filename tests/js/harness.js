@@ -58,7 +58,54 @@ global.cancelAnimationFrame = function () {};
 
 // Capture the widget definition the bundle registers.
 let widgetDef = null;
-const HTMLWidgets = { widget: (def) => (widgetDef = def) };
+
+// The suites write their element tables as one record per element, which
+// reads better in a fixture; R ships them as columns (`null` where an element
+// lacks a field, and `cond_value` as one column per tag). Every payload a suite renders is converted here, so the
+// runtime only ever sees the columnar form.
+function elementColumns(els) {
+  if (!Array.isArray(els) || !els.length) return els;
+  const fields = [];
+  els.forEach(function (e) {
+    Object.keys(e).forEach(function (f) { if (fields.indexOf(f) < 0) fields.push(f); });
+  });
+  const out = {};
+  fields.forEach(function (f) {
+    if (f === "cond_value") return;
+    out[f] = els.map(function (e) { return e[f] === undefined ? null : e[f]; });
+  });
+  // `cond_value` ships as one column per condition tag.
+  if (fields.indexOf("cond_value") >= 0) {
+    out.cond_value = {};
+    els.forEach(function (e) {
+      Object.keys(e.cond_value || {}).forEach(function (t) { out.cond_value[t] = null; });
+    });
+    Object.keys(out.cond_value).forEach(function (t) {
+      out.cond_value[t] = els.map(function (e) {
+        const v = e.cond_value && e.cond_value[t];
+        return v === undefined ? null : v;
+      });
+    });
+  }
+  return out;
+}
+function columnarPayload(x) {
+  if (!x || !Array.isArray(x.elements) || !x.elements.length) return x;
+  return Object.assign({}, x, { elements: elementColumns(x.elements) });
+}
+
+const HTMLWidgets = {
+  widget: (def) => {
+    const factory = def.factory;
+    def.factory = function (el, w, h) {
+      const inst = factory(el, w, h);
+      const render = inst.renderValue;
+      inst.renderValue = function (x) { return render.call(this, columnarPayload(x)); };
+      return inst;
+    };
+    widgetDef = def;
+  }
+};
 window.HTMLWidgets = HTMLWidgets;
 
 // Load the bundle with the browser globals it expects injected as locals (the
@@ -168,6 +215,6 @@ function finish() {
 }
 
 module.exports = {
-  ok, untype, window, document: window.document, HTMLWidgets, widgetDef, T,
+  elementColumns, ok, untype, window, document: window.document, HTMLWidgets, widgetDef, T,
   installCrosstalk, mount, fireOn, firePointer, svg2paths, b64, f32, u8, asyncChecks, slowChecks, finish
 };

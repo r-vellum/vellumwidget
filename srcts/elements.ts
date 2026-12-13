@@ -350,14 +350,11 @@ export function decodeRowKeys(v: unknown, n: number): (string[] | null)[] | null
   return out;
 }
 
-// Reconstruct the per-element `ElemMeta[]` view the runtime uses from whichever
-// shape R sent: a columnar `ColumnElements` (the current wire format) or a legacy
-// `ElemMeta[]` (also what the empty case `[]` and the test harness use). Purely a
-// decode step — the resulting objects are identical to the old per-record payload,
-// so nothing downstream changes.
-export function normalizeElements(raw: ElemMeta[] | ColumnElements | null | undefined): ElemMeta[] {
-  if (raw == null) return [];
-  if (Array.isArray(raw)) return raw; // legacy per-record payload (and the empty [])
+// Reconstruct the per-element `ElemMeta[]` view the runtime uses from the
+// columnar `ColumnElements` R ships. R sends an empty list (`[]`) when no
+// element is keyed.
+export function normalizeElements(raw: ColumnElements | [] | null | undefined): ElemMeta[] {
+  if (raw == null || Array.isArray(raw)) return [];
   const c = raw as ColumnElements;
   const key = decodeKeys(c.key as unknown);
   const n = key.length;

@@ -603,8 +603,7 @@
     return out;
   }
   function normalizeElements(raw) {
-    if (raw == null) return [];
-    if (Array.isArray(raw)) return raw;
+    if (raw == null || Array.isArray(raw)) return [];
     const c = raw;
     const key = decodeKeys(c.key);
     const n = key.length;

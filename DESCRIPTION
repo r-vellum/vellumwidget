@@ -28,7 +28,7 @@ Imports:
     cli (>= 3.4.0),
     grDevices,
     htmlwidgets,
-    vellum (>= 0.14.0)
+    vellum (>= 0.20.0)
 Suggests:
     chromote,
     crosstalk,
