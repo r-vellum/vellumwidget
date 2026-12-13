@@ -2093,7 +2093,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     py1 > py0 &
     !name %in% known &
     !grepl(
-      "(^|-)(plot-background|strip-[0-9]+-[0-9]+|axis-(x|y)2?-[0-9]+)$",
+      "(^|-)(plot-background|strip-[0-9]+-[0-9]+|axis-(x|y)2?-[0-9]+(-[0-9]+)?)$",
       name
     )
   if (!any(ok)) {
