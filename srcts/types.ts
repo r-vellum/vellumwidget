@@ -4,10 +4,14 @@
 import type { DLColumn, DLPayload } from "./dlist";
 import type { GeometryPayload } from "./geometry";
 
-// The subset of the object a widget's factory returns that the proxy needs: the
-// `_call` seam that routes a server-driven command onto the instance.
+// The object a widget's factory returns: htmlwidgets' renderValue/resize, the
+// `_call` seam that routes a server-driven command onto the instance, and
+// (in the test bundle only) the `_test` seam.
 export interface WidgetInstance {
+  renderValue?: (x: Payload) => void;
+  resize?: (width?: number, height?: number) => void;
   _call?: (method: string, args: unknown) => void;
+  _test?: Record<string, unknown>;
 }
 
 // A server->client proxy command (from vellumwidget_proxy()): which widget, which

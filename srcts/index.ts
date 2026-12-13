@@ -53,7 +53,7 @@ import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat,
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
-import type { Bbox, ViewBox } from "./types";
+import type { Bbox, ViewBox, WidgetInstance } from "./types";
 import { atMaxZoom, clampViewBox, clampZoomFactor, conjugatePan, fmtViewBox, isZoomedIn, panToView, parseViewBox, userToCanvas, viewToPan, zoomViewBox, zoomViewBoxCapped } from "./viewbox";
 
 HTMLWidgets.widget({
@@ -99,7 +99,7 @@ HTMLWidgets.widget({
     ws.tip.className = "vellumwidget-tip";
     ws.brushBox.className = "vellumwidget-brush";
 
-    const inst: { renderValue: unknown; resize: unknown; _call: unknown; _test?: unknown } = {
+    const inst: WidgetInstance = {
       renderValue: ws.fx.renderValue,
       resize: ws.fx.resize,
 
