@@ -280,6 +280,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.fx.hideTip();
     ws.fx.cancelLegendClick();
     ws.fx.animPlay(false);
+    ws.fx.dropNavigator();
   }
 
   // Watch for the element leaving the page, unless already watched. Armed by

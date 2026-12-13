@@ -40,11 +40,21 @@ export function navStrokes(clone: Element): void {
   }
 }
 
+// An SVG document as an image URL: a blob URL where the browser has them
+// (the string is not copied again into an encoded URL), else a data URL.
+export function navImageUrl(svg: string): string {
+  const W = window as unknown as { URL?: typeof URL; Blob?: typeof Blob };
+  if (W.Blob && W.URL && typeof W.URL.createObjectURL === "function") {
+    return W.URL.createObjectURL(new W.Blob([svg], { type: "image/svg+xml" }));
+  }
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 export function navigatorFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "navToView" | "updateNav" | "buildNavigator"
+  "navToView" | "updateNav" | "buildNavigator" | "dropNavigator"
 > {
   // --- overview navigator (opt-in x-range strip) ---
   // Set the visible x-range from window fractions of the full extent (0..1), then
@@ -81,19 +91,30 @@ export function navigatorFeature(
     ws.navWindow.style.width = (wFrac * 100) + "%";
   }
 
+  // Remove the strip and give back its image's URL.
+  function dropNavigator(): void {
+    if (ws.navEl) { ws.navEl.remove(); ws.navEl = null; ws.navWindow = null; }
+    if (ws.navUrl) {
+      if (ws.navUrl.slice(0, 5) === "blob:") window.URL.revokeObjectURL(ws.navUrl);
+      ws.navUrl = null;
+    }
+  }
+
   // Build the navigator strip once: a squashed mini-render of the whole scene
   // (an inert clone of the base svg at the full viewBox, with the above-marks
   // overlay folded in; its strokes do not squash, see navStrokes) plus a draggable window
   // with two resize handles. Drag body -> pan x; drag a handle -> zoom x.
+  // The clone is serialised into one <img>: shown only at thumbnail size, it
+  // would otherwise double the page's DOM, a node per mark of a big plot.
   function buildNavigator(): void {
-    if (ws.navEl) { ws.navEl.remove(); ws.navEl = null; ws.navWindow = null; }
+    dropNavigator();
     if (!ws.opts.navigator || !ws.svgEl || !ws.vb0) return;
     const h = ws.opts.navigatorHeight && ws.opts.navigatorHeight > 0 ? ws.opts.navigatorHeight : 56;
     ws.navEl = document.createElement("div");
     ws.navEl.className = "vellumwidget-nav";
     ws.navEl.style.height = h + "px";
     ws.navEl.setAttribute("aria-hidden", "true"); // the main chart is the accessible view
-    // Mini-render: clone the base svg at the full extent, squashed to fill, inert.
+    // Mini-render: the base svg at the full extent, squashed to fill, inert.
     const mini = document.createElement("div");
     mini.className = "vellumwidget-nav-mini";
     const clone = ws.svgEl.cloneNode(true) as SVGSVGElement;
@@ -110,13 +131,14 @@ export function navigatorFeature(
       for (let c = ws.aboveEl.firstChild; c; c = c.nextSibling) g.appendChild(c.cloneNode(true));
       clone.appendChild(g);
     }
-    // Drop defs/clip-paths (duplicate ids would clash with the live svg) and any
-    // interactivity/a11y hooks — this is a static backdrop.
+    // Drop defs and clip-paths and any interactivity/a11y hooks: this is a
+    // static backdrop. The mark image's own defs stay, for its <use>.
     const defs = clone.querySelectorAll("defs");
-    for (let i = 0; i < defs.length; i++) defs[i].remove();
+    for (let i = 0; i < defs.length; i++) {
+      if (!defs[i].classList.contains("vellumwidget-marks-defs")) defs[i].remove();
+    }
     // Split render: each panel's <use> of the mark image draws the whole image
-    // (the live panels clip it); unclipped here, one copy is enough. The <use>
-    // still resolves to the live svg's image definition.
+    // (the live panels clip it); unclipped here, one copy is enough.
     const uses = clone.querySelectorAll("use.vellumwidget-marks");
     for (let i = 1; i < uses.length; i++) uses[i].remove();
     const clipped = clone.querySelectorAll("[clip-path]");
@@ -132,7 +154,13 @@ export function navigatorFeature(
     const ided = clone.querySelectorAll(".vellumwidget-nav-above [id]");
     for (let i = 0; i < ided.length; i++) ided[i].removeAttribute("id");
     navStrokes(clone);
-    mini.appendChild(clone);
+    const img = document.createElement("img");
+    img.className = "vellumwidget-nav-img";
+    img.alt = "";
+    img.setAttribute("draggable", "false");
+    const W = window as unknown as { XMLSerializer: typeof XMLSerializer };
+    img.src = ws.navUrl = navImageUrl(new W.XMLSerializer().serializeToString(clone));
+    mini.appendChild(img);
     ws.navEl.appendChild(mini);
     ws.navWindow = document.createElement("div");
     ws.navWindow.className = "vellumwidget-nav-window";
@@ -191,5 +219,5 @@ export function navigatorFeature(
     hR.addEventListener("pointerdown", start("r"));
   }
 
-  return { navToView, updateNav, buildNavigator };
+  return { navToView, updateNav, buildNavigator, dropNavigator };
 }

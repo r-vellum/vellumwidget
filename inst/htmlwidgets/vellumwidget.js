@@ -169,7 +169,7 @@
   background: rgba(0,0,0,0.02); touch-action: none; user-select: none;
 }
 .vellumwidget-nav-mini { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.85; }
-.vellumwidget-nav-mini svg { width: 100%; height: 100%; display: block; }
+.vellumwidget-nav-mini img { width: 100%; height: 100%; display: block; }
 /* The two regions outside the window are dimmed; the window itself is clear. */
 .vellumwidget-nav-window {
   position: absolute; top: 0; bottom: 0; z-index: 2; cursor: grab;
@@ -6768,6 +6768,13 @@
       if (el.style && el.style.getPropertyValue("stroke-width")) el.style.setProperty("stroke-width", sw);
     }
   }
+  function navImageUrl(svg) {
+    const W = window;
+    if (W.Blob && W.URL && typeof W.URL.createObjectURL === "function") {
+      return W.URL.createObjectURL(new W.Blob([svg], { type: "image/svg+xml" }));
+    }
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
   function navigatorFeature(ws) {
     function navToView(xFrac, wFrac) {
       if (!ws.vb0) return;
@@ -6790,12 +6797,19 @@
       ws.navWindow.style.left = xFrac * 100 + "%";
       ws.navWindow.style.width = wFrac * 100 + "%";
     }
-    function buildNavigator() {
+    function dropNavigator() {
       if (ws.navEl) {
         ws.navEl.remove();
         ws.navEl = null;
         ws.navWindow = null;
       }
+      if (ws.navUrl) {
+        if (ws.navUrl.slice(0, 5) === "blob:") window.URL.revokeObjectURL(ws.navUrl);
+        ws.navUrl = null;
+      }
+    }
+    function buildNavigator() {
+      dropNavigator();
       if (!ws.opts.navigator || !ws.svgEl || !ws.vb0) return;
       const h = ws.opts.navigatorHeight && ws.opts.navigatorHeight > 0 ? ws.opts.navigatorHeight : 56;
       ws.navEl = document.createElement("div");
@@ -6816,7 +6830,9 @@
         clone.appendChild(g);
       }
       const defs = clone.querySelectorAll("defs");
-      for (let i = 0; i < defs.length; i++) defs[i].remove();
+      for (let i = 0; i < defs.length; i++) {
+        if (!defs[i].classList.contains("vellumwidget-marks-defs")) defs[i].remove();
+      }
       const uses = clone.querySelectorAll("use.vellumwidget-marks");
       for (let i = 1; i < uses.length; i++) uses[i].remove();
       const clipped = clone.querySelectorAll("[clip-path]");
@@ -6831,7 +6847,13 @@
       const ided = clone.querySelectorAll(".vellumwidget-nav-above [id]");
       for (let i = 0; i < ided.length; i++) ided[i].removeAttribute("id");
       navStrokes(clone);
-      mini.appendChild(clone);
+      const img = document.createElement("img");
+      img.className = "vellumwidget-nav-img";
+      img.alt = "";
+      img.setAttribute("draggable", "false");
+      const W = window;
+      img.src = ws.navUrl = navImageUrl(new W.XMLSerializer().serializeToString(clone));
+      mini.appendChild(img);
       ws.navEl.appendChild(mini);
       ws.navWindow = document.createElement("div");
       ws.navWindow.className = "vellumwidget-nav-window";
@@ -6889,7 +6911,7 @@
       hL.addEventListener("pointerdown", start("l"));
       hR.addEventListener("pointerdown", start("r"));
     }
-    return { navToView, updateNav, buildNavigator };
+    return { navToView, updateNav, buildNavigator, dropNavigator };
   }
 
   // node_modules/flatqueue/index.js
@@ -11176,6 +11198,7 @@ void main() {
       ws.fx.hideTip();
       ws.fx.cancelLegendClick();
       ws.fx.animPlay(false);
+      ws.fx.dropNavigator();
     }
     function watchForRemoval() {
       if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
@@ -12114,6 +12137,7 @@ void main() {
       svgEl: null,
       toolbarEl: null,
       navEl: null,
+      navUrl: null,
       navWindow: null,
       colorbar: null,
       colorbarLayer: null,

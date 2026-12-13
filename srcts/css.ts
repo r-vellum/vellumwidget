@@ -170,7 +170,7 @@ export const VELLUMWIDGET_CSS = `
   background: rgba(0,0,0,0.02); touch-action: none; user-select: none;
 }
 .vellumwidget-nav-mini { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.85; }
-.vellumwidget-nav-mini svg { width: 100%; height: 100%; display: block; }
+.vellumwidget-nav-mini img { width: 100%; height: 100%; display: block; }
 /* The two regions outside the window are dimmed; the window itself is clear. */
 .vellumwidget-nav-window {
   position: absolute; top: 0; bottom: 0; z-index: 2; cursor: grab;

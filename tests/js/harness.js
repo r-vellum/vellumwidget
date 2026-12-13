@@ -191,6 +191,18 @@ const b64 = (Arr, xs) => Buffer.from(new Arr(xs).buffer).toString("base64");
 const f32 = (xs) => ({ type: "f32", n: xs.length, data: b64(Float32Array, xs) });
 const u8 = (xs) => ({ type: "u8", n: xs.length, data: b64(Uint8Array, xs) });
 
+// The navigator's mini-render: the svg document its <img> shows (a data URL
+// under jsdom, which has no blob URLs), parsed back into a DOM.
+function miniSvg(el) {
+  const img = el.querySelector(".vellumwidget-nav-mini img");
+  if (!img) return null;
+  const pre = "data:image/svg+xml;charset=utf-8,";
+  const src = img.getAttribute("src") || "";
+  if (src.slice(0, pre.length) !== pre) return null;
+  const doc = new window.DOMParser().parseFromString(decodeURIComponent(src.slice(pre.length)), "image/svg+xml");
+  return doc.documentElement;
+}
+
 // Checks to run after the synchronous suite: asyncChecks once
 // MutationObserver callbacks (microtasks) have run, slowChecks (promises) once
 // timers have settled the redraws.
@@ -216,5 +228,5 @@ function finish() {
 
 module.exports = {
   elementColumns, ok, untype, window, document: window.document, HTMLWidgets, widgetDef, T,
-  installCrosstalk, mount, fireOn, firePointer, svg2paths, b64, f32, u8, asyncChecks, slowChecks, finish
+  installCrosstalk, miniSvg, mount, fireOn, firePointer, svg2paths, b64, f32, u8, asyncChecks, slowChecks, finish
 };
