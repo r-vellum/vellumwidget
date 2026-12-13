@@ -233,7 +233,15 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
   `srcts/features/*.ts`, each a `xxxFeature(ws)` factory. A function
   another module calls is listed in `WidgetFns` and reached as
   `ws.fx.name`. Build it with `node esbuild.js` (`npm run build`) into
-  `inst/htmlwidgets/vellumwidget.js`.
+  `inst/htmlwidgets/vellumwidget.js`, minified, with the test seams
+  (`_test`, `window.__vellumwidgetTest`, behind `if (__VW_TEST__)`)
+  compiled out, and into the uncommitted test bundle
+  `tests/js/bundle/vellumwidget.test.js`, readable and with the seams.
+  The jsdom suites (`tests/js/run.js` builds it first) and the browser
+  suites (`open_widget()` swaps it into each page) run against the test
+  bundle; `tests/js/shipped.test.js` checks the shipped one. `srcts/`,
+  `esbuild.js` and the npm manifests ship in the package tarball as the
+  minified bundle’s source.
 - **Always commit the rebuilt bundle with the source change.** The
   `js-runtime` CI job rebuilds it and fails if the committed copy is
   stale. It also runs `npx tsc --noEmit` and the jsdom suites
