@@ -48,6 +48,7 @@ import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
 import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
+import type { WidgetFns } from "./state";
 import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
@@ -61,34 +62,37 @@ HTMLWidgets.widget({
 
   factory: function (el: HTMLElement) {
     const ws = createState(el);
-    Object.assign(
-      ws.fx,
-      coordsFeature(ws),
-      highlightFeature(ws),
-      legendFeature(ws),
-      pickingFeature(ws),
-      hoverFeature(ws),
-      rasterFeature(ws),
-      selectionFeature(ws),
-      declarativeFeature(ws),
-      intervalFeature(ws),
-      bindScalesFeature(ws),
-      proxyFeature(ws),
-      viewportFeature(ws),
-      axisZoomFeature(ws),
-      navigatorFeature(ws),
-      colorbarFeature(ws),
-      pointerFeature(ws),
-      sourceFeature(ws),
-      toolbarFeature(ws),
-      animFeature(ws),
-      renderFeature(ws),
-      a11yFeature(ws),
-      detailFeature(ws),
-      markStateFeature(ws),
-      runStyleFeature(ws),
-      raiseFeature(ws)
-    );
+    // Every feature's functions in one object, checked against WidgetFns at
+    // compile time, so a feature that stops providing a function another
+    // module calls through ws.fx fails the build rather than at runtime.
+    const fx = {
+      ...coordsFeature(ws),
+      ...highlightFeature(ws),
+      ...legendFeature(ws),
+      ...pickingFeature(ws),
+      ...hoverFeature(ws),
+      ...rasterFeature(ws),
+      ...selectionFeature(ws),
+      ...declarativeFeature(ws),
+      ...intervalFeature(ws),
+      ...bindScalesFeature(ws),
+      ...proxyFeature(ws),
+      ...viewportFeature(ws),
+      ...axisZoomFeature(ws),
+      ...navigatorFeature(ws),
+      ...colorbarFeature(ws),
+      ...pointerFeature(ws),
+      ...sourceFeature(ws),
+      ...toolbarFeature(ws),
+      ...animFeature(ws),
+      ...renderFeature(ws),
+      ...a11yFeature(ws),
+      ...detailFeature(ws),
+      ...markStateFeature(ws),
+      ...runStyleFeature(ws),
+      ...raiseFeature(ws),
+    } satisfies WidgetFns;
+    Object.assign(ws.fx, fx);
 
     ensureStyle();
     el.classList.add("vellumwidget-root");

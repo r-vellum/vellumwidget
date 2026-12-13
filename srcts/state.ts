@@ -430,6 +430,7 @@ export interface WidgetFns {
 export function createState(el: HTMLElement): WidgetState {
   return {
     el: el,
+    // Filled by the widget factory (index.ts), which checks it is complete.
     fx: {} as WidgetFns,
     tip: document.createElement("div"),
     brushBox: document.createElement("div"),
