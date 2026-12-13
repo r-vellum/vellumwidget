@@ -194,3 +194,43 @@ test_that("a real double-click on a swatch isolates its series without hiding it
     "color:c"
   )
 })
+
+test_that("the shipped minified bundle renders and selects in a browser", {
+  skip_browser()
+  df <- data.frame(x = c(1, 2, 3), y = c(1, 3, 2), id = c("a", "b", "c"))
+  w <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(
+      x = x,
+      y = y,
+      data_id = id,
+      tooltip = id,
+      size = 6
+    ) |>
+    as_widget(elementId = "w1")
+  b <- open_widget(w, bundle = "shipped")
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  expect_identical(ev("typeof HTMLWidgets.find('#w1')._test"), "undefined")
+  expect_identical(
+    ev("document.querySelector('#w1 svg').getAttribute('role')"),
+    "graphics-document"
+  )
+  xy <- as.numeric(strsplit(
+    ev(
+      "(function(){var r=document.querySelector('#w1 svg [data-key=\"b\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
+    ),
+    ","
+  )[[1]])
+  for (type in c("mousePressed", "mouseReleased")) {
+    b$Input$dispatchMouseEvent(
+      type = type,
+      x = xy[1],
+      y = xy[2],
+      button = "left",
+      clickCount = 1
+    )
+  }
+  Sys.sleep(0.3)
+  expect_true(ev(
+    "document.querySelector('#w1 svg [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
+  ))
+})

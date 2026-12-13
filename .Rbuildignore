@@ -1,9 +1,5 @@
 ^node_modules$
-^srcts$
-^package\.json$
-^package-lock\.json$
-^esbuild\.js$
-^tsconfig\.json$
+^tests/js/bundle$
 ^\.github$
 ^_docs$
 ^CLAUDE\.md$

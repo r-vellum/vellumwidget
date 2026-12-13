@@ -1,4 +1,5 @@
-// Shared harness for the headless JS suites: load the built inst bundle into a
+// Shared harness for the headless JS suites: load the test bundle (built by
+// run.js, see esbuild.js) into a
 // jsdom DOM and hand each suite the widget definition plus the small helpers
 // they all use (mounting a widget, firing events, a crosstalk stand-in).
 // Each *.test.js file requires this once, runs its checks, then calls
@@ -17,7 +18,7 @@ virtualConsole.on("jsdomError", function (err) {
   if (!/getContext/.test(String(err && err.message))) console.error(err);
 });
 
-const BUNDLE = path.join(__dirname, "..", "..", "inst", "htmlwidgets", "vellumwidget.js");
+const BUNDLE = path.join(__dirname, "bundle", "vellumwidget.test.js");
 
 let failures = 0;
 function ok(cond, msg) {
