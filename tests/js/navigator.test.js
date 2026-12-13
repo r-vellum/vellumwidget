@@ -1,6 +1,6 @@
 // The overview navigator (srcts/features/navigator.ts).
 "use strict";
-const { ok, window, T, mount, finish } = require("./harness");
+const { ok, window, T, mount, miniSvg, finish } = require("./harness");
 
 // ===================== overview navigator (#6) =====================
 {
@@ -20,9 +20,14 @@ const { ok, window, T, mount, finish } = require("./harness");
   ok(N.inst._test.hasNavigator() === true, "navigator: strip built when navigator=true");
   ok(!!N.el.querySelector(".vellumwidget-nav .vellumwidget-nav-window"), "navigator: has a window element");
   ok(N.el.querySelectorAll(".vellumwidget-nav-handle").length === 2, "navigator: window has two resize handles");
-  ok(!!N.el.querySelector(".vellumwidget-nav-mini svg"), "navigator: mini-render (svg clone) present");
-  ok(N.el.querySelector(".vellumwidget-nav-mini [data-key]") === null, "navigator: mini clone is inert (no data-key)");
-  ok(N.el.querySelector(".vellumwidget-nav-mini defs") === null, "navigator: mini clone drops <defs> (no duplicate ids)");
+  const mini = miniSvg(N.el);
+  ok(!!mini && mini.tagName.toLowerCase() === "svg", "navigator: the mini-render is an image of the svg");
+  ok(N.el.querySelectorAll(".vellumwidget-nav-mini *").length === 1,
+    "navigator: the mini-render adds one node to the page, not a copy of every mark");
+  ok(mini.querySelector("[data-key]") === null, "navigator: mini clone is inert (no data-key)");
+  ok(mini.querySelector("defs") === null && mini.querySelector("[clip-path]") === null,
+    "navigator: mini clone drops <defs> and clip paths");
+  ok(N.el.querySelector(".vellumwidget-nav-mini img").getAttribute("alt") === "", "navigator: the image is decorative");
   // full view -> window spans the whole strip
   ok(N.inst._test.navWindowFrac().left === 0 && N.inst._test.navWindowFrac().width === 100, "navigator: window spans full strip at the full view");
   // the navigator drives an x-only zoom: a non-uniform (preserveAspectRatio="none")
@@ -65,7 +70,7 @@ const { ok, window, T, mount, finish } = require("./harness");
     elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] },
     options: { hover: true, select: true, zoom: true, navigator: true }
   }).el;
-  const mini = e.querySelector(".vellumwidget-nav-mini svg");
+  const mini = miniSvg(e);
   const q = (sel) => mini.querySelector(sel);
   ok(mini.getAttribute("preserveAspectRatio") === "none", "the mini-map still stretches to fill the strip");
   ok(q(".grid").getAttribute("vector-effect") === "non-scaling-stroke" && q(".grid").getAttribute("stroke-width") === "1",
@@ -79,6 +84,43 @@ const { ok, window, T, mount, finish } = require("./harness");
   ok(!e.querySelector(".vellumwidget-svg-holder svg .grid").hasAttribute("vector-effect") &&
     e.querySelector(".vellumwidget-svg-holder svg .grid").getAttribute("stroke-width") === "0.5",
     "the live plot's strokes are untouched");
+}
+
+// The mini-render's blob URL is given back once its image loads (or fails,
+// when the data URL takes over), and by a rebuild before that.
+{
+  const made = [], revoked = [];
+  const URLs = window.URL;
+  const createObjectURL = URLs.createObjectURL, revokeObjectURL = URLs.revokeObjectURL;
+  URLs.createObjectURL = function () { const u = "blob:nav-" + made.length; made.push(u); return u; };
+  URLs.revokeObjectURL = function (u) { revoked.push(u); };
+  const payload = {
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
+      '<path data-key="k" d="M40 15h20v10z"/></svg>',
+    elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] },
+    options: { hover: true, select: true, zoom: true, navigator: true }
+  };
+  const N = mount(payload);
+  const img0 = N.el.querySelector(".vellumwidget-nav-mini img");
+  ok(made.length === 1 && img0.getAttribute("src") === "blob:nav-0",
+    "navigator: the mini-render is a blob URL where the browser has them");
+  ok(revoked.length === 0, "navigator: the URL is kept while the image loads");
+  img0.dispatchEvent(new window.Event("load"));
+  ok(revoked.length === 1 && revoked[0] === "blob:nav-0", "navigator: the URL is revoked once the image loads");
+  ok(img0.getAttribute("src") === "blob:nav-0" && !!img0.isConnected, "navigator: the loaded image stays in the strip");
+  // a re-render before the new image loads revokes its URL
+  N.inst.renderValue(payload);
+  N.inst.renderValue(payload);
+  ok(revoked.indexOf("blob:nav-1") >= 0 && made.length === 3,
+    "navigator: a re-render revokes the URL of an image still loading");
+  ok(N.el.querySelectorAll(".vellumwidget-nav").length === 1, "navigator: a re-render leaves one strip");
+  // a refused blob URL (a CSP without blob:) falls back to the data URL
+  const img2 = N.el.querySelector(".vellumwidget-nav-mini img");
+  img2.dispatchEvent(new window.Event("error"));
+  ok(revoked.indexOf("blob:nav-2") >= 0 && /^data:image\/svg\+xml/.test(img2.getAttribute("src")),
+    "navigator: an image that fails to load from its blob URL takes the data URL");
+  URLs.createObjectURL = createObjectURL;
+  URLs.revokeObjectURL = revokeObjectURL;
 }
 
 finish();

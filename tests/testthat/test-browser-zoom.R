@@ -509,3 +509,29 @@ test_that("secondary-axis ticks keep each re-tick on its own edge", {
     }
   }
 })
+
+test_that("the navigator's mini-map draws the plot's marks in SVG and raster mode", {
+  skip_browser()
+  set.seed(3)
+  df <- data.frame(x = runif(200), y = runif(200), id = 1:200)
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, data_id = id, color = "red", size = 4)
+  for (mode in c("svg", "raster")) {
+    b <- open_widget(as_widget(
+      p,
+      navigator = TRUE,
+      render = render_options(mode = mode)
+    ))
+    js <- "(function(){var i=document.querySelector('.vellumwidget-nav-mini img');
+      var r=document.querySelector('.vellumwidget-nav').getBoundingClientRect();
+      return [i && i.complete ? i.naturalWidth : 0,
+        document.querySelectorAll('.vellumwidget-nav-mini *').length,
+        r.left, r.top, r.width, r.height].join(',')})()"
+    v <- as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]])
+    expect_gt(v[1], 0, label = paste(mode, "mini-map image loaded"))
+    expect_identical(v[2], 1, label = paste(mode, "mini-map nodes"))
+    img <- screenshot_png(b, v[3:6])
+    red <- mean(img[,, 1] > 0.8 & img[,, 2] < 0.5 & img[,, 3] < 0.5)
+    expect_gt(red, 0.005, label = paste(mode, "share of red mini-map pixels"))
+  }
+})

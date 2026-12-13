@@ -27,6 +27,7 @@ export interface WidgetState {
   // Overview navigator (opt-in): a strip below the plot with a draggable window
   // marking the visible x-range. Built once per render when opts.navigator.
   navEl: HTMLElement | null;
+  navUrl: string | null; // the mini-render's blob URL until its image loads
   navWindow: HTMLElement | null;
   // Continuous colorbar filter: the descriptor + its overlay layer, the current
   // selected value range (null = full), and the set of marks currently filtered
@@ -439,6 +440,7 @@ export function createState(el: HTMLElement): WidgetState {
     svgEl: null,
     toolbarEl: null,
     navEl: null,
+    navUrl: null,
     navWindow: null,
     colorbar: null,
     colorbarLayer: null,

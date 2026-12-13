@@ -1,7 +1,7 @@
 // Raster mode: the mark image, split render, crisp-zoom canvas, export and
 // fallback dots (srcts/features/raster.ts).
 "use strict";
-const { ok, window, document, T, installCrosstalk, mount, fireOn, f32, u8, slowChecks, finish } = require("./harness");
+const { ok, window, document, T, installCrosstalk, miniSvg, mount, fireOn, f32, u8, slowChecks, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -210,10 +210,14 @@ installCrosstalk();
   // navigator: available in split raster mode; its clone keeps one <use>, no defs.
   const nav = mountSplit(["panel-1-1", "panel-1-2"], [panel("panel-1-1", 20, 180), panel("panel-1-2", 220, 380)],
     ["panel-1-1", "panel-1-2"], { navigator: true });
-  const mini = nav.el.querySelector(".vellumwidget-nav-mini svg");
+  const mini = miniSvg(nav.el);
   ok(!!mini, "split: the navigator is built in raster mode");
-  ok(mini && mini.querySelectorAll("use.vellumwidget-marks").length === 1 && !mini.querySelector("defs"),
-    "split: the navigator clone keeps one mark <use> and drops every defs");
+  const miniUse = mini && mini.querySelectorAll("use.vellumwidget-marks");
+  const miniDefs = mini && mini.querySelectorAll("defs");
+  ok(miniUse && miniUse.length === 1 && miniDefs.length === 1 && miniDefs[0].classList.contains("vellumwidget-marks-defs"),
+    "split: the navigator clone keeps one mark <use> and only the mark image's defs");
+  ok(miniUse && miniUse.length && !!mini.querySelector(miniUse[0].getAttribute("href")),
+    "split: the navigator's mark <use> resolves inside its own image");
   ok(nav.inst._test.axisZoomActive() === true, "split: navigator + axis zoom in raster mode");
 }
 
@@ -663,14 +667,15 @@ installCrosstalk();
   ok(!none.el.querySelector(".vellumwidget-above-layer"), "above: no layer shipped (nothing drawn after the marks) -> no overlay");
   // The navigator's mini-map folds the above layer in, over the marks
   const nav = mountAbove(true, { navigator: true });
-  const mini = nav.el.querySelector(".vellumwidget-nav-mini svg");
+  const mini = miniSvg(nav.el);
   const miniHtml = mini ? mini.outerHTML : "";
   const iMiniUse = miniHtml.search(/<use[^>]*vellumwidget-marks/), iMiniRef = miniHtml.indexOf('class="ref"');
   ok(mini && mini.querySelector(".vellumwidget-nav-above path.ref") && iMiniUse >= 0 && iMiniRef > iMiniUse,
     "navigator: the mini-map carries the above layer, after the mark image");
   ok(mini && !mini.querySelector(".vellumwidget-nav-above [id], .vellumwidget-nav-above [clip-path], .vellumwidget-nav-above defs"),
     "navigator: the folded-in overlay keeps no ids, clips or defs (no clash with the live overlay)");
-  ok(nav.el.querySelectorAll("path.ref").length === 2, "navigator: the live overlay keeps its own line");
+  ok(nav.el.querySelectorAll(".vellumwidget-above-layer path.ref").length === 1 && mini.querySelectorAll("path.ref").length === 1,
+    "navigator: the live overlay keeps its own line");
   const navNone = mountAbove(false, { navigator: true });
   ok(!navNone.el.querySelector(".vellumwidget-nav-above"), "navigator: no above layer -> nothing folded in");
 }
