@@ -109,24 +109,21 @@ On by default in SVG mode (no flag). Zoom scales only the data region
 and re-ticks the axes; the frame (axes, titles, legend) stays put. It
 re-ticks linear, reverse, sqrt, log10 and date/datetime axes, and
 re-positions the static breaks of discrete/binned axes. Facets zoom per
-panel (#51). Raster mode zooms by axis too when vellum has the split
-render (VW-14): the furniture is SVG and the keyed-mark PNG
-(`payload$marks`) is drawn by a `<use>` in each pan group; with an older
-vellum (one base image), raster mode, void panels (graphs, `theme_void`)
-and panels the re-ticker can’t follow (e.g. polar) fall back to
-whole-scene viewBox zoom. Glyph marks keep a constant pixel size.
-Unkeyed panel furniture in the pan groups (and their above-overlay
-mirrors) keeps its size too (VW-26, `setupConstantFurniture()`):
-non-scaling strokes, unkeyed glyph layers counter-scaled, text
-counter-scaled about its anchor.
+panel (#51). Raster mode zooms by axis too (VW-14): the furniture is SVG
+and the keyed-mark PNG (`payload$marks`) is drawn by a `<use>` in each
+pan group; void panels (graphs, `theme_void`) and panels the re-ticker
+can’t follow (e.g. polar) fall back to whole-scene viewBox zoom. Glyph
+marks keep a constant pixel size. Unkeyed panel furniture in the pan
+groups (and their above-overlay mirrors) keeps its size too (VW-26,
+`setupConstantFurniture()`): non-scaling strokes, unkeyed glyph layers
+counter-scaled, text counter-scaled about its anchor.
 
-With a vellum that splits the furniture by paint order (VW-21,
-`.paint_order_supported()`), `payload$svg` is `layer = "unkeyed_below"`
-and `payload$above` the `"unkeyed_above"` SVG: an overlay svg in the
-stage (`ws.aboveEl`, over the canvas, `pointer-events: none`) whose pan
-groups are each `AzPanel.mirror`, transformed with the base pan group,
-and whose viewBox follows the base svg; export folds it in after the
-marks.
+The furniture is split by paint order (VW-21): `payload$svg` is
+`layer = "unkeyed_below"` and `payload$above` the `"unkeyed_above"` SVG:
+an overlay svg in the stage (`ws.aboveEl`, over the canvas,
+`pointer-events: none`) whose pan groups are each `AzPanel.mirror`,
+transformed with the base pan group, and whose viewBox follows the base
+svg; export folds it in after the marks.
 
 Raster mode has three mark tiers (`ws.markTier`): `"overview"` (the mark
 PNG), `"mid"` (the exact canvas drawn from vellum’s display list,
@@ -170,21 +167,21 @@ restyles one) drawn at their anchor through T, plus the rest of the run
 (the PNG with those boxes cleared). `paintList` (`drawSplit`) and the
 detail tier (`placeSplit`, counter-scaled from `--vw-ix`/`--vw-iy`) draw
 it; until its images load, the run draws scaled as before. Blend modes
-(VW-32): with a vellum whose v2 list has `run_blend` (runs split at
-blend roots), a flag-32 run composites with its mode. `paintList` takes
-a `LayerSink`: on screen, stacked `canvas.vellumwidget-canvas-layer`s
-after `ws.canvasEl` (the blend run alone on one with `mix-blend-mode`,
-the marks after it on the next; the stage gets `vellumwidget-blend-iso`
-= `isolation: isolate`; `hideCanvas()` hides them all); in the export,
+(VW-32): the v2 list has `run_blend` (runs split at blend roots), and a
+flag-32 run composites with its mode. `paintList` takes a `LayerSink`:
+on screen, stacked `canvas.vellumwidget-canvas-layer`s after
+`ws.canvasEl` (the blend run alone on one with `mix-blend-mode`, the
+marks after it on the next; the stage gets `vellumwidget-blend-iso` =
+`isolation: isolate`; `hideCanvas()` hides them all); in the export,
 extra images (`exportMarksImage().layers`) stacked with
 `mix-blend-mode`. The canvas also replaces the mark PNG at the overview
 while blend runs exist. Blend modes (flag 32), a flagged record outside
-every run, more than `.MAX_FLAGGED_RUNS` runs or an older vellum keep
-the old behaviour: the list stays inexact, the mark PNG stays shown, and
-the zoomed canvas redraws only the records after the last flagged one
-(`dl.above`), so it never covers a flagged mark (VW-75). `dlLeft()`
-(`srcts/dlist.ts`) is that rule; the canvas painter and the GL painter
-(`webgl.ts`, `glmesh.ts`) both skip by it. Crosstalk, the bus,
+every run, more than `.MAX_FLAGGED_RUNS` runs keep the old behaviour:
+the list stays inexact, the mark PNG stays shown, and the zoomed canvas
+redraws only the records after the last flagged one (`dl.above`), so it
+never covers a flagged mark (VW-75). `dlLeft()` (`srcts/dlist.ts`) is
+that rule; the canvas painter and the GL painter (`webgl.ts`,
+`glmesh.ts`) both skip by it. Crosstalk, the bus,
 [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)/[`vw_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
 and `input$<id>_selected` use a mark’s `join` (the data_id without the
 `cell-<k>:` prefix) only in a composition (`ws.composition`: a panel
@@ -209,27 +206,22 @@ within a stretch of same panel/group/kind unflagged records), cached by
 reorders anything. Exports (`exportSvgString()`) redraw an exact display
 list at export resolution with that state (`exportMarksImage()`,
 raster.ts `paintList`, the painter shared with the canvas) instead of
-embedding the mark PNG (VW-25). With a vellum that has display list
-version 2 (`.display_list_v2_supported()`, VW-23) the list also carries
-gradient fills, clip paths and opacity groups: `paintList` draws a
-group’s records into a pooled offscreen layer and composites it at the
-group’s alpha; the detail tier builds `<defs>` gradients, chained
-`<clipPath>`s and `<g opacity>` wrappers. The decoder (`srcts/dlist.ts`)
-accepts versions 1 and 2 and feature-detects the tables. With a vellum
-whose `scene_display_list()` takes `keys =` (VR-22,
-`.display_list_keys_supported()`), R passes the element table’s key
-column and the list’s records index it (`keys_given`; the list’s own
-`keys` holds only keys the table lacks): `dl.keys` is then the element
-keys followed by those extras, so a key id (`ws.msFlags` etc.) is an
-element position, and a repeated key maps to its first position. With a
-vellum whose `scene_display_list()` takes `precision` (VR-18,
-`.display_list_precision_supported()`),
+embedding the mark PNG (VW-25). The widget asks for display list version
+2 (VW-23), which also carries gradient fills, clip paths and opacity
+groups: `paintList` draws a group’s records into a pooled offscreen
+layer and composites it at the group’s alpha; the detail tier builds
+`<defs>` gradients, chained `<clipPath>`s and `<g opacity>` wrappers.
+The decoder (`srcts/dlist.ts`) accepts versions 1 and 2 and
+feature-detects the tables. R passes the element table’s key column and
+the list’s records index it (`keys_given`; the list’s own `keys` holds
+only keys the table lacks): `dl.keys` is then the element keys followed
+by those extras, so a key id (`ws.msFlags` etc.) is an element position,
+and a repeated key maps to its first position.
 `render_options(precision = "compact")` (the default) asks for quantised
 geometry columns at `.COMPACT_COORD_ERROR` (0.005 px, half of vellum’s
 SVG coordinate grid):
 `list(type = "u8"|"u16"|"u24", n, lo, step, data)`, which `dlColumn()`
-decodes to a `Float32Array` (`lo + u * step`). `"f32"` and older vellum
-ship floats.
+decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
 
 ## Build and test
 

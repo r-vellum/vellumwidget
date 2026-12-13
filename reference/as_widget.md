@@ -217,7 +217,7 @@ as_widget(
   `group` that holds widgets on crosstalk groups `"X"` and `"Y"` makes
   `"X"` and `"Y"` one selection (and two linking groups bridged by one
   crosstalk group likewise). Filters are not passed on. In raster mode
-  without the display list (an older vellum, or more marks than
+  without the display list (more marks than
   `render_options(max_marks)`), the image can't hide marks, so a filter
   leaves them all visible and pickable, as
   [`vellumplot::filter_by()`](https://r-vellum.github.io/vellumplot/reference/filter_by.html)
