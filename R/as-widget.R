@@ -320,9 +320,9 @@ as_widget <- function(
   marks <- NULL
   dlist <- NULL
   mark_colors <- NULL
-  # Raster mode ships the compact wire encoding, which wants single-valued
-  # ragged columns (legend, cond, filt) flat.
-  elements <- .vellumwidget_elements(model, flat_ragged = use_raster)
+  # The compact wire encoding wants single-valued ragged columns (legend,
+  # cond, filt) flat.
+  elements <- .vellumwidget_elements(model, flat_ragged = TRUE)
   above <- NULL
   flagged <- NULL
   if (use_raster) {
@@ -383,13 +383,12 @@ as_widget <- function(
 
   payload <- list(
     svg = svg,
-    # Raster mode is the big-N path, where the element index is most of the
-    # payload: ship it in the compact wire encoding (`.encode_elements()`).
-    elements = if (use_raster) {
-      .encode_elements(.drop_listed_bboxes(elements, dlist))
-    } else {
-      elements
-    },
+    # The element index in the compact wire encoding (`.encode_elements()`),
+    # in either mode: plain columns are many times bigger (a bbox column per
+    # corner, an all-null column per absent field), and in SVG mode just
+    # under the raster threshold the index is a large share of the widget.
+    # Only raster mode has a display list to take the bboxes from.
+    elements = .encode_elements(.drop_listed_bboxes(elements, dlist)),
     # Raster mode with a display list: the keys the list draws exactly take
     # their shapes from it at runtime, so their vertices don't ship twice.
     geometry = .drop_listed_geometry(
@@ -946,8 +945,8 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
   cols[!vapply(cols, is.null, logical(1))]
 }
 
-# Compact wire encoding of the columnar element table, used in raster mode where
-# the index (not the PNG) is the bulk of the payload. It is a pure wire-format
+# Compact wire encoding of the columnar element table, in SVG and raster mode
+# alike. It is a pure wire-format
 # step: the runtime's `normalizeElements()` decodes it back to the same
 # per-element records. Per column:
 #
@@ -973,7 +972,7 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 # one value is first flattened to a character column (`NA` for empty), which the
 # runtime already reads as "one value" / "none"; one with several values somewhere
 # can still go sparse, or a dictionary of value sets (`.encode_ragged_dict()`).
-# (`as_widget()` builds such columns flat in raster mode,
+# (`as_widget()` builds such columns flat,
 # `.vellumwidget_elements(flat_ragged = TRUE)`, so this is for callers
 # that hand over the list form.)
 .encode_elements <- function(cols) {

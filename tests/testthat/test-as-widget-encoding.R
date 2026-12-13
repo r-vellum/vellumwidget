@@ -178,10 +178,12 @@ test_that("records and columnar meta give the same widget elements", {
     b <- as_widget(scene(df), render = render_options(mode = mode))$x$elements
     expect_identical(a, b, info = mode)
   }
-  els <- as_widget(scene(df), render = render_options(mode = "svg"))$x$elements
+  els <- .decode_elements_r(
+    as_widget(scene(df), render = render_options(mode = "svg"))$x$elements
+  )
   i <- match(c("k1", "k2", "swatch"), els$key)
   expect_identical(els$tooltip[i], c("pt 1", "pt 2", "a"))
-  expect_identical(els$legend[i], list("color:b", "color:c", character(0)))
+  expect_identical(els$legend[i], c("color:b", "color:c", NA))
   expect_identical(els$legend_for[i], c(NA, NA, "color:a"))
   expect_identical(els$hover_color[i], c("#ff0000", "#ff0000", NA))
 })
@@ -690,9 +692,48 @@ test_that("raster payload tooltips match the scene's", {
     p <- vellumplot::vplot(df) |>
       vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = t)
     w <- as_widget(p, render = render_options(mode = "raster"))
-    svg <- as_widget(p, render = render_options(mode = "svg"))$x$elements
+    svg <- .decode_elements_r(
+      as_widget(p, render = render_options(mode = "svg"))$x$elements
+    )
     keys <- .decode_keys_r(w$x$elements$key)
     got <- .decode_column_r(w$x$elements$tooltip, length(keys), keys)
     expect_identical(got, svg$tooltip[match(keys, svg$key)])
   }
+})
+
+test_that("SVG mode ships the element index in the compact encoding", {
+  set.seed(5)
+  n <- 3000L
+  df <- data.frame(
+    x = runif(n),
+    y = runif(n),
+    g = sample(c("a", "b", "c"), n, TRUE),
+    id = seq_len(n)
+  )
+  df$tip <- paste("point", df$id)
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = tip)
+  w <- as_widget(p, render = render_options(mode = "svg"))
+  expect_false(w$x$options$raster)
+  scene <- vellum::as_vellum_scene(p)
+  plain <- .vellumwidget_elements(
+    vellum::scene_model(scene, meta = "columns"),
+    flat_ragged = TRUE
+  )
+  # decodes to the same columns, the boxes on the 1/100 px grid rounded outward
+  got <- .decode_elements_r(w$x$elements)
+  expect_identical(got$key, plain$key)
+  expect_equal(got$x0, floor(plain$x0 * 100) / 100)
+  expect_equal(got$y1, ceiling(plain$y1 * 100) / 100)
+  for (f in c("mark", "tooltip", "legend", "legend_for", "join")) {
+    expect_identical(got[[f]], as.vector(plain[[f]]), label = f)
+  }
+  # a fraction of the plain columns' JSON
+  json <- function(x) nchar(htmlwidgets:::toJSON(x), "bytes")
+  expect_lt(json(w$x$elements), json(plain) / 4)
+  # the same table as raster mode ships, less the boxes the display list covers
+  wr <- as_widget(p, render = render_options(mode = "raster"))
+  rk <- .decode_elements_r(wr$x$elements)
+  expect_identical(rk$key, got$key)
+  expect_identical(rk$tooltip, got$tooltip)
 })

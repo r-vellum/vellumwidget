@@ -131,7 +131,7 @@ test_that("the geometry is in the same device-px space as the bboxes", {
     vellum::draw(vellum::segments_grob(0.1, 0.1, 0.9, 0.9, key = "diag"))
   w <- as_widget(scene)
   g <- w$x$geometry
-  el <- w$x$elements
+  el <- .decode_elements_r(w$x$elements)
   i <- match("diag", el$key)
   # The two endpoints must be the corners of the bbox the element index reports.
   expect_equal(sort(g$x), sort(c(el$x0[i], el$x1[i])), tolerance = 1e-6)
