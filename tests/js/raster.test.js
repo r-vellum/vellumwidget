@@ -1,4 +1,4 @@
-// Raster mode: the base image, split render, crisp-zoom canvas, export and
+// Raster mode: the mark image, split render, crisp-zoom canvas, export and
 // fallback dots (srcts/features/raster.ts).
 "use strict";
 const { ok, window, document, T, installCrosstalk, mount, fireOn, f32, u8, slowChecks, finish } = require("./harness");
@@ -8,7 +8,8 @@ installCrosstalk();
 // ===================== raster mode without a display list ignores a cross-filter =====================
 {
   const { el: e, inst } = mount({
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"><image width="120" height="20" href="data:,"/></svg>',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"></svg>',
+    marks: { href: "data:,", width: 120, height: 20 },
     elements: { key: ["k0", "k1", "k2"], x0: [0, 10, 20], y0: [0, 0, 0], x1: [4, 14, 24], y1: [4, 4, 4] },
     options: { hover: true, select: true, nearest: true, raster: true, selectMode: "multiple", crosstalk: "rasterNoList" }
   }, 120, 20);
@@ -33,7 +34,8 @@ installCrosstalk();
   for (let i = 0; i < N; i++) { key.push("k" + i); const gx = i * 10; x0.push(gx); y0.push(0); x1.push(gx + 4); y1.push(4); tt.push("pt " + i); }
   const { el: eR, inst: iR } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20" role="img" aria-labelledby="vw-t">' +
-      '<title id="vw-t">My cloud</title><image width="120" height="20" href="data:,"/></svg>',
+      '<title id="vw-t">My cloud</title></svg>',
+    marks: { href: "data:,", width: 120, height: 20 },
     elements: { key: key, x0: x0, y0: y0, x1: x1, y1: y1, tooltip: tt },
     options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, toolbar: true, nearest: true, a11y: true, raster: true, selectMode: "multiple" }
   }, 120, 20);
@@ -70,7 +72,8 @@ installCrosstalk();
   const BIG = 2100, bk = [], bx0 = [], by0 = [], bx1 = [], by1 = [];
   for (let i = 0; i < BIG; i++) { bk.push("b" + i); bx0.push(i); by0.push(0); bx1.push(i + 1); by1.push(1); }
   const { el: eB, inst: iB } = mount({
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2100 20"><image width="2100" height="20" href="data:,"/></svg>',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2100 20"></svg>',
+    marks: { href: "data:,", width: 2100, height: 20 },
     elements: { key: bk, x0: bx0, y0: by0, x1: bx1, y1: by1 },
     options: { select: true, raster: true, selectMode: "multiple" }
   }, 100, 20);
@@ -96,7 +99,8 @@ installCrosstalk();
   // gracefully stays empty and inert (sampling no-ops), and zooming never throws.
   const { el: eC, inst: iC } = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20">' +
-      '<image width="120" height="20" href="data:,"/></svg>',
+      '</svg>',
+    marks: { href: "data:,", width: 120, height: 20 },
     elements: { key: ["k0", "k1"], x0: [0, 10], y0: [0, 0], x1: [4, 14], y1: [4, 4] },
     options: { hover: true, select: true, zoom: true, brush: true, toolbar: true, nearest: true, raster: true, selectMode: "multiple" }
   }, 120, 20);
@@ -202,16 +206,6 @@ installCrosstalk();
   const rootImg = root.el.querySelector("svg > image.vellumwidget-marks");
   ok(!!rootImg && !root.el.querySelector("use.vellumwidget-marks"), "split: a missing pan group falls back to one root image");
   ok(root.inst._test.axisZoomActive() === false, "split: the root fallback keeps viewBox zoom");
-
-  // no marks layer (older vellum: one base image) keeps today's behaviour.
-  const { el: e0, inst: i0 } = mount({
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><image width="400" height="100" href="' + PNG1 + '"/></svg>',
-    elements: { key: ["a"], x0: [100], y0: [50], x1: [102], y1: [52] },
-    panels: [panel("panel-1-1", 20, 180)],
-    options: { raster: true, zoom: true }
-  }, 400, 100);
-  ok(i0._test.axisZoomActive() === false && !e0.querySelector(".vellumwidget-marks"),
-    "split: without a marks layer raster mode is unchanged (viewBox zoom)");
 
   // navigator: available in split raster mode; its clone keeps one <use>, no defs.
   const nav = mountSplit(["panel-1-1", "panel-1-2"], [panel("panel-1-1", 20, 180), panel("panel-1-2", 220, 380)],
@@ -585,7 +579,7 @@ installCrosstalk();
   ok(/ORIGINAL/.test(eg.svg) && /<use[^>]*vellumwidget-marks/.test(eg.svg) && !/vellumwidget-marks-export/.test(eg.svg),
     "export: a list with flagged records keeps the mark PNG");
   const n = mountEx({ nolist: true });
-  ok(/ORIGINAL/.test(exportSvg(n).svg), "export: no display list (older vellum) keeps the mark PNG");
+  ok(/ORIGINAL/.test(exportSvg(n).svg), "export: no display list (above max_marks) keeps the mark PNG");
 }
 
 // ============ furniture painted after the marks stays above them ============
@@ -666,7 +660,7 @@ installCrosstalk();
   t.inst.renderValue(t.payload(false));
   ok(!t.el.querySelector(".vellumwidget-above-layer"), "above: a render without the layer leaves no overlay");
   const none = mountAbove(false);
-  ok(!none.el.querySelector(".vellumwidget-above-layer"), "above: no layer shipped (older vellum) -> no overlay, as before");
+  ok(!none.el.querySelector(".vellumwidget-above-layer"), "above: no layer shipped (nothing drawn after the marks) -> no overlay");
   // The navigator's mini-map folds the above layer in, over the marks
   const nav = mountAbove(true, { navigator: true });
   const mini = nav.el.querySelector(".vellumwidget-nav-mini svg");
@@ -713,7 +707,8 @@ installCrosstalk();
   function mountFB(markColors) {
     const { el: e, inst } = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
-        '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
+        '</svg>',
+      marks: { href: "data:image/png;base64,AAAA", width: 200, height: 100 },
       elements: { key: ["p1", "p2", "p3"], mark: ["point", "point", "point"],
         x0: [38, 78, 118], y0: [48, 48, 48], x1: [42, 82, 122], y1: [52, 52, 52] },
       markColors: markColors,
@@ -777,7 +772,8 @@ installCrosstalk();
   function mountSh(markColors) {
     const inst = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
-        '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
+        '</svg>',
+      marks: { href: "data:image/png;base64,AAAA", width: 200, height: 100 },
       elements: { key: ["p1", "p2", "p3", "p4"], mark: ["point", "point", "point", "point"],
         x0: [36, 76, 116, 156], y0: [46, 46, 46, 46], x1: [44, 84, 124, 164], y1: [54, 54, 54, 54] },
       markColors: markColors,
@@ -844,7 +840,8 @@ installCrosstalk();
   function mountH(markColors) {
     const inst = mount({
       svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
-        '<image width="200" height="100" href="data:image/png;base64,AAAA"/></svg>',
+        '</svg>',
+      marks: { href: "data:image/png;base64,AAAA", width: 200, height: 100 },
       elements: { key: ["p1", "p2", "p3"], mark: ["point", "point", "point"],
         x0: [36, 76, 116], y0: [46, 46, 46], x1: [44, 84, 124], y1: [54, 54, 54] },
       markColors: markColors,

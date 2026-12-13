@@ -183,15 +183,12 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
     ok(yLabs().length >= 2, "back at the full view the axis re-ticks as before (" + yLabs().join(",") + ")");
   }
 
-  // fallbacks: an axis the re-ticker can't follow and raster mode decline
-  // axis_zoom.
+  // fallback: an axis the re-ticker can't follow declines axis_zoom.
   const symPanels = Object.assign({}, linPanels, {
     x: { type: "continuous", transform: "symlog", data_lo: -10, data_hi: 10, native_lo: -1, native_hi: 1 }
   });
   ok(mountAZ({ axisZoom: true }, linSvg, symPanels).inst._test.axisZoomActive() === false,
     "axis_zoom: a custom-transform axis without static breaks falls back to viewBox zoom");
-  ok(mountAZ({ axisZoom: true, raster: true }).inst._test.axisZoomActive() === false,
-    "axis_zoom: raster mode falls back to viewBox zoom");
   // A described panel with no pannable group is skipped; the others zoom
   const ghost = mountAZ({ axisZoom: true }, linSvg, [linPanels, Object.assign({}, linPanels, { name: "panel-1-2" })]);
   ok(ghost.inst._test.axisZoomActive() === true && ghost.inst._test.panTransforms().length === 1,

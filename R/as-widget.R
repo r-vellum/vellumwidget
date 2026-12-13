@@ -328,8 +328,9 @@ as_widget <- function(
   if (use_raster) {
     # Split render: the furniture (axes, gridlines, legend, text) stays real
     # SVG, so axis zoom can re-tick it, and only the heavy keyed mark layer is
-    # a PNG, which the runtime places inside each panel's pan group. Restricting the mark layer to the data panels keeps the legend's
-    # keyed swatches in the furniture as real nodes.
+    # a PNG, which the runtime places inside each panel's pan group.
+    # Restricting the mark layer to the data panels keeps the legend's keyed
+    # swatches in the furniture as real nodes.
     panel_names <- .scene_panel_names(model)
     # Paint-order split: what was drawn after the marks (a reference line or
     # an annotation added after the points, the title) ships as its own SVG

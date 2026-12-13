@@ -212,7 +212,8 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
   const N = 12, key = [], x0 = [], y0 = [], x1 = [], y1 = [];
   for (let i = 0; i < N; i++) { key.push("k" + i); x0.push(i * 10); y0.push(0); x1.push(i * 10 + 4); y1.push(4); }
   const eT = mount({
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20" role="img"><image width="120" height="20" href="data:,"/></svg>',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20" role="img"></svg>',
+    marks: { href: "data:,", width: 120, height: 20 },
     elements: { key: key, x0: x0, y0: y0, x1: x1, y1: y1,
       tooltip: { tpl: [["<b>pt ", "</b><br>café 😀"]], tc: { type: "u8", n: N, const: 1 }, tn: "key" } },
     options: { tooltip: true, hover: true, select: true, nearest: true, raster: true }

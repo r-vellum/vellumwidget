@@ -737,7 +737,7 @@ const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./h
   none.inst._test.setView({ x: 20, y: 0, w: 160, h: 80 }); none.inst._test.evalTier();
   ok(!none.inst._test.runsAttached() && none.inst._test.listExact() === false && none.inst._test.markTier() === "mid" &&
     marksShown(none) && seq(none.ctx) === "" && none.el.querySelector("canvas.vellumwidget-canvas").style.display !== "block",
-    "fallback: no run rasters (older vellum) -> inexact list, mark PNG kept, no detail");
+    "fallback: no run rasters (too many runs) -> inexact list, mark PNG kept, no detail");
   none.restore();
   // The zoomed canvas over the kept PNG redraws only the records
   // painted after every flagged one; p1 and p3 sit under the flagged p4 (a
@@ -754,8 +754,8 @@ const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./h
   const short = mountRuns({ runHrefs: ["data:image/png;base64,RUN1"] });
   ok(!short.inst._test.runsAttached() && short.inst._test.listExact() === false, "fallback: one raster short of the runs -> unchanged");
   short.restore();
-  // Without the run rasters (more than .MAX_FLAGGED_RUNS runs, or an
-  // older vellum) a zoom with every mark in view under detail_marks never
+  // Without the run rasters (more than .MAX_FLAGGED_RUNS runs, or a blend
+  // mode the browser can't composite) a zoom with every mark in view under detail_marks never
   // builds the detail tier, whose loop skips flagged records: the list is
   // inexact, so the tier stays mid and the mark PNG (which draws the flagged
   // marks) stays shown.
