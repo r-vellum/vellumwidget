@@ -16,10 +16,55 @@ skip_browser <- function() {
   skip_if(is.null(chrome) || !nzchar(chrome), "Chrome not found")
 }
 
+# The test bundle (`node esbuild.js --test`): the shipped bundle is
+# minified and has no test seams, which these checks read and drive. Built
+# here, once per session, when the dev dependencies are installed; the
+# checks skip without it.
+.test_bundle_built <- new.env()
+test_bundle <- function() {
+  if (!is.null(.test_bundle_built$path)) {
+    return(.test_bundle_built$path)
+  }
+  root <- testthat::test_path("..", "..")
+  out <- file.path(root, "tests", "js", "bundle", "vellumwidget.test.js")
+  node <- Sys.which("node")
+  if (nzchar(node) && dir.exists(file.path(root, "node_modules", "esbuild"))) {
+    status <- system2(
+      node,
+      c(shQuote(file.path(root, "esbuild.js")), "--test"),
+      stdout = FALSE,
+      stderr = FALSE
+    )
+    if (status != 0L) {
+      return(NULL)
+    }
+  }
+  if (file.exists(out)) {
+    .test_bundle_built$path <- out
+  }
+  .test_bundle_built$path
+}
+
 open_widget <- function(w) {
+  bundle <- test_bundle()
+  if (is.null(bundle)) {
+    # The browser-tests job must not pass by skipping them all.
+    if (identical(Sys.getenv("VELLUMWIDGET_BROWSER_TESTS"), "true")) {
+      stop("no test bundle: run `npm ci && node esbuild.js --test`")
+    }
+    skip("no test bundle (run `npm ci && node esbuild.js --test`)")
+  }
   dir <- withr::local_tempdir(.local_envir = parent.frame())
   path <- file.path(dir, "w.html")
   htmlwidgets::saveWidget(w, path, selfcontained = FALSE, libdir = "lib")
+  shipped <- list.files(
+    file.path(dir, "lib"),
+    pattern = "^vellumwidget\\.js$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  stopifnot(length(shipped) == 1L)
+  file.copy(bundle, shipped, overwrite = TRUE)
   b <- chromote::ChromoteSession$new(width = 900, height = 700)
   withr::defer(b$close(), envir = parent.frame())
   loaded <- b$Page$loadEventFired(wait_ = FALSE)

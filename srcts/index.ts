@@ -99,18 +99,22 @@ HTMLWidgets.widget({
     ws.tip.className = "vellumwidget-tip";
     ws.brushBox.className = "vellumwidget-brush";
 
-    return {
+    const inst: { renderValue: unknown; resize: unknown; _call: unknown; _test?: unknown } = {
       renderValue: ws.fx.renderValue,
       resize: ws.fx.resize,
 
       // Server->client proxy seam: vellumwidget_proxy() reaches this instance via
       // HTMLWidgets.find() and calls `_call` (see the "vellumwidget-calls" handler).
-      _call: ws.fx.proxyCall,
+      _call: ws.fx.proxyCall
+    };
 
-      // Test seam: the index-backed query functions + hover-mode flags, so the
-      // headless suite can verify the spatial index with explicit coordinates
-      // (jsdom has no layout, so client->user coordinate mapping is degenerate).
-      _test: {
+    // Test seam: the index-backed query functions + hover-mode flags, so the
+    // headless suite can verify the spatial index with explicit coordinates
+    // (jsdom has no layout, so client->user coordinate mapping is degenerate).
+    // Only the test bundle has it: __VW_TEST__ is false in the shipped one,
+    // whose minifier then drops the seam.
+    if (__VW_TEST__) {
+      inst._test = {
         nearestKeyAt: ws.fx.nearestKeyAt,
         markUnder: ws.fx.markUnder,
         meta: function (k: string) { return ws.meta[k] || null; },
@@ -284,15 +288,17 @@ HTMLWidgets.widget({
             neighbourExpand: ws.neighbourExpand
           };
         }
-      }
-    };
+      };
+    }
+    return inst;
   }
 });
 
 registerProxyHandler();
 
-// Test seam: expose the pure helpers for the headless behaviour suite.
-(window as unknown as { __vellumwidgetTest?: unknown }).__vellumwidgetTest = {
+// Test seam: expose the pure helpers for the headless behaviour suite (the
+// test bundle only).
+if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellumwidgetTest = {
   isAutoKey,
   rectsIntersect,
   distToBbox,

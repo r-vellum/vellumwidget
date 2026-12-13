@@ -8,6 +8,10 @@ declare const HTMLWidgets: {
   find?: (selector: string) => import("./types").WidgetInstance | null;
 };
 
+// true in the test bundle (tests/js), false in the shipped one: esbuild's
+// `define` sets it, so the test seams are dropped from the shipped bundle.
+declare const __VW_TEST__: boolean;
+
 // earcut (bundled; ships no types): polygon triangulation for the WebGL
 // painter's fills.
 declare module "earcut" {

@@ -86,6 +86,17 @@ jobs:
             echo "::notice::Built against r-vellum/$pkg@$ref ($(git -C "$dir" rev-parse --short HEAD), from the PR description)"
           done
 
+      # The checks drive the runtime through its test seams, which only the
+      # test bundle has (the shipped one is minified without them):
+      # helper-browser.R builds it with esbuild and swaps it into each page.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the JS dev dependencies
+        run: npm ci
+
       - name: Browser tests
         run: |
           Rscript -e 'chromote::find_chrome()'
