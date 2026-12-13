@@ -228,8 +228,9 @@ test_that("an interval selection carries its spec record and data values", {
       vellumplot::mark_point(x = d, y = y) |>
       vellumplot::select_interval("br", encodings = "x")
   )
-  expect_equal(.decode_elements_r(wd$x$elements)$ix, as.numeric(df$d))
-  expect_null(.decode_elements_r(wd$x$elements)$iy) # x-only selection: no y values
+  el_wd <- .decode_elements_r(wd$x$elements)
+  expect_equal(el_wd$ix, as.numeric(df$d))
+  expect_null(el_wd$iy) # x-only selection: no y values
   wc <- as_widget(
     vellumplot::vplot(df) |>
       vellumplot::mark_bar(x = g, y = y) |>

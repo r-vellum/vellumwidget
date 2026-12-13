@@ -13,12 +13,13 @@ test_that("as_widget() on a vellumplot plot builds a vellumwidget htmlwidget wit
   expect_s3_class(w, "htmlwidget")
   expect_match(w$x$svg, 'data-key="Mazda RX4"', fixed = TRUE)
   # payload is columnar: one vector per field, aligned by index
-  expect_length(.decode_elements_r(w$x$elements)$key, nrow(df))
-  keys <- .decode_elements_r(w$x$elements)$key
+  el <- .decode_elements_r(w$x$elements)
+  expect_length(el$key, nrow(df))
+  keys <- el$key
   expect_setequal(keys, df$model)
   # tooltip carried per element
   i <- which(keys == "Mazda RX4")
-  expect_equal(.decode_elements_r(w$x$elements)$tooltip[i], "Mazda RX4")
+  expect_equal(el$tooltip[i], "Mazda RX4")
   # options round-trip (hover tooltip is interactive-by-default, not a flag)
   expect_equal(w$x$options$selectMode, "multiple")
 })
@@ -201,8 +202,9 @@ test_that("elements carry the mark kind (for constant-size glyphs under zoom)", 
     ))
   w <- as_widget(scene)
   # the mark kind rides along per element so the runtime can classify glyphs
-  expect_true("mark" %in% names(.decode_elements_r(w$x$elements)))
-  expect_true(all(.decode_elements_r(w$x$elements)$mark == "point"))
+  el <- .decode_elements_r(w$x$elements)
+  expect_true("mark" %in% names(el))
+  expect_true(all(el$mark == "point"))
 })
 
 test_that("the payload carries per-panel scale descriptors from vellumplot", {
@@ -369,10 +371,11 @@ test_that("a continuous colour plot emits a colorbar descriptor + per-mark filte
   expect_true(cb$orientation %in% c("v", "h"))
   expect_true(cb$x1 > cb$x0 && cb$y1 > cb$y0) # a real device-px rect
   # per-mark value carried for the runtime to range-test
-  expect_true("filter_value" %in% names(.decode_elements_r(w$x$elements)))
-  i <- which(.decode_elements_r(w$x$elements)$key == "Mazda RX4")
+  el <- .decode_elements_r(w$x$elements)
+  expect_true("filter_value" %in% names(el))
+  i <- which(el$key == "Mazda RX4")
   expect_equal(
-    .decode_elements_r(w$x$elements)$filter_value[i],
+    el$filter_value[i],
     df$hp[df$m == "Mazda RX4"]
   )
 })
