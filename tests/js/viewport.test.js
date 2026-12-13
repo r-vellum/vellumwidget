@@ -145,7 +145,8 @@ const { ok, untype, window, T, mount, firePointer, finish } = require("./harness
 
   // raster mode: the same cap through the same paths
   const { el: eR, inst: iR } = mount({
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"><image width="120" height="20" href="data:,"/></svg>',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" viewBox="0 0 120 20"></svg>',
+    marks: { href: "data:,", width: 120, height: 20 },
     elements: { key: ["k0", "k1"], x0: [0, 10], y0: [0, 0], x1: [4, 10.001], y1: [4, 0.001] },
     options: { hover: true, select: true, zoom: true, nearest: true, raster: true, maxZoom: 8, selectMode: "multiple" }
   }, 120, 20);

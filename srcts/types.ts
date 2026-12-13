@@ -231,7 +231,7 @@ export interface StyleOpts {
 // lacks the field. `legend` is ragged (a mark can belong to several series) so it
 // is a list-column (each entry a string, a string[], or absent). A length-1
 // column is auto-unboxed by htmlwidgets to a scalar, so every column is read
-// through `asArray`. A legacy per-record array (`ElemMeta[]`) is still accepted.
+// through `asArray`.
 export interface ColumnElements {
   key: string[] | string;
   mark?: (string | null)[] | string;
@@ -313,7 +313,7 @@ export interface PanelInfo {
 
 export interface Payload {
   svg: string;
-  elements: ElemMeta[] | ColumnElements;
+  elements: ColumnElements | [];
   geometry?: GeometryPayload; // true vertices per keyed element, for exact picking
   panels?: PanelInfo[] | PanelInfo; // cartesian data panels (htmlwidgets may unbox a length-1 list)
   panelRects?: PanelRectColumns | null; // every panel's device-px rect, as columns

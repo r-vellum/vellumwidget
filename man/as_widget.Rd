@@ -152,8 +152,7 @@ Such widgets merge the selections of the groups they join: a linking
 \code{group} that holds widgets on crosstalk groups \code{"X"} and \code{"Y"} makes
 \code{"X"} and \code{"Y"} one selection (and two linking groups bridged by one
 crosstalk group likewise). Filters are not passed on. In raster mode without
-the display list (an older vellum, or more marks than
-\code{render_options(max_marks)}), the image can't hide marks, so a filter
+the display list (more marks than \code{render_options(max_marks)}), the image can't hide marks, so a filter
 leaves them all visible and pickable, as \code{vellumplot::filter_by()} does.
 Requires the crosstalk package.}
 

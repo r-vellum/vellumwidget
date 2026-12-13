@@ -603,8 +603,7 @@
     return out;
   }
   function normalizeElements(raw) {
-    if (raw == null) return [];
-    if (Array.isArray(raw)) return raw;
+    if (raw == null || Array.isArray(raw)) return [];
     const c = raw;
     const key = decodeKeys(c.key);
     const n = key.length;
@@ -11317,7 +11316,7 @@ void main() {
       ws.detailGroups = [];
       ws.detailKeys = [];
       ws.svgEl = ws.holder.querySelector("svg");
-      ws.marksLayer = ws.svgEl && x.marks && x.options && x.options.raster ? placeMarks(ws.svgEl, x.marks) : null;
+      ws.marksLayer = ws.svgEl && x.options && x.options.raster ? placeMarks(ws.svgEl, x.marks) : null;
       ws.nodesByKey = {};
       if (ws.holder) {
         const keyed = ws.holder.querySelectorAll("[data-key]");

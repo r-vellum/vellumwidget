@@ -227,13 +227,13 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.el.addEventListener("keydown", ws.fx.onKey);
   }
 
-  // The mixed tier: with a vellum that renders the display list's
-  // flagged marks as their own rasters (one per run in paint order), the list
+  // The mixed tier: with the display list's flagged marks rendered as their
+  // own rasters (one per run in paint order), the list
   // is drawn in full anyway -- the exact records on the canvas or as detail
   // nodes, each run as its image where it falls in paint order -- so one
   // flagged mark does not keep every mark on the PNG. Until the images have
   // loaded (or when they don't match the list) nothing changes: the list
-  // stays inexact and the mark PNG is kept, as with an older vellum.
+  // stays inexact and the mark PNG is kept.
   function loadFlagged(f: FlaggedLayer): void {
     const dl = ws.dl;
     if (!dl || !dl.covered || !dl.nRuns) return;
@@ -494,7 +494,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.holder.innerHTML = x.svg;
     ws.markTier = "overview"; ws.detailGroups = []; ws.detailKeys = []; // the new svg has no detail nodes
     ws.svgEl = ws.holder.querySelector("svg");
-    ws.marksLayer = ws.svgEl && x.marks && x.options && x.options.raster ? placeMarks(ws.svgEl, x.marks) : null;
+    // Raster mode always ships its marks as their own layer.
+    ws.marksLayer = ws.svgEl && x.options && x.options.raster ? placeMarks(ws.svgEl, x.marks!) : null;
     // Cache key -> nodes once (the SVG is static after injection), so hover/
     // select highlighting avoids a `querySelectorAll` per key.
     ws.nodesByKey = {};
