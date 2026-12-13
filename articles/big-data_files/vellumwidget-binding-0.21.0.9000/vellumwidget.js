@@ -12078,6 +12078,7 @@ void main() {
   function createState(el) {
     return {
       el,
+      // Filled by the widget factory (index.ts), which checks it is complete.
       fx: {},
       tip: document.createElement("div"),
       brushBox: document.createElement("div"),
@@ -12251,34 +12252,34 @@ void main() {
     type: "output",
     factory: function(el) {
       const ws = createState(el);
-      Object.assign(
-        ws.fx,
-        coordsFeature(ws),
-        highlightFeature(ws),
-        legendFeature(ws),
-        pickingFeature(ws),
-        hoverFeature(ws),
-        rasterFeature(ws),
-        selectionFeature(ws),
-        declarativeFeature(ws),
-        intervalFeature(ws),
-        bindScalesFeature(ws),
-        proxyFeature(ws),
-        viewportFeature(ws),
-        axisZoomFeature(ws),
-        navigatorFeature(ws),
-        colorbarFeature(ws),
-        pointerFeature(ws),
-        sourceFeature(ws),
-        toolbarFeature(ws),
-        animFeature(ws),
-        renderFeature(ws),
-        a11yFeature(ws),
-        detailFeature(ws),
-        markStateFeature(ws),
-        runStyleFeature(ws),
-        raiseFeature(ws)
-      );
+      const fx = {
+        ...coordsFeature(ws),
+        ...highlightFeature(ws),
+        ...legendFeature(ws),
+        ...pickingFeature(ws),
+        ...hoverFeature(ws),
+        ...rasterFeature(ws),
+        ...selectionFeature(ws),
+        ...declarativeFeature(ws),
+        ...intervalFeature(ws),
+        ...bindScalesFeature(ws),
+        ...proxyFeature(ws),
+        ...viewportFeature(ws),
+        ...axisZoomFeature(ws),
+        ...navigatorFeature(ws),
+        ...colorbarFeature(ws),
+        ...pointerFeature(ws),
+        ...sourceFeature(ws),
+        ...toolbarFeature(ws),
+        ...animFeature(ws),
+        ...renderFeature(ws),
+        ...a11yFeature(ws),
+        ...detailFeature(ws),
+        ...markStateFeature(ws),
+        ...runStyleFeature(ws),
+        ...raiseFeature(ws)
+      };
+      Object.assign(ws.fx, fx);
       ensureStyle();
       el.classList.add("vellumwidget-root");
       ws.tip.className = "vellumwidget-tip";
