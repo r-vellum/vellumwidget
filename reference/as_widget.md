@@ -142,7 +142,8 @@ as_widget(
   `graphics-symbol` with a roving tabindex (arrow keys move between
   marks, Enter/Space select, Escape exits), a polite `aria-live` region
   announces the focused/selected mark, and a visually-hidden data table
-  lists every mark for assistive tech. `FALSE` restores the previous
+  lists the marks for assistive tech (the first 500, then a row counting
+  the rest, which the arrow keys reach). `FALSE` restores the previous
   behaviour (no chart semantics, marks not focusable).
 
 - alt:

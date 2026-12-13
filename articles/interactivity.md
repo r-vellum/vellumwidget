@@ -318,11 +318,13 @@ itself as an interactive chart, and every mark is focusable: **Tab**
 into the chart, use the **arrow keys** to move between marks (each
 announced through a polite live region), **Enter**/**Space** to select,
 and **Escape** to leave traversal mode. A visually-hidden data table
-lists every mark for screen-reader users; a mark with neither a
-`tooltip` nor a `data_id` is named from its data (its kind, its place on
-each axis and its legend series). The chart’s accessible name and
-description come from the plot’s title and alt text (which `vellumplot`
-sets automatically) or an explicit `as_widget(alt =)`.
+lists the marks for screen-reader users (up to 500 of them; past that
+its last row says how many it leaves out, and the arrow keys still reach
+every mark); a mark with neither a `tooltip` nor a `data_id` is named
+from its data (its kind, its place on each axis and its legend series).
+The chart’s accessible name and description come from the plot’s title
+and alt text (which `vellumplot` sets automatically) or an explicit
+`as_widget(alt =)`.
 
 Selecting a mark with Enter keeps keyboard focus on it, even though the
 selected mark is moved above its layer: the focus ring stays, the arrow
