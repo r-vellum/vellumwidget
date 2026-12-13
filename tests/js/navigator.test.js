@@ -86,7 +86,8 @@ const { ok, window, T, mount, miniSvg, finish } = require("./harness");
     "the live plot's strokes are untouched");
 }
 
-// The mini-render's blob URL is given back when the strip is rebuilt.
+// The mini-render's blob URL is given back once its image loads (or fails,
+// when the data URL takes over), and by a rebuild before that.
 {
   const made = [], revoked = [];
   const URLs = window.URL;
@@ -100,12 +101,24 @@ const { ok, window, T, mount, miniSvg, finish } = require("./harness");
     options: { hover: true, select: true, zoom: true, navigator: true }
   };
   const N = mount(payload);
-  ok(made.length === 1 && N.el.querySelector(".vellumwidget-nav-mini img").getAttribute("src") === "blob:nav-0",
+  const img0 = N.el.querySelector(".vellumwidget-nav-mini img");
+  ok(made.length === 1 && img0.getAttribute("src") === "blob:nav-0",
     "navigator: the mini-render is a blob URL where the browser has them");
+  ok(revoked.length === 0, "navigator: the URL is kept while the image loads");
+  img0.dispatchEvent(new window.Event("load"));
+  ok(revoked.length === 1 && revoked[0] === "blob:nav-0", "navigator: the URL is revoked once the image loads");
+  ok(img0.getAttribute("src") === "blob:nav-0" && !!img0.isConnected, "navigator: the loaded image stays in the strip");
+  // a re-render before the new image loads revokes its URL
   N.inst.renderValue(payload);
-  ok(revoked.length === 1 && revoked[0] === "blob:nav-0" && made.length === 2,
-    "navigator: a re-render revokes the previous mini-render's URL");
+  N.inst.renderValue(payload);
+  ok(revoked.indexOf("blob:nav-1") >= 0 && made.length === 3,
+    "navigator: a re-render revokes the URL of an image still loading");
   ok(N.el.querySelectorAll(".vellumwidget-nav").length === 1, "navigator: a re-render leaves one strip");
+  // a refused blob URL (a CSP without blob:) falls back to the data URL
+  const img2 = N.el.querySelector(".vellumwidget-nav-mini img");
+  img2.dispatchEvent(new window.Event("error"));
+  ok(revoked.indexOf("blob:nav-2") >= 0 && /^data:image\/svg\+xml/.test(img2.getAttribute("src")),
+    "navigator: an image that fails to load from its blob URL takes the data URL");
   URLs.createObjectURL = createObjectURL;
   URLs.revokeObjectURL = revokeObjectURL;
 }

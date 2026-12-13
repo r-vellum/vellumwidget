@@ -27,7 +27,7 @@ export interface WidgetState {
   // Overview navigator (opt-in): a strip below the plot with a draggable window
   // marking the visible x-range. Built once per render when opts.navigator.
   navEl: HTMLElement | null;
-  navUrl: string | null; // the mini-render's blob URL, revoked with it
+  navUrl: string | null; // the mini-render's blob URL until its image loads
   navWindow: HTMLElement | null;
   // Continuous colorbar filter: the descriptor + its overlay layer, the current
   // selected value range (null = full), and the set of marks currently filtered
@@ -310,7 +310,6 @@ export interface WidgetFns {
   buildGeometry: (g: GeometryPayload | undefined) => void;
   buildHoverAxis: () => void;
   buildNavigator: () => void;
-  dropNavigator: () => void;
   buildSpatialIndex: () => void;
   buildToolbar: () => void;
   buildAnimControls: () => void;

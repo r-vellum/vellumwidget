@@ -6773,6 +6773,9 @@
     if (W.Blob && W.URL && typeof W.URL.createObjectURL === "function") {
       return W.URL.createObjectURL(new W.Blob([svg], { type: "image/svg+xml" }));
     }
+    return navDataUrl(svg);
+  }
+  function navDataUrl(svg) {
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
   function navigatorFeature(ws) {
@@ -6797,16 +6800,17 @@
       ws.navWindow.style.left = xFrac * 100 + "%";
       ws.navWindow.style.width = wFrac * 100 + "%";
     }
+    function revokeNavUrl(url) {
+      if (url.slice(0, 5) === "blob:") window.URL.revokeObjectURL(url);
+      if (ws.navUrl === url) ws.navUrl = null;
+    }
     function dropNavigator() {
       if (ws.navEl) {
         ws.navEl.remove();
         ws.navEl = null;
         ws.navWindow = null;
       }
-      if (ws.navUrl) {
-        if (ws.navUrl.slice(0, 5) === "blob:") window.URL.revokeObjectURL(ws.navUrl);
-        ws.navUrl = null;
-      }
+      if (ws.navUrl) revokeNavUrl(ws.navUrl);
     }
     function buildNavigator() {
       dropNavigator();
@@ -6852,7 +6856,18 @@
       img.alt = "";
       img.setAttribute("draggable", "false");
       const W = window;
-      img.src = ws.navUrl = navImageUrl(new W.XMLSerializer().serializeToString(clone));
+      const text = new W.XMLSerializer().serializeToString(clone);
+      const url = navImageUrl(text);
+      img.onload = function() {
+        img.onload = img.onerror = null;
+        revokeNavUrl(url);
+      };
+      img.onerror = function() {
+        img.onload = img.onerror = null;
+        revokeNavUrl(url);
+        if (url.slice(0, 5) === "blob:") img.src = navDataUrl(text);
+      };
+      img.src = ws.navUrl = url;
       mini.appendChild(img);
       ws.navEl.appendChild(mini);
       ws.navWindow = document.createElement("div");
@@ -6911,7 +6926,7 @@
       hL.addEventListener("pointerdown", start("l"));
       hR.addEventListener("pointerdown", start("r"));
     }
-    return { navToView, updateNav, buildNavigator, dropNavigator };
+    return { navToView, updateNav, buildNavigator };
   }
 
   // node_modules/flatqueue/index.js
@@ -11198,7 +11213,6 @@ void main() {
       ws.fx.hideTip();
       ws.fx.cancelLegendClick();
       ws.fx.animPlay(false);
-      ws.fx.dropNavigator();
     }
     function watchForRemoval() {
       if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);

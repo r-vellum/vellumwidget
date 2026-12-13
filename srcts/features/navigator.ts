@@ -47,6 +47,10 @@ export function navImageUrl(svg: string): string {
   if (W.Blob && W.URL && typeof W.URL.createObjectURL === "function") {
     return W.URL.createObjectURL(new W.Blob([svg], { type: "image/svg+xml" }));
   }
+  return navDataUrl(svg);
+}
+
+export function navDataUrl(svg: string): string {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
@@ -54,7 +58,7 @@ export function navigatorFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "navToView" | "updateNav" | "buildNavigator" | "dropNavigator"
+  "navToView" | "updateNav" | "buildNavigator"
 > {
   // --- overview navigator (opt-in x-range strip) ---
   // Set the visible x-range from window fractions of the full extent (0..1), then
@@ -91,13 +95,16 @@ export function navigatorFeature(
     ws.navWindow.style.width = (wFrac * 100) + "%";
   }
 
-  // Remove the strip and give back its image's URL.
+  // Give back a mini-render's blob URL (a data URL needs none).
+  function revokeNavUrl(url: string): void {
+    if (url.slice(0, 5) === "blob:") window.URL.revokeObjectURL(url);
+    if (ws.navUrl === url) ws.navUrl = null;
+  }
+
+  // Remove the strip, and the URL of an image still loading.
   function dropNavigator(): void {
     if (ws.navEl) { ws.navEl.remove(); ws.navEl = null; ws.navWindow = null; }
-    if (ws.navUrl) {
-      if (ws.navUrl.slice(0, 5) === "blob:") window.URL.revokeObjectURL(ws.navUrl);
-      ws.navUrl = null;
-    }
+    if (ws.navUrl) revokeNavUrl(ws.navUrl);
   }
 
   // Build the navigator strip once: a squashed mini-render of the whole scene
@@ -159,7 +166,19 @@ export function navigatorFeature(
     img.alt = "";
     img.setAttribute("draggable", "false");
     const W = window as unknown as { XMLSerializer: typeof XMLSerializer };
-    img.src = ws.navUrl = navImageUrl(new W.XMLSerializer().serializeToString(clone));
+    const text = new W.XMLSerializer().serializeToString(clone);
+    const url = navImageUrl(text);
+    // The decoded image no longer needs its URL, so it is given back as soon
+    // as the image loads; the strip survives the widget being taken off the
+    // page and put back. A page whose CSP refuses blob: images gets the data
+    // URL instead.
+    img.onload = function () { img.onload = img.onerror = null; revokeNavUrl(url); };
+    img.onerror = function () {
+      img.onload = img.onerror = null;
+      revokeNavUrl(url);
+      if (url.slice(0, 5) === "blob:") img.src = navDataUrl(text);
+    };
+    img.src = ws.navUrl = url;
     mini.appendChild(img);
     ws.navEl.appendChild(mini);
     ws.navWindow = document.createElement("div");
@@ -219,5 +238,5 @@ export function navigatorFeature(
     hR.addEventListener("pointerdown", start("r"));
   }
 
-  return { navToView, updateNav, buildNavigator, dropNavigator };
+  return { navToView, updateNav, buildNavigator };
 }
