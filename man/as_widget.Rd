@@ -98,7 +98,8 @@ screen-reader-navigable chart: the SVG is labelled as an interactive chart
 (\code{role="graphics-document"}), each mark is a focusable \code{graphics-symbol} with
 a roving tabindex (arrow keys move between marks, Enter/Space select, Escape
 exits), a polite \code{aria-live} region announces the focused/selected mark, and
-a visually-hidden data table lists every mark for assistive tech. \code{FALSE}
+a visually-hidden data table lists the marks for assistive tech (the
+first 500, then a row counting the rest, which the arrow keys reach). \code{FALSE}
 restores the previous behaviour (no chart semantics, marks not focusable).}
 
 \item{alt}{Accessible label (alt text) for the chart as a whole. Defaults to

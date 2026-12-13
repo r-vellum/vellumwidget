@@ -168,9 +168,15 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(table.textContent.indexOf("Point Y") !== -1, "a11y: data table lists a mark's description");
 
   // focus a mark -> announced, focus ring on
-  xNode.dispatchEvent(new window.FocusEvent("focus", { bubbles: false }));
+  xNode.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
   ok(xNode.classList.contains("vellumwidget-focus"), "a11y: focusing a mark draws the focus ring");
   ok(live.textContent === "Point X", "a11y: focusing a mark announces its label");
+  // focus leaving the marks ends the traversal; moving to another mark does not
+  xNode.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true, relatedTarget: yNode }));
+  ok(xNode.classList.contains("vellumwidget-focus"), "a11y: focus moving to another mark keeps the traversal");
+  xNode.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+  ok(!xNode.classList.contains("vellumwidget-focus"), "a11y: focus leaving the marks clears the focus ring");
+  xNode.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
 
   // ArrowRight -> roving tabindex moves to the next mark
   svgA.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -227,10 +233,52 @@ const { ok, window, document, mount, finish } = require("./harness");
   const cN = elFdiv.querySelector('[data-key="c"]');
   instF._call("filter", ["a", "c"]); // cross-filter hiding "b"
   ok(bN.classList.contains("vellumwidget-filtered"), "a11y: filter hides 'b' via the real filter path");
-  aN.dispatchEvent(new window.FocusEvent("focus", { bubbles: false })); // cursor on "a"
+  aN.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true })); // cursor on "a"
   svgF.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   ok(cN.getAttribute("tabindex") === "0" && bN.getAttribute("tabindex") !== "0",
     "a11y: ArrowRight skips a cross-filtered (hidden) mark");
+}
+
+// The data table lists at most 500 marks, then a row counting the rest; the
+// keyboard traversal still reaches every mark.
+{
+  const n = 620;
+  let paths = "";
+  const els = [];
+  for (let i = 0; i < n; i++) {
+    const x = (i % 31) * 3, y = Math.floor(i / 31) * 3;
+    paths += '<path data-key="m' + i + '" d="M' + x + " " + y + 'h2v2z"/>';
+    els.push({ key: "m" + i, tooltip: "Mark " + i, x0: x, y0: y, x1: x + 2, y1: y + 2 });
+  }
+  const { el } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70">' + paths + "</svg>",
+    elements: els,
+    options: { tooltip: true, hover: true, select: true, a11y: true, selectMode: "multiple" }
+  });
+  const table = el.querySelector("table.vellumwidget-data-table");
+  const rows = table.querySelectorAll("tr");
+  ok(rows.length === 1 + 500 + 1, "data table: a header, 500 marks and a summary row (" + rows.length + " rows)");
+  ok(table.querySelector("caption").textContent === "Data table, first 500 of 620 marks",
+    "data table: the caption says how many marks it lists");
+  const last = rows[rows.length - 1];
+  ok(last.children[0].textContent === "120 more" && /arrow keys/.test(last.children[1].textContent),
+    "data table: the summary row counts the marks left out and points to the keyboard traversal");
+  ok(table.textContent.indexOf("Mark 499") !== -1 && table.textContent.indexOf("Mark 500") === -1,
+    "data table: the first 500 marks are listed, in order");
+  ok(el.querySelectorAll('[role="graphics-symbol"]').length === n, "data table: every mark stays focusable");
+  // the arrow keys reach the marks past the table's 500
+  const m499 = el.querySelector('[data-key="m499"]'), m500 = el.querySelector('[data-key="m500"]');
+  m499.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+  el.querySelector("svg").dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  ok(m500.getAttribute("tabindex") === "0" && m499.getAttribute("tabindex") === "-1",
+    "data table: ArrowRight from mark 499 moves the roving tabindex to mark 500");
+  const short = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70">' + paths + "</svg>",
+    elements: els.slice(0, 500),
+    options: { tooltip: true, hover: true, select: true, a11y: true, selectMode: "multiple" }
+  }).el.querySelector("table.vellumwidget-data-table");
+  ok(short.querySelectorAll("tr").length === 501 && short.querySelector("caption").textContent === "Data table",
+    "data table: 500 marks are all listed, with no summary row");
 }
 
 finish();

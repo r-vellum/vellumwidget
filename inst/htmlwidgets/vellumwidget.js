@@ -2201,6 +2201,8 @@
   }
 
   // srcts/features/a11y.ts
+  var MAX_TABLE_ROWS = 500;
+  var delegated = /* @__PURE__ */ new WeakSet();
   function a11yFeature(ws) {
     function a11yLabel(k) {
       const m = ws.meta[k];
@@ -2402,13 +2404,16 @@
     }
     function onMarkFocus(ev) {
       if (ws.focusHold) return;
-      const k = keyOf(ev.target);
+      const t = ev.target;
+      if (!t || !t.hasAttribute || !t.hasAttribute("tabindex")) return;
+      const k = keyOf(t);
       if (k == null) return;
-      const i = ws.focusables.findIndex((f) => f.key === k);
+      const i = ws.focusables.findIndex((f) => f.node === t);
       if (i >= 0) showMarkFocus(i);
     }
     function onMarkBlur(ev) {
       if (ws.focusHold) return;
+      if (ws.focusIdx < 0) return;
       const to = keyOf(ev.relatedTarget);
       if (to == null) {
         ws.focusIdx = -1;
@@ -2458,19 +2463,38 @@
       head.appendChild(h2);
       tbl.appendChild(head);
       const seen = {};
+      let rows = 0, left = 0;
       for (let i = 0; i < ws.elements.length; i++) {
         const k = ws.elements[i].key;
         if (seen[k]) continue;
         seen[k] = true;
-        const desc = a11yLabel(k);
         const tipless = isTiplessLabel(ws.meta[k], k);
+        if (rows >= MAX_TABLE_ROWS) {
+          if (!tipless || labelText(k)) left++;
+          continue;
+        }
+        const desc = a11yLabel(k);
         if (tipless && !desc) continue;
+        rows++;
         const tr = document.createElement("tr");
         const th = document.createElement("th");
         th.setAttribute("scope", "row");
         th.textContent = tipless ? desc : itemName(k);
         const td = document.createElement("td");
         td.textContent = desc;
+        tr.appendChild(th);
+        tr.appendChild(td);
+        tbl.appendChild(tr);
+      }
+      if (left) {
+        const total = rows + left;
+        cap.textContent = "Data table, first " + rows + " of " + total + " marks";
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.setAttribute("scope", "row");
+        th.textContent = left + " more";
+        const td = document.createElement("td");
+        td.textContent = "Not listed: the table shows the first " + rows + " of " + total + " marks. Move through the chart's marks with the arrow keys to reach every one.";
         tr.appendChild(th);
         tr.appendChild(td);
         tbl.appendChild(tr);
@@ -2508,6 +2532,11 @@
       } else if (!ws.svgEl.getAttribute("aria-labelledby") && !ws.svgEl.getAttribute("aria-label")) {
         ws.svgEl.setAttribute("aria-label", "Interactive chart");
       }
+      if (!delegated.has(ws.svgEl)) {
+        delegated.add(ws.svgEl);
+        ws.svgEl.addEventListener("focusin", onMarkFocus);
+        ws.svgEl.addEventListener("focusout", onMarkBlur);
+      }
       if (!ws.liveRegion) {
         ws.liveRegion = document.createElement("div");
         ws.liveRegion.className = "vellumwidget-sr-only";
@@ -2531,8 +2560,6 @@
         node.setAttribute("role", "graphics-symbol");
         node.setAttribute("tabindex", "-1");
         node.setAttribute("aria-label", label);
-        node.addEventListener("focus", onMarkFocus);
-        node.addEventListener("blur", onMarkBlur);
         ws.focusables.push({ key: k, node });
       }
       if (ws.focusables.length) ws.focusables[0].node.setAttribute("tabindex", "0");
