@@ -322,6 +322,51 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
       "the background is outside the pan group, so a zoom does not scale it");
   }
 
+  // A vellumplot that draws its ticks outward, as ggplot2 does, puts them in
+  // the axis groups beside the labels. The re-ticks keep that direction and
+  // go on the unclipped overlay (the panel clip would cut them off); a tick
+  // with a negative length, pointing into the panel, stays inward.
+  {
+    const outSvg = function (xd, yd) {
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+        '<g data-vellum-panel="panel-1-1" clip-path="url(#c0)">' +
+        '<g data-vellum-pan="panel-1-1">' +
+        '<path d="M20 10 L180 10 L180 90 L20 90 Z" fill="#ebebeb"/>' +
+        '<g role="grid"><path d="M100 90 L100 10" stroke="#ffffff" stroke-width="1"/></g>' +
+        '<g data-vellum-id="layer-1-point-g1" role="presentation"><path data-key="a" d="M100 50h2v2z"/></g></g></g>' +
+        '<g data-vellum-panel="axis-x-3"><g role="presentation"><path class="xt" d="M52 90 L52 ' + (90 + xd) +
+        ' M100 90 L100 ' + (90 + xd) + '" stroke="#222222" stroke-width="1.25"/></g>' +
+        '<text x="20" y="8" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">50</text></g>' +
+        '<g data-vellum-panel="axis-y-1"><g role="presentation"><path class="yt" d="M20 50 L' + (20 - yd) + ' 50" stroke="#222222" stroke-width="1.25"/></g>' +
+        '<text x="-8" y="0" transform="matrix(1 0 0 1 20 90)" fill="#333333" font-family="sans-serif" font-size="12">25</text></g></svg>';
+    };
+    const oz = mountAZ({ axisZoom: true }, outSvg(5.67, 5.67));
+    ok(oz.inst._test.axisZoomActive() === true, "outward ticks: the panel is axis-zoomable");
+    ok(oz.el.querySelector(".xt").closest('[data-vellum-panel="axis-x-3"]').style.display === "none",
+      "outward ticks: the static ticks hide with their axis group");
+    oz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
+    const layerTicks = oz.el.querySelectorAll(".vellumwidget-retick-layer line.vellumwidget-retick-tick");
+    const gridTicks = oz.el.querySelectorAll(".vellumwidget-retick-grid line.vellumwidget-retick-tick");
+    ok(layerTicks.length > 0 && gridTicks.length === 0,
+      "outward ticks: the re-ticks are drawn on the unclipped overlay (" + layerTicks.length + " / " + gridTicks.length + ")");
+    const xs = Array.prototype.filter.call(layerTicks, (l) => l.getAttribute("x1") === l.getAttribute("x2"));
+    const ys = Array.prototype.filter.call(layerTicks, (l) => l.getAttribute("y1") === l.getAttribute("y2"));
+    ok(xs.length > 0 && xs.every((l) => +l.getAttribute("y1") === 90 && Math.abs(+l.getAttribute("y2") - 95.67) < 1e-9 &&
+      l.getAttribute("stroke") === "#222222" && l.getAttribute("stroke-width") === "1.25"),
+      "outward ticks: x ticks grow down out of the bottom edge, at their static length and stroke");
+    ok(ys.length > 0 && ys.every((l) => +l.getAttribute("x1") === 20 && Math.abs(+l.getAttribute("x2") - 14.33) < 1e-9),
+      "outward ticks: y ticks grow left out of the left edge");
+    // a negative tick length: drawn into the panel from the axis group
+    const iz = mountAZ({ axisZoom: true }, outSvg(-4, -4));
+    iz.inst._test.setView({ x: 50, y: 25, w: 100, h: 50 });
+    const inTicks = iz.el.querySelectorAll(".vellumwidget-retick-grid line.vellumwidget-retick-tick");
+    ok(inTicks.length > 0 && !iz.el.querySelector(".vellumwidget-retick-layer line.vellumwidget-retick-tick"),
+      "inward ticks from the axis group are re-drawn inside the panel");
+    ok(Array.prototype.every.call(inTicks, (l) => l.getAttribute("x1") !== l.getAttribute("x2") ?
+      +l.getAttribute("x2") === 24 : +l.getAttribute("y2") === 86),
+      "inward ticks from the axis group keep their length, pointing into the panel");
+  }
+
   // A composition cell themed panel.grid = element_blank() keeps no
   // gridlines in the widget, the cells show the static breaks at the unzoomed
   // view (no extra 400 on a 0-418 axis whose static breaks stop at 300), and a
