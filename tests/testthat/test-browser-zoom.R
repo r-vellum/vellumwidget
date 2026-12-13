@@ -22,7 +22,7 @@ test_that("zoomed re-ticked gridlines paint over the panel background", {
     }).join(',');
     var ticks = [].filter.call(pan.querySelectorAll('g[role=presentation]:not([data-vellum-id])'),
       function (g) { return getComputedStyle(g).display !== 'none'; }).length;
-    var redrawn = outer.querySelectorAll('.vellumwidget-retick-tick').length;
+    var redrawn = document.querySelectorAll('.vellumwidget-retick-tick').length;
     return order + '|' + ticks + '|' + redrawn; })()"
   )$result$value
   parts <- strsplit(state, "|", fixed = TRUE)[[1]]
@@ -533,5 +533,43 @@ test_that("the navigator's mini-map draws the plot's marks in SVG and raster mod
     img <- screenshot_png(b, v[3:6])
     red <- mean(img[,, 1] > 0.8 & img[,, 2] < 0.5 & img[,, 3] < 0.5)
     expect_gt(red, 0.005, label = paste(mode, "share of red mini-map pixels"))
+  }
+})
+
+test_that("zoomed axes keep their ticks, pointing the way vellumplot drew them", {
+  skip_browser()
+  df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg, model = rownames(mtcars))
+  w <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = model) |>
+    as_widget()
+  # A vellumplot that draws ticks outward, as ggplot2 does, puts them in
+  # the axis groups; an older one draws them inward, in the pan group.
+  b <- open_widget(w)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  out <- ev(
+    "document.querySelectorAll('[data-vellum-panel^=\"axis-\"] > g[role=presentation]').length > 0"
+  )
+  wheel_in(b, panel_rect(b))
+  # each re-tick on the bottom / left edge: +1 pointing out of the panel,
+  # -1 into it; and whether it is drawn where the panel clip can't cut it
+  res <- jsonlite::fromJSON(ev(
+    "JSON.stringify((function(){var bg=document.querySelector('[data-vw-panel-bg]').getBBox();
+      var o={dir:[],layer:[]};
+      [].forEach.call(document.querySelectorAll('.vellumwidget-retick-tick'),function(l){
+        var x1=+l.getAttribute('x1'),x2=+l.getAttribute('x2'),y1=+l.getAttribute('y1'),y2=+l.getAttribute('y2');
+        var d=null;
+        if(Math.abs(x1-x2)<1e-6&&Math.abs(y1-bg.y-bg.height)<1)d=y2>y1?1:-1;
+        else if(Math.abs(y1-y2)<1e-6&&Math.abs(x1-bg.x)<1)d=x2<x1?1:-1;
+        if(d===null)return;
+        o.dir.push(d);o.layer.push(!!l.closest('.vellumwidget-retick-layer'));});
+      return o})())"
+  ))
+  expect_gt(length(res$dir), 0)
+  if (out) {
+    expect_true(all(res$dir == 1))
+    expect_true(all(res$layer))
+  } else {
+    expect_true(all(res$dir == -1))
+    expect_false(any(res$layer))
   }
 })

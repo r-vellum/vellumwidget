@@ -24,6 +24,11 @@ export function axisZoomFeature(
   // keeps its static axes and grid.
   let matchedAxes: Element[] = [];
   let partial = false;
+  // The static tick marks found for each zoomed panel, in its pan group or
+  // in the axis groups beside it: the longest style per edge, and where the
+  // top / right ticks sit.
+  interface TickScan { byEdge: Partial<Record<TickStyle["edge"], TickStyle>>; at: { top: number[]; right: number[] } }
+  let tickScans = new Map<AzPanel, TickScan>();
 
   // --- axis-aware zoom ---
   // Decide whether this render can do axis-aware zoom, wire its DOM once, and hide
@@ -41,7 +46,7 @@ export function axisZoomFeature(
     }
     for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
     margs = [];
-    matchedAxes = []; partial = false;
+    matchedAxes = []; partial = false; tickScans = new Map<AzPanel, TickScan>();
     ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
     if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
     // Raster mode zooms by axis only with the split render's mark layer inside
@@ -457,7 +462,11 @@ export function axisZoomFeature(
         // An axis whose labels all thinned away keeps its group (an axis
         // line, tick marks): match it to its panel by where its segments sit,
         // so a partial zoom hides it with the panel's other axes.
-        if (geometryPanel(groups[g], isX)) matchedAxes.push(groups[g]);
+        const gp = geometryPanel(groups[g], isX);
+        if (gp) {
+          matchedAxes.push(groups[g]);
+          noteAxisTicks(gp, groups[g]);
+        }
         continue;
       }
       let sx = 0, sy = 0, n = 0, gap = 0;
@@ -494,6 +503,7 @@ export function axisZoomFeature(
       }
       if (!best) continue;
       matchedAxes.push(groups[g]);
+      noteAxisTicks(best, groups[g]);
       const t0 = texts[0];
       // Rotated tick labels (`axis.text.x = element_text(angle =)`) are re-drawn
       // rotated about their anchor with vellum's own anchoring.
@@ -763,20 +773,90 @@ export function axisZoomFeature(
     return end === t.length && out.length ? out : null;
   }
 
+  // A tick group: every child a path of axis-aligned segments, each with one
+  // end on an edge of panel `p` (the same edge throughout) and pointing the
+  // same way, into or out of the panel. Its style (the longest segment's
+  // length: minor / log ticks are shorter) and where its ticks sit along the
+  // edge; null for anything else (an annotation, an axis line).
+  function parseTickGroup(g: Element, p: AzPanel["p"]): { tick: TickStyle; at: number[] } | null {
+    const near = function (v: number, w: number): boolean { return Math.abs(v - w) < 0.5; };
+    const paths = g.children;
+    if (!paths.length) return null;
+    let tick: TickStyle | null = null;
+    const at: number[] = [];
+    for (let j = 0; j < paths.length; j++) {
+      if (paths[j].tagName.toLowerCase() !== "path") return null;
+      const segs = pathSegments(paths[j].getAttribute("d") || "");
+      if (!segs) return null;
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k];
+        let edge: TickStyle["edge"] | null = null, len = 0, out = false;
+        if (s[0] === s[2]) {
+          // (the end on the edge, then the free end)
+          const onB = near(s[1], p.py1) ? 1 : near(s[3], p.py1) ? 3 : 0;
+          const onT = onB ? 0 : near(s[1], p.py0) ? 1 : near(s[3], p.py0) ? 3 : 0;
+          if (onB || onT) {
+            const e = onB || onT, free = e === 1 ? s[3] : s[1];
+            edge = onB ? "bottom" : "top";
+            len = Math.abs(free - s[e]);
+            out = onB ? free > s[e] : free < s[e];
+          }
+        } else if (s[1] === s[3]) {
+          const onL = near(s[0], p.px0) ? 0 : near(s[2], p.px0) ? 2 : -1;
+          const onR = onL >= 0 ? -1 : near(s[0], p.px1) ? 0 : near(s[2], p.px1) ? 2 : -1;
+          if (onL >= 0 || onR >= 0) {
+            const e = onL >= 0 ? onL : onR, free = e === 0 ? s[2] : s[0];
+            edge = onL >= 0 ? "left" : "right";
+            len = Math.abs(free - s[e]);
+            out = onL >= 0 ? free < s[e] : free > s[e];
+          }
+        }
+        if (!edge || !(len > 0) || (tick && (tick.edge !== edge || tick.out !== out))) return null;
+        at.push(edge === "top" || edge === "bottom" ? s[0] : s[1]);
+        if (!tick) {
+          tick = {
+            stroke: paths[j].getAttribute("stroke") || ws.axisStyle.textFill,
+            width: parseFloat(paths[j].getAttribute("stroke-width") || "") || 1,
+            len: len, edge: edge, out: out
+          };
+        } else if (len > tick.len) tick.len = len;
+      }
+    }
+    return tick ? { tick: tick, at: at } : null;
+  }
+
+  // Record a tick group's style for panel `a`.
+  function noteTicks(a: AzPanel, found: { tick: TickStyle; at: number[] }): void {
+    let sc = tickScans.get(a);
+    if (!sc) { sc = { byEdge: {}, at: { top: [], right: [] } }; tickScans.set(a, sc); }
+    const tick = found.tick;
+    if (tick.edge === "top" || tick.edge === "right") sc.at[tick.edge] = sc.at[tick.edge].concat(found.at);
+    const prev = sc.byEdge[tick.edge];
+    if (!prev || tick.len > prev.len) sc.byEdge[tick.edge] = tick;
+  }
+
+  // The tick marks a vellumplot that draws them outward puts in the axis
+  // group beside the panel (role="presentation" groups next to the labels).
+  // hideStaticAxes hides them with the group; their look is kept here.
+  function noteAxisTicks(a: AzPanel, group: Element): void {
+    const kids = group.children;
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i].tagName.toLowerCase() !== "g" || kids[i].getAttribute("role") !== "presentation") continue;
+      const found = parseTickGroup(kids[i], a.p);
+      if (found) noteTicks(a, found);
+    }
+  }
+
   // The panel furniture vellumplot draws at the start of each pan group, before
   // the first mark: an un-roled background rect, role="grid" gridlines (hidden by
-  // hideStaticAxes) and role="presentation" tick marks growing inward from the
-  // panel edges. Inside the pan group all three would stretch with T. Move the
-  // background out (just before the pan group, still inside the clipped panel)
-  // so it stays fixed and the re-ticked grid can sit on top of it; hide the ticks
-  // and remember their look, so retickPanel re-draws them at the new breaks.
+  // hideStaticAxes) and, from a vellumplot that draws them inward, the
+  // role="presentation" tick marks. Inside the pan group all three would
+  // stretch with T. Move the background out (just before the pan group, still
+  // inside the clipped panel) so it stays fixed and the re-ticked grid can sit
+  // on top of it; hide the ticks and remember their look, so retickPanel
+  // re-draws them at the new breaks, with the ticks noted in the axis groups.
   function adoptFurniture(a: AzPanel): void {
-    const p = a.p;
     const kids = Array.prototype.slice.call(a.pan.children) as Element[];
-    const near = function (v: number, w: number): boolean { return Math.abs(v - w) < 0.5; };
-    // the longest tick style per edge, and where the top / right ticks sit
-    const byEdge: Partial<Record<TickStyle["edge"], TickStyle>> = {};
-    const at: Record<string, number[]> = { top: [], right: [] };
     for (let i = 0; i < kids.length; i++) {
       const c = kids[i];
       if (c.hasAttribute("data-vellum-id") || c.hasAttribute("data-key")) break; // first mark
@@ -789,67 +869,41 @@ export function axisZoomFeature(
         continue;
       }
       if (role !== "presentation" || tag !== "g") break;
-      // A tick group: every child a path of axis-aligned segments, each with one
-      // end on a panel edge. Anything else (an annotation, say) ends the scan.
-      const paths = c.children;
-      let tick: TickStyle | null = null;
-      const gAt: number[] = [];
-      for (let j = 0; j < paths.length && paths.length; j++) {
-        const segs = pathSegments(paths[j].getAttribute("d") || "");
-        if (!segs) { tick = null; break; }
-        for (let k = 0; k < segs.length; k++) {
-          const s = segs[k];
-          let edge: TickStyle["edge"] | null = null, len = 0;
-          if (s[0] === s[2]) {
-            len = Math.abs(s[3] - s[1]);
-            edge = near(s[1], p.py1) || near(s[3], p.py1) ? "bottom" : near(s[1], p.py0) || near(s[3], p.py0) ? "top" : null;
-          } else if (s[1] === s[3]) {
-            len = Math.abs(s[2] - s[0]);
-            edge = near(s[0], p.px0) || near(s[2], p.px0) ? "left" : near(s[0], p.px1) || near(s[2], p.px1) ? "right" : null;
-          }
-          if (!edge || !(len > 0) || (tick && (tick.edge !== edge))) { tick = null; break; }
-          gAt.push(edge === "top" || edge === "bottom" ? s[0] : s[1]);
-          if (!tick) {
-            tick = {
-              stroke: paths[j].getAttribute("stroke") || ws.axisStyle.textFill,
-              width: parseFloat(paths[j].getAttribute("stroke-width") || "") || 1,
-              len: len, edge: edge
-            };
-          } else if (len > tick.len) tick.len = len;
-        }
-        if (!tick) break;
-      }
-      if (!tick) break;
+      // Anything but a tick group (an annotation, say) ends the scan.
+      const found = parseTickGroup(c, a.p);
+      if (!found) break;
       (c as SVGElement).style.display = "none";
-      // Minor / log ticks are shorter than the major ones: keep the longest.
-      if (tick.edge === "top" || tick.edge === "right") at[tick.edge] = at[tick.edge].concat(gAt);
-      const prev = byEdge[tick.edge];
-      if (!prev || tick.len > prev.len) byEdge[tick.edge] = tick;
+      noteTicks(a, found);
     }
     // The bottom and left ticks are the primary axes'; the top and right ones
     // the secondary axes' (from a vellumplot that draws them), used for a
     // primary axis only when it drew none of its own.
+    const sc = tickScans.get(a) || { byEdge: {}, at: { top: [], right: [] } };
+    const byEdge = sc.byEdge;
     a.xTick = byEdge.bottom || byEdge.top || null;
     a.yTick = byEdge.left || byEdge.right || null;
     a.x2Tick = byEdge.bottom && byEdge.top ? byEdge.top : null;
     a.y2Tick = byEdge.left && byEdge.right ? byEdge.right : null;
-    a.x2At = a.x2Tick ? at.top : [];
-    a.y2At = a.y2Tick ? at.right : [];
+    a.x2At = a.x2Tick ? sc.at.top : [];
+    a.y2At = a.y2Tick ? sc.at.right : [];
   }
 
-  // A re-ticked tick mark at a break, growing inward from the panel edge.
+  // A re-ticked tick mark at a break, growing from the panel edge into the
+  // panel or out of it, as the static ticks did.
   function tickLine(ts: TickStyle, at: number, p: AzPanel["p"]): SVGLineElement {
     const l = document.createElementNS(SVGNS, "line") as SVGLineElement;
+    const d = ts.out ? -ts.len : ts.len;
     let x1 = at, x2 = at, y1 = at, y2 = at;
-    if (ts.edge === "bottom") { y1 = p.py1; y2 = p.py1 - ts.len; }
-    else if (ts.edge === "top") { y1 = p.py0; y2 = p.py0 + ts.len; }
-    else if (ts.edge === "left") { x1 = p.px0; x2 = p.px0 + ts.len; }
-    else { x1 = p.px1; x2 = p.px1 - ts.len; }
+    if (ts.edge === "bottom") { y1 = p.py1; y2 = p.py1 - d; }
+    else if (ts.edge === "top") { y1 = p.py0; y2 = p.py0 + d; }
+    else if (ts.edge === "left") { x1 = p.px0; x2 = p.px0 + d; }
+    else { x1 = p.px1; x2 = p.px1 - d; }
     l.setAttribute("x1", String(x1)); l.setAttribute("y1", String(y1));
     l.setAttribute("x2", String(x2)); l.setAttribute("y2", String(y2));
     l.setAttribute("stroke", ts.stroke);
     l.setAttribute("stroke-width", String(ts.width));
     l.setAttribute("class", "vellumwidget-retick-tick");
+    if (ts.out) l.setAttribute("data-vw-out", "");
     return l;
   }
 
@@ -1007,7 +1061,12 @@ export function axisZoomFeature(
     }
     for (let i = 0; i < minors.length; i++) grid.appendChild(minors[i]);
     for (let i = 0; i < majors.length; i++) grid.appendChild(majors[i]);
-    for (let i = 0; i < ticks_.length; i++) grid.appendChild(ticks_[i]);
+    // Inward ticks inside the clipped panel; outward ones would be clipped
+    // there, so they go on the overlay with the labels.
+    for (let i = 0; i < ticks_.length; i++) {
+      if (ticks_[i].hasAttribute("data-vw-out")) layer.appendChild(ticks_[i]);
+      else grid.appendChild(ticks_[i]);
+    }
   }
 
   return { setupAxisZoom, applyPanTransforms, retick };

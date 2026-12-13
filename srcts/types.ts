@@ -486,4 +486,7 @@ export interface TickStyle {
   width: number;
   len: number;
   edge: "top" | "bottom" | "left" | "right";
+  // Whether the tick points out of the panel (ggplot2's default, and
+  // vellumplot's once it draws ticks in the axis groups) rather than into it.
+  out: boolean;
 }
