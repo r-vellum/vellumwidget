@@ -1,3 +1,7 @@
+# The payload's wire encoding: the element table (columnar, compact keys,
+# templated tooltips, binary bboxes), and the colorbar, geometry and panel
+# descriptors as_widget() ships to the runtime.
+
 # The keyed elements the JS runtime needs: for each drawn, keyed element, its
 # tooltip / hover-group / styling and its device-px bounding box (in the SVG's
 # viewBox coordinate space, so brush/nearest hit-testing needs no rescaling).

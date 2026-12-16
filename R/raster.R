@@ -1,3 +1,7 @@
+# Raster mode's payload: the mark image (split render), the marks-only
+# display list, the flagged runs of the mixed tier and the fallback dot
+# colours.
+
 # Read a PNG's pixel dimensions from its IHDR chunk (bytes 17-24, big-endian),
 # dependency-free — the ground truth for the mark layer's frame so the element
 # bboxes (in the same device-px space) line up with the image. Takes the encoded
