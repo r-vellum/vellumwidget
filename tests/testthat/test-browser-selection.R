@@ -55,7 +55,7 @@ test_that("a lone plot hosting a plot-as-mark reports data_ids, a composition ad
       button = "left",
       clickCount = 1
     )
-    Sys.sleep(0.3)
+    page_wait(b, 0.3)
     last <- function(id) {
       ev(sprintf(
         "JSON.stringify(window.__calls.filter(function(c){return c[0]==='%s'}).pop()[1])",
@@ -136,7 +136,7 @@ test_that("a real double-click on a swatch isolates its series without hiding it
       clickCount = n
     )
   }
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(ev("window.__blink"), 0L)
   expect_identical(
     ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
@@ -159,7 +159,7 @@ test_that("a real double-click on a swatch isolates its series without hiding it
     button = "left",
     clickCount = 1
   )
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(
     ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
     "color:a,color:b,color:c"
@@ -188,7 +188,7 @@ test_that("a real double-click on a swatch isolates its series without hiding it
       clickCount = 1
     )
   }
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(
     ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
     "color:c"
@@ -229,7 +229,7 @@ test_that("the shipped minified bundle renders and selects in a browser", {
       clickCount = 1
     )
   }
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   expect_true(ev(
     "document.querySelector('#w1 svg [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
   ))

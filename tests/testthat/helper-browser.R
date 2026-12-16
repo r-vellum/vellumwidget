@@ -99,12 +99,46 @@ open_widget <- function(w, bundle = c("test", "shipped")) {
     file.copy(js, shipped, overwrite = TRUE)
   }
   b <- chromote::ChromoteSession$new(width = 900, height = 700)
+  # chromote gives each command 10 s; on a loaded machine a screenshot or an
+  # input event can take longer than that to come back, though nothing is wrong
+  b$default_timeout <- 60
   withr::defer(b$close(), envir = parent.frame())
   loaded <- b$Page$loadEventFired(wait_ = FALSE)
   b$Page$navigate(paste0("file://", normalizePath(path)), wait_ = FALSE)
   b$wait_for(loaded)
-  Sys.sleep(0.5)
+  wait_until(b, "document.querySelector('.vellumwidget svg')")
+  page_wait(b, 0.5)
   b
+}
+
+# Let the page run what it has queued: every timer due within `seconds` of
+# now (the widget's settle and double-click delays among them), then two
+# animation frames, so the result is painted. A loaded machine can run the page
+# behind R's clock, where a Sys.sleep() would end before the page had acted on
+# the events it was sent; this waits on the page's own event loop.
+page_wait <- function(b, seconds = 0) {
+  b$Runtime$evaluate(
+    sprintf(
+      "new Promise(function(r){setTimeout(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){r(1)})})},%d)})",
+      as.integer(round(seconds * 1000))
+    ),
+    awaitPromise = TRUE
+  )
+  invisible()
+}
+
+# Poll the page until the JavaScript expression `js` is truthy, for at most
+# `timeout` seconds; returns (invisibly) whether it became true, and the
+# check that follows reports a timeout.
+wait_until <- function(b, js, timeout = 60) {
+  deadline <- Sys.time() + timeout
+  repeat {
+    ok <- b$Runtime$evaluate(paste0("!!(", js, ")"))$result$value
+    if (isTRUE(ok) || Sys.time() > deadline) {
+      return(invisible(isTRUE(ok)))
+    }
+    Sys.sleep(0.05)
+  }
 }
 
 panel_rect <- function(b, i = 1) {
@@ -125,9 +159,9 @@ wheel_in <- function(b, r, n = 4) {
       deltaX = 0,
       deltaY = -120
     )
-    Sys.sleep(0.1)
+    page_wait(b, 0.1)
   }
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
 }
 
 # The page's pixels inside the client rect `r` (left, top, width, height).

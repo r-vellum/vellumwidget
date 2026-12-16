@@ -42,9 +42,9 @@ test_that("a raster widget decodes the compact index (click selects a point)", {
       button = "left",
       clickCount = 1
     )
-    Sys.sleep(0.1)
+    page_wait(b, 0.1)
   }
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   rings <- b$Runtime$evaluate(
     "document.querySelectorAll('.vellumwidget-fb-sel').length"
   )$result$value
@@ -126,7 +126,7 @@ test_that("the zoomed canvas draws each mark's own colour from the display list"
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
   set_view(b, pn, 0.3, 0.3, 0.3, 0.3)
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   expect_identical(
     ev(
       "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
@@ -181,7 +181,7 @@ test_that("with many marks in view the exact redraw waits for the zoom to settle
   ))
   expect_identical(st, "none")
   # ... and the exact canvas replaces it once the view settles
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(
     ev(
       "getComputedStyle(document.querySelector('.vellumwidget-canvas')).display"
@@ -216,7 +216,7 @@ test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
   pn <- w$x$panels[[1]]
   view <- function(f) {
     set_view(b, pn, 0.5 - f / 2, 0.5 - f / 2, f, f)
-    Sys.sleep(0.5) # past the settle delay
+    page_wait(b, 0.5) # past the settle delay
   }
   tier <- function() ev("HTMLWidgets.find('#w1')._test.markTier()")
   nodes <- function() {
@@ -248,9 +248,9 @@ test_that("zooming in far enough materialises keyed SVG nodes (detail tier)", {
       button = "left",
       clickCount = 1
     )
-    Sys.sleep(0.1)
+    page_wait(b, 0.1)
   }
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   expect_identical(
     ev(
       "document.querySelectorAll('.vellumwidget-detail .vellumwidget-selected').length"
@@ -318,7 +318,7 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   expect_identical(shown(ev), "none")
   ev(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", members))
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   # overview: the canvas replaces the image, two thirds of the marks are grey80
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "overview")
   expect_identical(shown(ev), "block")
@@ -336,13 +336,13 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
   # mid: still grey
   pn <- w$x$panels[[1]]
   set_view(b, pn, 0.25, 0.25, 0.5, 0.5)
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_identical(canvas_colours(ev)[1], "204,204,204")
   # clearing the selection: back to the image at the overview
   ev("HTMLWidgets.find('#w1')._call('resetZoom')")
   ev("HTMLWidgets.find('#w1')._call('clearSelection')")
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   expect_identical(shown(ev), "none")
   b$close()
 
@@ -355,7 +355,7 @@ test_that("a condition and filter_by() show in the overview and mid tiers", {
   b2 <- open_widget(w2)
   ev2 <- function(js) b2$Runtime$evaluate(js)$result$value
   ev2(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", members))
-  Sys.sleep(0.3)
+  page_wait(b2, 0.3)
   expect_identical(shown(ev2), "block")
   inked <- function(from, to) {
     ev2(sprintf(
@@ -417,12 +417,12 @@ test_that("a per-row if_false paints non-members in the raster tiers", {
     "HTMLWidgets.find('#w1')._call('select', %s)",
     jsonlite::toJSON(as.character(df$id[df$x < 0.2]))
   ))
-  Sys.sleep(0.4)
+  page_wait(b, 0.4)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "overview")
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
   pn <- w$x$panels[[1]]
   set_view(b, pn, 0.4, 0.25, 0.5, 0.5)
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_setequal(colours()[1:2], c("255,0,255", "0,255,255"))
 })
@@ -478,7 +478,7 @@ test_that("a reference line added after the points is drawn over them", {
   }
   expect_gt(red_share(), 0.95) # overview: over the mark image
   set_view(b, pn, 0.25, 0.25, 0.5, 0.5)
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   expect_gt(red_share(), 0.95) # zoomed: over the marks canvas, moved with the panel
   # the layer never takes the pointer: a point under it is still the target
@@ -492,7 +492,7 @@ test_that("a reference line added after the points is drawn over them", {
   ev(
     "(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()"
   )
-  Sys.sleep(1.5)
+  wait_until(b, "window.__png")
   png64 <- ev("window.__png")
   expect_type(png64, "character")
   img <- png::readPNG(jsonlite::base64_dec(sub(
@@ -543,7 +543,7 @@ test_that("the toolbar export draws the marks as shown (condition, zoom)", {
     ev(
       "(function(){ window.__png = null; HTMLAnchorElement.prototype.click = function(){ var a = this; if (/\\.png$/.test(a.download)) fetch(a.href).then(function(r){ return r.blob(); }).then(function(bl){ var fr = new FileReader(); fr.onload = function(){ window.__png = fr.result; }; fr.readAsDataURL(bl); }); }; document.querySelector('[data-act=\"png\"]').click(); return 1; })()"
     )
-    Sys.sleep(1.5)
+    wait_until(b, "window.__png")
     png64 <- ev("window.__png")
     expect_type(png64, "character")
     png::readPNG(jsonlite::base64_dec(sub(
@@ -564,13 +564,13 @@ test_that("the toolbar export draws the marks as shown (condition, zoom)", {
     mean(abs(r - 0.8) < 0.02 & abs(g - 0.8) < 0.02 & abs(bl - 0.8) < 0.02)
   }
   ev(sprintf("HTMLWidgets.find('#w1')._call('select', %s)", members))
-  Sys.sleep(0.3)
+  page_wait(b, 0.3)
   img <- export_png()
   expect_gt(grey_share(img, 0.5, 0.95), 0.5) # non-members exported in the condition colour
   expect_lt(grey_share(img, 0.02, 0.3), 0.05) # members keep their own colour
   # zoomed (mid tier): the export is the exact redraw, so the condition holds
   set_view(b, pn, 0.2, 0.2, 0.5, 0.5)
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   img <- export_png()
   expect_gt(grey_share(img, 0.5, 0.95), 0.4)
@@ -592,7 +592,7 @@ test_that("gradient bars (display list v2) reach the detail tier", {
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   pn <- w$x$panels[[1]]
   set_view(b, pn, 0.2, 0.4, 0.5, 0.5)
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "detail")
   expect_true(ev(
     "[].every.call(document.querySelectorAll('.vellumwidget-detail [data-key]'), function(n){ var m = /^url\\(#(.+)\\)$/.exec(n.getAttribute('fill') || ''); return !!m && document.getElementById(m[1]).tagName === 'linearGradient'; })"
@@ -643,7 +643,7 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
-    Sys.sleep(0.6)
+    page_wait(b, 0.6)
     expect_identical(
       ev("HTMLWidgets.find('#w1')._test.markTier()"),
       if (dm == 1L) "mid" else "detail"
@@ -693,7 +693,7 @@ test_that("a run spanning a pan-group panel and a root panel is drawn once in th
   b <- open_widget(w)
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   ev("HTMLWidgets.find('#w1')._test.setView({x:40,y:40,w:300,h:200})")
-  Sys.sleep(0.6)
+  page_wait(b, 0.6)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "detail")
   hosts <- ev(
     "Array.from(document.querySelectorAll('use.vellumwidget-detail-run')).map(function(u){return (u.closest('[data-vellum-pan]') ? 'pan' : 'root') + (u.hasAttribute('clip-path') ? '+clip' : '')}).sort().join(',')"
@@ -743,13 +743,13 @@ test_that("a filter hides a flagged mark in the mid and detail tiers and the exp
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
-    Sys.sleep(0.6)
+    page_wait(b, 0.6)
     expect_identical(
       ev("HTMLWidgets.find('#w1')._test.markTier()"),
       if (dm == 1L) "mid" else "detail"
     )
     ev("HTMLWidgets.find('#w1')._call('filter', ['a', 'c'])")
-    Sys.sleep(0.6)
+    page_wait(b, 0.6)
     r <- as.numeric(strsplit(
       ev(
         "(function(){var r=document.querySelector('.vellumwidget-stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
@@ -809,7 +809,7 @@ test_that("a blend-mode run blends with the furniture and marks beneath it", {
     expect_true(ev("HTMLWidgets.find('#w1')._test.runsAttached()"))
     if (dm > 0L) {
       ev("HTMLWidgets.find('#w1')._test.setView({x:96,y:72,w:192,h:144})")
-      Sys.sleep(0.6)
+      page_wait(b, 0.6)
       expect_identical(
         ev("HTMLWidgets.find('#w1')._test.markTier()"),
         if (dm == 1L) "mid" else "detail"
@@ -870,7 +870,7 @@ test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte"
   ))$result$value
   xy <- as.numeric(strsplit(xy, ",")[[1]])
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = xy[1], y = xy[2])
-  Sys.sleep(0.5)
+  page_wait(b, 0.5)
   html <- b$Runtime$evaluate(
     "document.querySelector('.vellumwidget-tip').innerHTML"
   )$result$value
@@ -951,7 +951,7 @@ test_that("a facet panned past its own data shows none of its neighbour's marks"
       v[3] / z,
       v[4] / z
     ))
-    Sys.sleep(0.6)
+    page_wait(b, 0.6)
     expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), tier)
     expect_lt(red_in_a(b), 0.001)
   }
@@ -1016,7 +1016,7 @@ test_that("flagged text keeps its pixel size under axis zoom in the mid and deta
       v[3] / z,
       v[4] / z
     ))
-    Sys.sleep(0.8)
+    page_wait(b, 0.8)
     expect_identical(
       ev("HTMLWidgets.find('#w1')._test.markTier()"),
       if (dm) "detail" else "mid"
@@ -1070,14 +1070,14 @@ test_that("a state on one flagged label leaves the other labels' pixels as they 
     v[3] / 1.5,
     v[4] / 1.5
   ))
-  Sys.sleep(0.8)
+  page_wait(b, 0.8)
   expect_identical(ev("HTMLWidgets.find('#w1')._test.markTier()"), "mid")
   a <- grab()
   ev(sprintf(
     "HTMLWidgets.find('#w1')._call('filter', %s)",
     jsonlite::toJSON(c(df$id, "L2", "L3"))
   ))
-  Sys.sleep(0.8)
+  page_wait(b, 0.8)
   f <- grab()
   # the labels still shown (dark text in the filtered frame) are pixel-identical
   txt <- apply(f, c(1, 2), mean) < 0.6
@@ -1126,7 +1126,7 @@ test_that("WebGL draws a big display list live, and falls back to the canvas", {
       keys <- paste0("['", paste(seq(1, n, by = 3), collapse = "','"), "']")
       ev(sprintf("HTMLWidgets.find('#w1')._call('filter', %s)", keys))
     }
-    Sys.sleep(0.8)
+    page_wait(b, 0.8)
     st <- jsonlite::fromJSON(ev(
       "JSON.stringify(HTMLWidgets.find('#w1')._test.glState())"
     ))
