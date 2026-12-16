@@ -1,8 +1,8 @@
 // Build the test bundle (esbuild.js --test: srcts/ with the test seams),
-// then run every headless JS suite (tests/js/*.test.js), each in its own Node
+// then run every headless JS suite (tests/*.test.js), each in its own Node
 // process (several at once), so no suite sees another's widgets or globals. Prints
 // each suite's output and "ALL PASS" when every suite passes; exits non-zero otherwise.
-// Run with: node tests/js/run.js [suite.test.js ...]
+// Run with: node tests/run.js [suite.test.js ...]
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -61,5 +61,5 @@ async function main() {
   const msg = failed.length === 0 ? "ALL PASS\n" : "FAILED: " + failed.join(", ") + "\n";
   process.stdout.write(msg, () => process.exit(failed.length === 0 ? 0 : 1));
 }
-execFileSync(process.execPath, [path.join(__dirname, "..", "..", "esbuild.js"), "--test"], { stdio: "inherit" });
+execFileSync(process.execPath, [path.join(__dirname, "..", "esbuild.js"), "--test"], { stdio: "inherit" });
 main();

@@ -498,7 +498,7 @@ as_widget <- function(
 # runtime injects it (`holder.innerHTML = x.svg`) -- no interaction index, no
 # raster canvas. Vector-only: an animated SVG is the resolution-independent path.
 # `options$animated` tells the runtime to add its play/pause button and frame
-# scrubber (srcts/features/anim.ts).
+# scrubber (tools/js/srcts/features/anim.ts).
 .animation_widget <- function(
   x,
   width,
@@ -583,7 +583,7 @@ as_widget <- function(
 }
 
 # Height of the animation playback bar's row below the plot, in px: a 26px
-# bar plus its 4px top margin (srcts/css.ts, `.vellumwidget-anim`).
+# bar plus its 4px top margin (tools/js/srcts/css.ts, `.vellumwidget-anim`).
 .ANIM_BAR_PX <- 30
 
 # Normalise a `tooltip_style` list (background/color/fontsize/max_width) into the

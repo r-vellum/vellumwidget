@@ -16,7 +16,8 @@ skip_browser <- function() {
   skip_if(is.null(chrome) || !nzchar(chrome), "Chrome not found")
 }
 
-# The test bundle (`node esbuild.js --test`): the shipped bundle is
+# The test bundle (`node esbuild.js --test`, in the JS project under
+# tools/js): the shipped bundle is
 # minified and has no test seams, which these checks read and drive. Built
 # here, once per session, when the dev dependencies are installed; the
 # checks skip without it, and warn when a bundle they could not rebuild is
@@ -26,8 +27,8 @@ test_bundle <- function() {
   if (!is.null(.test_bundle_built$path)) {
     return(.test_bundle_built$path)
   }
-  root <- testthat::test_path("..", "..")
-  out <- file.path(root, "tests", "js", "bundle", "vellumwidget.test.js")
+  root <- testthat::test_path("..", "..", "tools", "js")
+  out <- file.path(root, "tests", "bundle", "vellumwidget.test.js")
   node <- Sys.which("node")
   if (nzchar(node) && dir.exists(file.path(root, "node_modules", "esbuild"))) {
     log <- suppressWarnings(system2(
@@ -52,8 +53,8 @@ test_bundle <- function() {
     )
     if (length(src) && max(file.mtime(src)) > file.mtime(out)) {
       warning(
-        "tests/js/bundle/vellumwidget.test.js is older than srcts/: ",
-        "rebuild it with `node esbuild.js --test`",
+        "tools/js/tests/bundle/vellumwidget.test.js is older than ",
+        "tools/js/srcts/: rebuild it with `node esbuild.js --test` in tools/js",
         call. = FALSE
       )
     }
@@ -75,9 +76,13 @@ open_widget <- function(w, bundle = c("test", "shipped")) {
     if (is.null(js)) {
       # The browser-tests job must not pass by skipping them all.
       if (identical(Sys.getenv("VELLUMWIDGET_BROWSER_TESTS"), "true")) {
-        stop("no test bundle: run `npm ci && node esbuild.js --test`")
+        stop(
+          "no test bundle: run `npm ci && node esbuild.js --test` in tools/js"
+        )
       }
-      skip("no test bundle (run `npm ci && node esbuild.js --test`)")
+      skip(
+        "no test bundle (run `npm ci && node esbuild.js --test` in tools/js)"
+      )
     }
   }
   dir <- withr::local_tempdir(.local_envir = parent.frame())

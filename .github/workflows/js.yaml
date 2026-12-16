@@ -1,4 +1,4 @@
-# The vellumwidget runtime is TypeScript in `srcts/`, bundled by esbuild into the
+# The vellumwidget runtime is TypeScript in `tools/js/srcts/`, bundled by esbuild into the
 # committed `inst/htmlwidgets/vellumwidget.js` (so the R package installs with no Node).
 # This workflow guards that bundle: it type-checks the source, rebuilds the
 # bundle and fails if the committed copy is stale, and runs the headless
@@ -8,21 +8,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'srcts/**'
+      - 'tools/js/**'
       - 'inst/htmlwidgets/vellumwidget.js'
-      - 'package.json'
-      - 'tsconfig.json'
-      - 'esbuild.js'
-      - 'tests/js/**'
       - '.github/workflows/js.yaml'
   pull_request:
     paths:
-      - 'srcts/**'
+      - 'tools/js/**'
       - 'inst/htmlwidgets/vellumwidget.js'
-      - 'package.json'
-      - 'tsconfig.json'
-      - 'esbuild.js'
-      - 'tests/js/**'
       - '.github/workflows/js.yaml'
   workflow_dispatch:
 
@@ -35,6 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     name: js-runtime
 
+    # The JS project (package.json, srcts/, the suites) lives in tools/js.
+    defaults:
+      run:
+        working-directory: tools/js
+
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +39,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: tools/js/package-lock.json
 
       - name: Install dev dependencies
         run: npm ci
@@ -50,15 +48,15 @@ jobs:
         run: npx tsc --noEmit
 
       # Rebuild the bundle and fail if the committed copy is out of sync with
-      # srcts/ — the committed vellumwidget.js is generated, never hand-edited.
+      # tools/js/srcts/ — the committed vellumwidget.js is generated, never hand-edited.
       - name: Rebuild bundle
         run: node esbuild.js
 
       - name: Verify committed bundle is in sync
         run: |
-          if ! git diff --quiet -- inst/htmlwidgets/vellumwidget.js; then
-            echo "::error::inst/htmlwidgets/vellumwidget.js is stale. Run 'npm run build' and commit the result."
-            git diff -- inst/htmlwidgets/vellumwidget.js
+          if ! git diff --quiet -- ../../inst/htmlwidgets/vellumwidget.js; then
+            echo "::error::inst/htmlwidgets/vellumwidget.js is stale. Run 'npm run build' in tools/js and commit the result."
+            git diff -- ../../inst/htmlwidgets/vellumwidget.js
             exit 1
           fi
 

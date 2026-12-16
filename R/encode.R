@@ -625,7 +625,7 @@
 }
 
 # Where each key's trailing integer starts (`regexpr()`, -1 for none): the
-# runtime reads the same integer (`KEY_INT` in srcts/elements.ts).
+# runtime reads the same integer (`KEY_INT` in tools/js/srcts/elements.ts).
 .key_int_pos <- function(key) {
   regexpr("(0|[1-9][0-9]{0,14})$", key)
 }

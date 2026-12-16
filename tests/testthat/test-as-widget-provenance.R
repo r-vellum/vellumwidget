@@ -1,6 +1,6 @@
 # Click-to-source (vellumplot::inspect_source()): the per-grob source-row payload
 # travels into the widget, keyed by data-vellum-id. The JS runtime reads it on
-# click (see the emitSource hook in srcts/index.ts; browser-validated separately).
+# click (see the emitSource hook in tools/js/srcts/index.ts; browser-validated separately).
 
 skip_if_not_installed("vellumplot")
 skip_if_not(

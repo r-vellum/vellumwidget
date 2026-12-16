@@ -1,5 +1,5 @@
-^node_modules$
-^tests/js/bundle$
+^tools/js/node_modules$
+^tools/js/tests/bundle$
 ^\.github$
 ^_docs$
 ^CLAUDE\.md$
