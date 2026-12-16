@@ -76,7 +76,7 @@ export function axisZoomFeature(
         !!ws.svgEl!.querySelector('[data-vellum-pan="' + cssEscape(p.name) + '"]') &&
         !!ws.svgEl!.querySelector('[data-vellum-panel="' + cssEscape(p.name) + '"]');
     });
-    if (!usable.length) return; // upstream not pannable (older vellum/vellumplot)
+    if (!usable.length) return; // no panel the scene marks pannable
     const usableNames: Record<string, boolean> = {};
     for (let i = 0; i < usable.length; i++) usableNames[usable[i].name] = true;
     const pans = ws.svgEl.querySelectorAll("[data-vellum-pan]");

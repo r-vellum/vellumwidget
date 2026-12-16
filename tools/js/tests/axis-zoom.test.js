@@ -221,10 +221,11 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
     ok(oy.style.display !== "none",
       "the skipped panel's label-less axis group stays" + what);
   }
-  // a scene with no pan group (older upstream) also declines.
+  // a scene with no pan group (no viewport marked pannable, as in a hand-built
+  // vellum scene) also declines.
   const noPanSvg = linSvg.replace('<g data-vellum-pan="panel-1-1">', "").replace("</g></g>", "</g>");
   ok(mountAZ({ axisZoom: true }, noPanSvg).inst._test.axisZoomActive() === false,
-    "axis_zoom: no pannable group (older vellum) falls back to viewBox zoom");
+    "axis_zoom: a scene with no pannable group falls back to viewBox zoom");
   // a void panel (a graph's aspect-locked layout / theme_void: no static axes to
   // re-tick) declines, so plain viewBox zoom stands and no axes are invented.
   const voidSvg = linSvg.replace(/<g data-vellum-panel="axis-[xy][^"]*">.*?<\/g>/g, "");
