@@ -522,7 +522,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       // In case Shiny attached after this bundle first evaluated.
       registerProxyHandler();
       // Proxy calls that reached the page before this widget existed, or
-      // reached its previous render earlier in this Shiny flush. Here,
+      // reached its previous render in this Shiny cycle. Here,
       // inside the svg branch, because they act on the rendered scene (its
       // keys, nodes and view); a payload with no svg leaves them queued for
       // a render that has one.

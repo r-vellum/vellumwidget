@@ -235,7 +235,7 @@ test_that("the shipped minified bundle renders and selects in a browser", {
   ))
 })
 
-test_that("a proxy call in the same Shiny flush as a re-render applies to the new render", {
+test_that("a proxy call in the same Shiny cycle as a re-render applies to the new render", {
   skip_browser()
   d <- data.frame(x = 1:3, y = 1:3, id = c("a", "b", "c"))
   p <- vellumplot::vplot(d) |>
@@ -243,19 +243,21 @@ test_that("a proxy call in the same Shiny flush as a re-render applies to the ne
   b <- open_widget(as_widget(p, elementId = "w1"))
   ev <- function(js) b$Runtime$evaluate(js)$result$value
   # A Shiny-like page: Shiny with its custom-message handlers, the jQuery
-  # shiny:idle event, and the widget's payload to re-render it with.
+  # shiny:busy event, and the widget's payload to re-render it with.
   ev(paste0(
-    "window.__h={}; window.__idle=null; HTMLWidgets.shinyMode=true;",
+    "window.__h={}; window.__busy=null; HTMLWidgets.shinyMode=true;",
     "window.Shiny={setInputValue:function(){},addCustomMessageHandler:function(t,cb){window.__h[t]=cb}};",
-    "window.jQuery=function(t){return {on:function(e,cb){if(t===document&&e==='shiny:idle')window.__idle=cb}}};",
+    "window.jQuery=function(t){return {on:function(e,cb){if(t===document&&e==='shiny:busy')window.__busy=cb}}};",
     "window.__x=JSON.parse(document.querySelector('script[data-for=\"w1\"]').textContent).x;",
     "HTMLWidgets.find('#w1').renderValue(window.__x); 1"
   ))
-  # Each step is one websocket message, handled in its own task: busy, the
-  # observer's vw_select() (written at once), the output's new value
-  # (written at the end of the flush), idle.
+  # Each step is one websocket message, handled in its own task, in the
+  # order a Shiny app sends them: busy, the observer's vw_select() (written
+  # at once), idle, then the output's new value (written after the cycle).
   busy <- function() {
-    ev("document.documentElement.classList.add('shiny-busy'); 1")
+    ev(
+      "document.documentElement.classList.add('shiny-busy'); window.__busy(); 1"
+    )
   }
   call <- function(key) {
     ev(sprintf(
@@ -263,29 +265,27 @@ test_that("a proxy call in the same Shiny flush as a re-render applies to the ne
       key
     ))
   }
+  idle <- function() {
+    ev("document.documentElement.classList.remove('shiny-busy'); 1")
+  }
   rerender <- function() {
     ev("HTMLWidgets.find('#w1').renderValue(window.__x); 1")
-  }
-  idle <- function() {
-    ev(
-      "document.documentElement.classList.remove('shiny-busy'); window.__idle(); 1"
-    )
   }
   selected <- function() {
     ev("HTMLWidgets.find('#w1')._test.selectedKeys().join(',')")
   }
-  expect_identical(ev("typeof window.__idle"), "function")
+  expect_identical(ev("typeof window.__busy"), "function")
   busy()
   call("b")
-  rerender()
   idle()
+  rerender()
   expect_identical(selected(), "b")
   expect_true(ev(
     "document.querySelector('#w1 [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
   ))
-  # a later flush's re-render starts with nothing selected
+  # a later cycle's re-render starts with nothing selected
   busy()
-  rerender()
   idle()
+  rerender()
   expect_identical(selected(), "")
 })

@@ -12,20 +12,15 @@ import type { ProxyMessage, WidgetInstance } from "./types";
 const PENDING_MAX = 100;
 const pendingCalls: Record<string, ProxyMessage[]> = {};
 
-// Calls a rendered widget took while Shiny was busy, per output id. For
-// the same reason, a call from an observer in the flush that also
-// re-renders its output reaches the old render, which the new one then
-// replaces: the new render applies these again. Shiny going idle ends the
-// flush and empties them.
-const flushCalls: Record<string, ProxyMessage[]> = {};
-
-// Whether Shiny is in a flush: it marks the page `shiny-busy` from its
-// "busy" message to its "idle" one, which come before and after the flush's
-// custom messages and output values.
-function shinyBusy(): boolean {
-  return typeof document !== "undefined" && !!document.documentElement &&
-    document.documentElement.classList.contains("shiny-busy");
-}
+// Calls a rendered widget took in the current Shiny cycle, per output id.
+// A call from an observer in the cycle that also re-renders its output
+// reaches the old render first: the server writes custom messages at once,
+// and output values only once the cycle is done, after its "idle" message.
+// The new render applies these again. The next cycle's "busy" message
+// empties them, so a re-render in a later cycle does not repeat them. They
+// are kept only once that message is watched (see registerProxyHandler()).
+const cycleCalls: Record<string, ProxyMessage[]> = {};
+let cycleWatched = false;
 
 function enqueue(into: Record<string, ProxyMessage[]>, msg: ProxyMessage): void {
   const q = into[msg.id] || (into[msg.id] = []);
@@ -44,7 +39,7 @@ export function dispatchProxyCall(
   const inst = findInstance(msg.id);
   if (inst && typeof inst._call === "function") {
     inst._call(msg.method, msg.args);
-    if (shinyBusy()) enqueue(flushCalls, msg);
+    if (cycleWatched) enqueue(cycleCalls, msg);
     return;
   }
   enqueue(pendingCalls, msg);
@@ -52,17 +47,17 @@ export function dispatchProxyCall(
 
 // The calls output `id`'s render applies, oldest first, removed from the
 // queues: those sent before the widget existed, and those its previous
-// render took earlier in this flush.
+// render took in this Shiny cycle.
 export function takePendingCalls(id: string): ProxyMessage[] {
-  const q = (pendingCalls[id] || []).concat(shinyBusy() ? flushCalls[id] || [] : []);
+  const q = (pendingCalls[id] || []).concat(cycleCalls[id] || []);
   delete pendingCalls[id];
-  delete flushCalls[id];
+  delete cycleCalls[id];
   return q;
 }
 
-// Shiny went idle: the flush is over.
-function endFlush(): void {
-  for (const id in flushCalls) delete flushCalls[id];
+// Shiny is busy again: a new cycle starts.
+function startCycle(): void {
+  for (const id in cycleCalls) delete cycleCalls[id];
 }
 
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older
@@ -124,9 +119,13 @@ export function registerProxyHandler(): void {
   sh.addCustomMessageHandler("vellumwidget-calls", function (msg: ProxyMessage) {
     dispatchProxyCall(msg, findWidgetById);
   });
-  // Shiny announces idle as a jQuery event, which it always loads.
+  // Shiny announces a new cycle as a jQuery event (it always loads jQuery).
+  // Without it no cycle can be told apart, so no call is kept.
   const jq = (window as unknown as {
     jQuery?: (el: Document) => { on: (ev: string, cb: () => void) => void };
   }).jQuery;
-  if (jq) jq(document).on("shiny:idle", endFlush);
+  if (jq) {
+    jq(document).on("shiny:busy", startCycle);
+    cycleWatched = true;
+  }
 }

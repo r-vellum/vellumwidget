@@ -177,7 +177,7 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finis
     setInputValue: () => {},
     addCustomMessageHandler: (t, cb) => { handlers[t] = cb; }
   };
-  // Shiny's jQuery, as far as the document's shiny:idle event
+  // Shiny's jQuery, as far as the document's shiny:busy event
   const jqEvents = {};
   window.jQuery = (target) => ({ on: (ev, cb) => { if (target === document) jqEvents[ev] = cb; } });
   HTMLWidgets.shinyMode = true;
@@ -197,38 +197,42 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finis
   handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["y"] });
   ok(eH.querySelector('[data-key="y"]').classList.contains("vellumwidget-selected"),
     "proxy: a 'vellumwidget-calls' message drives the resolved widget");
-  ok(typeof jqEvents["shiny:idle"] === "function", "proxy: the end of a Shiny flush is watched");
+  ok(typeof jqEvents["shiny:busy"] === "function", "proxy: the start of a Shiny cycle is watched");
 
-  // One Shiny flush: busy, an observer's vw_select() (a custom message,
-  // written at once), the output's new value (written at the end), idle.
+  // One Shiny cycle as a real app sends it: busy, an observer's vw_select()
+  // (a custom message, written at once), idle, then the output's new value
+  // (written once the cycle is done).
   const payloadH = {
     svg: svg2paths,
     elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }, { key: "y", x0: 40, y0: 1, x1: 49, y1: 10 }],
     options: { select: true, selectMode: "multiple" }
   };
   const selH = (k) => eH.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
-  const busy = () => document.documentElement.classList.add("shiny-busy");
-  const idle = () => { document.documentElement.classList.remove("shiny-busy"); if (jqEvents["shiny:idle"]) jqEvents["shiny:idle"](); };
+  const busy = () => { document.documentElement.classList.add("shiny-busy"); if (jqEvents["shiny:busy"]) jqEvents["shiny:busy"](); };
+  const idle = () => document.documentElement.classList.remove("shiny-busy");
   busy();
   handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["x"] });
   handlers["vellumwidget-calls"]({ id: "plotH", method: "filter", args: ["x"] });
-  iH.renderValue(payloadH);
   idle();
-  ok(selH("x") && !selH("y"), "proxy: a call in the same Shiny flush as a re-render applies to the new render");
+  iH.renderValue(payloadH);
+  ok(selH("x") && !selH("y"), "proxy: a call in the same Shiny cycle as a re-render applies to the new render");
   ok(eH.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtered"),
-    "proxy: every call of that flush applies to the new render, in the order sent");
-  // the next flush re-renders without a call: the old calls stay applied once
+    "proxy: every call of that cycle applies to the new render, in the order sent");
+  // the next cycle re-renders without a call: the old calls are not repeated
   busy();
-  iH.renderValue(payloadH);
   idle();
+  iH.renderValue(payloadH);
   ok(!selH("x") && !eH.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtered"),
-    "proxy: a re-render in a later flush does not repeat an earlier flush's calls");
-  // a call outside a flush (no re-render can follow it) is not kept
-  handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["y"] });
+    "proxy: a re-render in a later cycle does not repeat an earlier cycle's calls");
+  // a cycle whose call re-renders nothing: the next cycle's re-render does not repeat it
   busy();
-  iH.renderValue(payloadH);
+  handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["y"] });
   idle();
-  ok(!selH("y"), "proxy: a call sent while Shiny is idle is not applied again by a later re-render");
+  ok(selH("y"), "proxy: a call with no re-render applies at once");
+  busy();
+  idle();
+  iH.renderValue(payloadH);
+  ok(!selH("y"), "proxy: a call is not applied again by a re-render in a later cycle");
 
   // a second widget rendering under Shiny does not register the handler again
   let registered = 0;
