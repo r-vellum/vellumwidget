@@ -12,6 +12,22 @@ import type { ProxyMessage, WidgetInstance } from "./types";
 const PENDING_MAX = 100;
 const pendingCalls: Record<string, ProxyMessage[]> = {};
 
+// Calls a rendered widget took in the current Shiny cycle, per output id.
+// A call from an observer in the cycle that also re-renders its output
+// reaches the old render first: the server writes custom messages at once,
+// and output values only once the cycle is done, after its "idle" message.
+// The new render applies these again. The next cycle's "busy" message
+// empties them, so a re-render in a later cycle does not repeat them. They
+// are kept only once that message is watched (see registerProxyHandler()).
+const cycleCalls: Record<string, ProxyMessage[]> = {};
+let cycleWatched = false;
+
+function enqueue(into: Record<string, ProxyMessage[]>, msg: ProxyMessage): void {
+  const q = into[msg.id] || (into[msg.id] = []);
+  if (q.length >= PENDING_MAX) q.shift();
+  q.push(msg);
+}
+
 // Route a server->client proxy message to its target widget instance, or hold
 // it until that widget renders. Split out (and given an injectable resolver)
 // so it is unit-testable without a live Shiny.
@@ -21,18 +37,27 @@ export function dispatchProxyCall(
 ): void {
   if (!msg || msg.id == null) return;
   const inst = findInstance(msg.id);
-  if (inst && typeof inst._call === "function") { inst._call(msg.method, msg.args); return; }
-  const q = pendingCalls[msg.id] || (pendingCalls[msg.id] = []);
-  if (q.length >= PENDING_MAX) q.shift();
-  q.push(msg);
+  if (inst && typeof inst._call === "function") {
+    inst._call(msg.method, msg.args);
+    if (cycleWatched) enqueue(cycleCalls, msg);
+    return;
+  }
+  enqueue(pendingCalls, msg);
 }
 
-// The calls waiting for output `id`, removed from the queue.
+// The calls output `id`'s render applies, oldest first, removed from the
+// queues: those sent before the widget existed, and those its previous
+// render took in this Shiny cycle.
 export function takePendingCalls(id: string): ProxyMessage[] {
-  const q = pendingCalls[id];
-  if (!q) return [];
+  const q = (pendingCalls[id] || []).concat(cycleCalls[id] || []);
   delete pendingCalls[id];
+  delete cycleCalls[id];
   return q;
+}
+
+// Shiny is busy again: a new cycle starts.
+function startCycle(): void {
+  for (const id in cycleCalls) delete cycleCalls[id];
 }
 
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older
@@ -94,4 +119,13 @@ export function registerProxyHandler(): void {
   sh.addCustomMessageHandler("vellumwidget-calls", function (msg: ProxyMessage) {
     dispatchProxyCall(msg, findWidgetById);
   });
+  // Shiny announces a new cycle as a jQuery event (it always loads jQuery).
+  // Without it no cycle can be told apart, so no call is kept.
+  const jq = (window as unknown as {
+    jQuery?: (el: Document) => { on: (ev: string, cb: () => void) => void };
+  }).jQuery;
+  if (jq) {
+    jq(document).on("shiny:busy", startCycle);
+    cycleWatched = true;
+  }
 }
