@@ -26,3 +26,11 @@ Useful links:
 Authors:
 
 - David Schoch <david.schoch@cynkra.com>
+
+Other contributors:
+
+- Mapbox (earcut library, bundled in inst/htmlwidgets) \[copyright
+  holder\]
+
+- Volodymyr Agafonkin (flatbush and flatqueue libraries, bundled in
+  inst/htmlwidgets) \[copyright holder\]

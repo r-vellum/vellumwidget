@@ -1,4 +1,4 @@
-// Generated from srcts/index.ts by esbuild (minified) -- do not edit by hand.
+// Generated from tools/js/srcts/index.ts by esbuild (minified) -- do not edit by hand.
 "use strict";(()=>{var Lr="vellumwidget-style",Yi=`
 .vellumwidget-root { position: relative; display: inline-block; max-width: 100%; }
 /* The svg scales to the width (max-width + height: auto), so a root narrower
