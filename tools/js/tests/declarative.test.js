@@ -182,8 +182,8 @@ const { ok, window, document, T, mount, finish } = require("./harness");
 // ===================== one element per point, or a fill + stroke twin =====================
 // vellum draws a keyed point with a solid fill and an undashed solid stroke as
 // ONE element carrying both paints; a dashed stroke, a gradient or pattern
-// fill, or a non-uniform scale keeps a fill element followed by a fill="none"
-// stroke twin with the same data-key. The widget must behave
+// fill or stroke, a stroke drawn as an outline, or a non-uniform scale keeps a
+// fill element followed by a fill="none" stroke twin with the same data-key. The widget must behave
 // the same on both: rings fully visible (paint-order: normal), every node of
 // the key selected/hovered, and a condition recolouring only the paints a
 // node actually uses.

@@ -121,7 +121,8 @@ export const VELLUMWIDGET_CSS = `
    The rings use paint-order: normal (stroke over fill), so the whole ring shows
    whether a keyed mark is one element carrying both fill and stroke (a solid
    fill and an undashed solid stroke) or a fill followed by a fill="none"
-   stroke twin (a dashed stroke, a gradient or pattern, a non-uniform scale).
+   stroke twin (a dashed stroke, a gradient or pattern fill or stroke, a
+   stroke drawn as an outline, a non-uniform scale).
    Painting the stroke under the fill, a single element's fill would hide the inner
    half of the ring. */
 .vellumwidget-hc-all [data-key].vellumwidget-hl, [data-key].vellumwidget-hc.vellumwidget-hl {

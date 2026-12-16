@@ -91,7 +91,8 @@ export function declarativeFeature(
   // colour recolours the paints the node actually uses: fill and stroke of a
   // point drawn as one element, or the fill of the fill element and the stroke
   // of its fill="none" stroke twin (which vellum draws for a dashed stroke, a
-  // gradient or pattern, or a non-uniform scale) -- never the twin's fill:none.
+  // gradient or pattern fill or stroke, a stroke drawn as an outline, or a
+  // non-uniform scale) -- never the twin's fill:none.
   // The theme dim is the theme-dim class; an alpha condition's if_false is
   // that class at its own opacity (the class reads --vellumwidget-dim-opacity,
   // set on the node; the export reads it back the same way); an if_false the
