@@ -11,4 +11,5 @@
 ^LICENSE\.md$
 ^vellumwidget\.Rproj$
 ^\.Rproj\.user$
+^\.git$
 ^[.]?air[.]toml$
