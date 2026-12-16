@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { ok, window, svg2paths, finish } = require("./harness");
 
-const SHIPPED = path.join(__dirname, "..", "..", "inst", "htmlwidgets", "vellumwidget.js");
+const SHIPPED = path.join(__dirname, "..", "..", "..", "inst", "htmlwidgets", "vellumwidget.js");
 const code = fs.readFileSync(SHIPPED, "utf8");
 
 const testCode = fs.readFileSync(path.join(__dirname, "bundle", "vellumwidget.test.js"), "utf8");

@@ -63,8 +63,8 @@ test_that("the animated SVG has the frame structure the playback controls read",
     vellumplot::transition_states(t) |>
     vellumplot::animate(nframes = 6)
   svg <- as_widget(a)$x$svg
-  # srcts/features/anim.ts finds the frames by their `<prefix>-vf` class, the
-  # still frame by `<prefix>-vs`, each frame's offset by its inline
+  # tools/js/srcts/features/anim.ts finds the frames by their `<prefix>-vf`
+  # class, the still frame by `<prefix>-vs`, each frame's offset by its inline
   # animation-delay, and the loop length from the frame rule's animation.
   prefix <- regmatches(
     svg,

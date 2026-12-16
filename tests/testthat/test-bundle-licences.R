@@ -2,7 +2,7 @@
 # their copyright notices to ship with it.
 test_that("every bundled npm package is credited in inst/COPYRIGHTS", {
   skip_if_not_installed("jsonlite")
-  lock <- testthat::test_path("..", "..", "package-lock.json")
+  lock <- testthat::test_path("..", "..", "tools", "js", "package-lock.json")
   skip_if_not(file.exists(lock), "package-lock.json not found (built package)")
   pkgs <- jsonlite::read_json(lock)$packages
   bundled <- names(pkgs)[vapply(

@@ -4,7 +4,7 @@
 // they all use (mounting a widget, firing events, a crosstalk stand-in).
 // Each *.test.js file requires this once, runs its checks, then calls
 // finish(), which prints "ALL PASS" or the failure count and sets the exit
-// code. Run every suite with: node tests/js/run.js
+// code. Run every suite with: node tests/run.js (from tools/js)
 "use strict";
 const fs = require("fs");
 const path = require("path");

@@ -263,13 +263,15 @@ Suggests (for the examples/tests).
 
 ## Development
 
-The JS runtime is TypeScript in `srcts/`, bundled by esbuild into the committed
-`inst/htmlwidgets/vellumwidget.js` (so the R package installs with no Node):
+The JS runtime is TypeScript in `tools/js/srcts/`, bundled by esbuild into the
+committed `inst/htmlwidgets/vellumwidget.js` (so the R package installs with no
+Node). The JS project lives in `tools/js/`:
 
 ```sh
+cd tools/js
 npm install            # esbuild + typescript (+ jsdom for tests)
 npm run build          # srcts/index.ts -> inst/htmlwidgets/vellumwidget.js
-npm test               # headless DOM suites (tests/js/*.test.js)
+npm test               # headless DOM suites (tests/*.test.js)
 ```
 
 ## The vellum ecosystem

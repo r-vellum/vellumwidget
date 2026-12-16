@@ -2,12 +2,14 @@
 
 ## Build and test
 
-The runtime is TypeScript in `srcts/`, bundled into the committed
-`inst/htmlwidgets/vellumwidget.js` with `npm run build` (`node esbuild.js`).
+The runtime is TypeScript in `tools/js/srcts/`, bundled into the committed
+`inst/htmlwidgets/vellumwidget.js` with `npm run build` (`node esbuild.js`),
+run in `tools/js/`.
 Commit the rebuilt bundle with every source change: the `js-runtime` CI job
 rebuilds it and fails when the committed copy is stale. Before a PR, run
 
-- `npx tsc --noEmit` and `npm test` (the jsdom suites in `tests/js/`), and
+- `npx tsc --noEmit` and `npm test` in `tools/js/` (the jsdom suites in
+  `tools/js/tests/`), and
 - `devtools::test()` for the R side.
 
 ## A PR that needs an unmerged vellum or vellumplot change

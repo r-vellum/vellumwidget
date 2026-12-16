@@ -6,11 +6,12 @@
 // Two bundles:
 // - inst/htmlwidgets/vellumwidget.js, the one the package ships: minified,
 //   with the test seams (`__VW_TEST__`) compiled out. Every self-contained
-//   HTML page embeds it, base64-encoded. Its source is srcts/, which ships
-//   with the package.
-// - tests/js/bundle/vellumwidget.test.js, for the headless and browser
+//   HTML page embeds it, base64-encoded. Its source is srcts/: this JS
+//   project lives in tools/js/, which ships with the package but is not
+//   installed.
+// - tests/bundle/vellumwidget.test.js, for the headless and browser
 //   suites: readable, with the test seams. Not committed; `node esbuild.js`
-//   and the test runner (tests/js/run.js) build it.
+//   and the test runner (tests/run.js) build it.
 //
 // `node esbuild.js` builds both, `--test` only the test bundle, `--watch`
 // rebuilds both on change.
@@ -31,16 +32,16 @@ const common = {
 };
 
 const shipped = Object.assign({}, common, {
-  outfile: path.join(__dirname, "inst", "htmlwidgets", "vellumwidget.js"),
+  outfile: path.join(__dirname, "..", "..", "inst", "htmlwidgets", "vellumwidget.js"),
   minify: true,
   define: { __VW_TEST__: "false" },
-  banner: { js: "// Generated from srcts/index.ts by esbuild (minified) -- do not edit by hand." }
+  banner: { js: "// Generated from tools/js/srcts/index.ts by esbuild (minified) -- do not edit by hand." }
 });
 
 const test = Object.assign({}, common, {
-  outfile: path.join(__dirname, "tests", "js", "bundle", "vellumwidget.test.js"),
+  outfile: path.join(__dirname, "tests", "bundle", "vellumwidget.test.js"),
   define: { __VW_TEST__: "true" },
-  banner: { js: "// Test build of srcts/index.ts (esbuild.js --test), with the test seams." }
+  banner: { js: "// Test build of tools/js/srcts/index.ts (esbuild.js --test), with the test seams." }
 });
 
 const builds = testOnly ? [test] : [shipped, test];

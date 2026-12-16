@@ -199,6 +199,11 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
 
 ## Build and test
 
+- The JS project lives in `tools/js/` (R CMD check does not flag `tools/`, and
+  it is not installed): `package.json`, `esbuild.js`, `tsconfig.json`, the
+  source in `srcts/` and the suites in `tests/`. Run `npm` and `node` there;
+  the `srcts/` and `tests/` paths below are relative to it, except
+  `tests/testthat/`.
 - The runtime is TypeScript in `srcts/`. `srcts/index.ts` is the entry point
   (registers the widget). Pure helpers live in sibling modules (`geometry`,
   `spatial`, `scales`, `viewbox`, `ticks`, `css`, `tooltip`, `dom`, `linking`,
@@ -217,17 +222,17 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
   (`npm run build`) into `inst/htmlwidgets/vellumwidget.js`, minified, with
   the test seams (`_test`, `window.__vellumwidgetTest`, behind
   `if (__VW_TEST__)`) compiled out, and into the uncommitted test bundle
-  `tests/js/bundle/vellumwidget.test.js`, readable and with the seams. The
-  jsdom suites (`tests/js/run.js` builds it first) and the browser suites
+  `tests/bundle/vellumwidget.test.js`, readable and with the seams. The
+  jsdom suites (`tests/run.js` builds it first) and the browser suites
   (`open_widget()` swaps it into each page) run against the test bundle;
-  `tests/js/shipped.test.js` checks the shipped one. `srcts/`, `esbuild.js`
-  and the npm manifests ship in the package tarball as the minified
+  `tests/shipped.test.js` checks the shipped one. `tools/js/` ships in the
+  package tarball (less `node_modules` and the test bundle) as the minified
   bundle's source.
 - **Always commit the rebuilt bundle with the source change.** The `js-runtime`
   CI job rebuilds it and fails if the committed copy is stale. It also runs
   `npx tsc --noEmit` and the jsdom suites (`npm test`, which runs
-  `tests/js/run.js`).
-- In a git worktree, **copy** `node_modules` from the main checkout
+  `tests/run.js`).
+- In a git worktree, **copy** `tools/js/node_modules` from the main checkout
   (`cp -R`); never symlink it.
 - R-CMD-check installs vellum and vellumplot from their `main`. A PR that
   needs an unmerged vellum branch names it with a `vellum-ref: <branch>` line
@@ -243,17 +248,17 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
 - `tests/testthat/test-<file>.R` tests `R/<file>.R`; a file past ~1,500 lines
   splits as `test-<file>-<topic>.R` (e.g. `test-as-widget-raster.R`). The
   browser suite is `test-browser-<topic>.R`. JS suites are
-  `tests/js/<module>.test.js`, one per `srcts/` module or feature, run by
-  `npm test`.
+  `tools/js/tests/<module>.test.js`, one per `srcts/` module or feature, run
+  by `npm test`.
 - Name every `test_that()` / `ok()` and write every comment after the behaviour
   it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, ...);
   a GitHub issue link (`#123`) may stay where it explains why a test exists.
 - Shared R setup lives in `tests/testthat/helper-*.R`; shared JS setup
   (jsdom, the bundle, `mount()`, `fireOn()`, the crosstalk stand-in) in
-  `tests/js/harness.js`. Don't redefine a helper locally.
+  `tools/js/tests/harness.js`. Don't redefine a helper locally.
 - Renaming a test file or description renames its `_snaps/` file or entry;
   move snapshots with their tests and keep their content unchanged.
-- Source comments in `R/` and `srcts/` explain why; they cite no tracker ids,
+- Source comments in `R/` and `tools/js/srcts/` explain why; they cite no tracker ids,
   sprints or review rounds (those belong in PR bodies).
 
 ## Commit messages and PR titles (NEWS.md via fledge)

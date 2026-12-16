@@ -93,9 +93,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: tools/js/package-lock.json
 
       - name: Install the JS dev dependencies
         run: npm ci
+        working-directory: tools/js
 
       - name: Browser tests
         run: |

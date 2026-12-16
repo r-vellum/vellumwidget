@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
-    "test": "node tests/js/run.js"
+    "test": "node tests/run.js"
   },
   "devDependencies": {
     "esbuild": "^0.23.0",
