@@ -4,7 +4,7 @@
 import { SVGNS, TIP_MULTI_CAP } from "./constants";
 import { isTiplessLabel, shownKey } from "../dom";
 import { hasBbox } from "../geometry";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { sanitizeTip } from "../tooltip";
 
 export function hoverFeature(
@@ -14,7 +14,7 @@ export function hoverFeature(
   "showHighlightOverlay" | "hideHighlightOverlay" | "clearCrosshair" | "drawCrosshair"
   | "showTip" | "showTipMulti" | "hideTip" | "moveTip" | "clearHover" | "azOverlayWrap"
   | "refreshHighlightOverlay"
-> {
+> & FeatureHooks {
   // --- large-scene hover dim (overlay, O(hovered)) ---
   function dimOpacityVal(): string {
     const d = ws.opts.style && ws.opts.style.dimOpacity;
@@ -292,5 +292,11 @@ export function hoverFeature(
     }
   }
 
-  return { showHighlightOverlay, hideHighlightOverlay, clearCrosshair, drawCrosshair, showTip, showTipMulti, hideTip, moveTip, clearHover, azOverlayWrap, refreshHighlightOverlay };
+  // A hover and its tooltip belong to the scene being replaced.
+  function reset(): void {
+    clearHover();
+    hideTip();
+  }
+
+  return { showHighlightOverlay, hideHighlightOverlay, clearCrosshair, drawCrosshair, showTip, showTipMulti, hideTip, moveTip, clearHover, azOverlayWrap, refreshHighlightOverlay, reset, teardown: hideTip };
 }

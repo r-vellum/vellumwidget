@@ -21,11 +21,11 @@
 
 import type { DisplayList } from "../dlist";
 import { raisedOrder } from "../raise";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
 const SEG_END = "vw-seg-end";
 
-export function raiseFeature(ws: WidgetState): Pick<WidgetFns, "raiseSelected" | "raiseOrder"> {
+export function raiseFeature(ws: WidgetState): Pick<WidgetFns, "raiseSelected" | "raiseOrder"> & FeatureHooks {
   // The nodes raised now, in the order they were moved, with their placeholders.
   let raised: { node: Node; home: Comment }[] = [];
   // Parents whose segment ends are marked.
@@ -168,5 +168,10 @@ export function raiseFeature(ws: WidgetState): Pick<WidgetFns, "raiseSelected" |
     return cacheOrd;
   }
 
-  return { raiseSelected, raiseOrder };
+  // The raised nodes and their placeholders are in the scene being replaced.
+  function reset(): void {
+    raised = [];
+  }
+
+  return { raiseSelected, raiseOrder, reset };
 }

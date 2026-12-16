@@ -5,7 +5,7 @@ import { isAutoKey, isTiplessLabel, keyOf, shownKey } from "../dom";
 import { asColumn } from "../elements";
 import { applyAffine6, hasBbox, parseTransformList } from "../geometry";
 import { canInvert, GLYPH_MARKS, nativeToData } from "../scales";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { detectTimeFormat, fmtTick, strftimeUTC } from "../ticks";
 import { stripTags } from "../tooltip";
 import type { AxisScale } from "../types";
@@ -24,7 +24,7 @@ export function a11yFeature(
 ): Pick<
   WidgetFns,
   "a11yLabel" | "announce" | "focusRoving" | "markFocused" | "setupA11y"
-> {
+> & FeatureHooks {
   // --- accessibility (screen reader + keyboard traversal) ---
   // A stable, plain-text label for a mark: its tooltip (tags stripped) or key.
   // A label keyed only by vellumplot's made-up key reads its own text instead:
@@ -479,5 +479,10 @@ export function a11yFeature(
     } else buildDataTable();
   }
 
-  return { a11yLabel, announce, focusRoving, markFocused, setupA11y };
+  // The hidden data table describes the scene being replaced.
+  function reset(): void {
+    if (ws.tableEl) ws.tableEl.remove();
+  }
+
+  return { a11yLabel, announce, focusRoving, markFocused, setupA11y, reset };
 }

@@ -5,12 +5,13 @@ import { asColumn, normalizeElements, normalizePanelRects, normalizePanels } fro
 import { attachRuns, decodeDisplayList, fillBboxes } from "../dlist";
 import { isScalesBound } from "./bindScales";
 import { runSvgsOf } from "./runStyle";
-import { DEFAULT_MAX_ZOOM, DIM_OVERLAY_MIN, SVGNS } from "./constants";
+import { DIM_OVERLAY_MIN, SVGNS } from "./constants";
 import { cssEscape } from "../css";
 import { isDarkBg, sceneBackgrounds } from "../ink";
 import { watchRemoval } from "../linking";
 import { registerProxyHandler, takePendingCalls } from "../shiny";
-import type { WidgetFns, WidgetState } from "../state";
+import { createRenderState, optionsFrom } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import type { FlaggedLayer, MarksLayer, Payload } from "../types";
 import { fmtViewBox, parseViewBox } from "../viewbox";
 
@@ -19,7 +20,7 @@ let marksSeq = 0;
 let aboveSeq = 0;
 let clipSeq = 0;
 
-export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | "resize" | "panelClip" | "watchRemoval"> {
+export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | "resize" | "panelClip" | "watchRemoval"> & FeatureHooks {
   // The clip-path value that confines a copy of a whole-scene image in panel
   // `name`'s pan group to that panel's own area. The pan group is
   // transformed by the panel's T, and a userSpaceOnUse clip on an element
@@ -267,19 +268,14 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
   }
 
   // The widget's element left the page (a Shiny re-render, renderUI, a closed
-  // tab): give back what outlives it. Browsers cap live WebGL contexts at
-  // about 16 per page, so each removed widget must return its own; the bus
-  // and crosstalk would keep calling it; pending timers and the animation
-  // loop would keep running. A later render of the same element sets all of
-  // it up again.
+  // tab): the features give back what outlives it (their teardown() hooks).
+  // Browsers cap live WebGL contexts at about 16 per page, so each removed
+  // widget must return its own; the bus and crosstalk would keep calling it;
+  // pending timers and the animation loop would keep running. A later render
+  // of the same element sets all of it up again.
   function teardown(): void {
     ws.unwatchRemoval = null;
-    ws.fx.releaseGL();
-    ws.fx.cancelTier();
-    ws.fx.teardownLinking();
-    ws.fx.hideTip();
-    ws.fx.cancelLegendClick();
-    ws.fx.animPlay(false);
+    ws.life.teardown();
   }
 
   // Watch for the element leaving the page, unless already watched. Armed by
@@ -293,28 +289,18 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     // Every widget, linked or not, frees its resources once its element
     // leaves the page.
     watchForRemoval();
-    // A context lost under the previous render may be back, or a new one
-    // may be had: let this render try WebGL again.
-    ws.fx.reviveGL();
-    // A hover and an open source popover belong to the scene being replaced:
-    // end them against the old state, before it is rebuilt below.
-    ws.fx.clearHover();
-    ws.fx.hideTip();
-    if (ws.sourcePopover) { ws.sourcePopover.remove(); ws.sourcePopover = null; }
+    // The features end what belongs to the scene being replaced (a hover, a
+    // gesture, their overlays and pending timers) against the old state.
+    ws.life.reset();
     // The new scene starts at its full view with nothing bound, so a zoom the
     // server holds from the old one is stale. A report during this render
     // (one that starts zoomed) replaces it.
     ws.fx.shinyInput("zoom", null);
-    // The old scene's brush is gone with its intervals (reset below); a first
-    // render has none to clear.
+    // The old scene's brush is gone with its intervals; a first render has
+    // none to clear.
     if (ws.svgEl) ws.fx.shinyInput("brush", null, { priority: "event" });
-    ws.opts = Object.assign(
-      // Interactive-by-default: hover/select/brush/lasso/zoom and axis-aware
-      // zoom are on unless the payload overrides them. (as_widget() does not
-      // expose these as flags; the defaults live here.)
-      { tooltip: true, hover: true, select: true, brush: true, lasso: true, zoom: true, toolbar: true, nearest: true, a11y: true, selectMode: "multiple", hoverMode: "closest", crosshair: false, navigator: false, axisZoom: true, zoomMarks: "fixed", maxZoom: DEFAULT_MAX_ZOOM },
-      x.options || {}
-    );
+    // Then the render state starts over.
+    Object.assign(ws, createRenderState(optionsFrom(x.options)));
     // An animated SVG has no interaction index, so wheel/pinch zoom, pan and the
     // brush/lasso drags only magnify or box a moving picture, and with no toolbar
     // there would be no way back. They are off; the page scrolls over it.
@@ -331,17 +317,12 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.dl = x.options && x.options.raster && x.displayList
       ? decodeDisplayList(x.displayList, ws.elements.map((e) => e.key))
       : null;
-    ws.runSvg = null;
     if (ws.dl) fillBboxes(ws.elements, ws.dl);
     ws.panels = normalizePanels(x.panels);
     ws.panelRects = normalizePanelRects(x.panelRects);
     ws.colorbar = x.colorbar || null;
     ws.interactions = x.interactions || null;
     ws.provenance = x.provenance || null;
-    ws.condTagElems = {};
-    ws.condTagVals = {};
-    ws.filtSelElems = {};
-    ws.joinOf = {};
     // A composition (hconcat(), vconcat(), wrap_plots()): its panels name
     // their cell. Only there does a mark's `join` stand for its data_id
     // outside the widget; a lone plot's joins (facet keys, graph
@@ -351,42 +332,6 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     // the inputs carry element keys.
     ws.composition = ws.panels.some((p) => p.cell != null);
     ws.cellComposition = ws.panels.some((p) => p.cell != null && p.cell.lastIndexOf("cell-", 0) === 0);
-    ws.byJoin = {};
-    ws.dataIds = {};
-    ws.linkedMsg = null;
-    ws.rowOwners = {};
-    ws.rowKeysOf = {};
-    ws.rowJoinsOf = {};
-    ws.lastHoverKeys = [];
-    ws.hoverSig = "";
-    ws.calib = null;
-    ws.meta = {};
-    ws.groups = {};
-    ws.incidentEdges = {};
-    ws.neighbourNodes = {};
-    ws.edgeEndpoints = {};
-    ws.neighbourExpand = null;
-    ws.legendIndex = {};
-    ws.legendSwatch = {};
-    ws.fx.cancelLegendClick(); // a pending swatch toggle belongs to the old render
-    ws.legendBeforeClick = null;
-    ws.legendOff = {};
-    ws.hiddenKeySet = {};
-    ws.filteredKeySet = {};
-    ws.emptySwatchSet = {};
-    ws.selected = {};
-    ws.lastBrush = null;
-    ws.intervals = {};
-    // bind_scale() domains follow the intervals; with those gone, so are
-    // they. Nothing else unbinds a panel on a re-render.
-    ws.scaleBinds = {};
-    ws.scaleBoundBy = {};
-    ws.intervalEl = null;
-    ws.intervalExtra = [];
-    ws.intervalParts = null;
-    ws.intervalBand = null;
-    ws.mode = "brush";
-    ws.group = ws.opts.group || null;
     for (let i = 0; i < ws.elements.length; i++) {
       const e = ws.elements[i];
       ws.meta[e.key] = e;
@@ -490,15 +435,12 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       });
       ws.tip.addEventListener("pointerleave", function () { ws.fx.hideTip(); });
     }
-    if (ws.aboveEl) { ws.aboveEl.remove(); ws.aboveEl = null; }
     ws.holder.innerHTML = x.svg;
-    ws.markTier = "overview"; ws.detailGroups = []; ws.detailKeys = []; // the new svg has no detail nodes
     ws.svgEl = ws.holder.querySelector("svg");
     // Raster mode always ships its marks as their own layer.
     ws.marksLayer = ws.svgEl && x.options && x.options.raster ? placeMarks(ws.svgEl, x.marks!) : null;
     // Cache key -> nodes once (the SVG is static after injection), so hover/
     // select highlighting avoids a `querySelectorAll` per key.
-    ws.nodesByKey = {};
     if (ws.holder) {
       const keyed = ws.holder.querySelectorAll("[data-key]");
       for (let i = 0; i < keyed.length; i++) {
@@ -514,14 +456,11 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
         if (w && h) ws.vb0 = { x: 0, y: 0, w: w, h: h };
       }
       ws.vb = ws.vb0 ? { x: ws.vb0.x, y: ws.vb0.y, w: ws.vb0.w, h: ws.vb0.h } : null;
-      ws.cellViews = {}; ws.activeCell = null; // per-cell zoom starts over
       // Reset any dim/feedback left by a prior render, then arm this render's
       // hover path and (re)build the spatial index over the new elements.
       ws.fx.hideHighlightOverlay(); // also empties the overlay (removes old feedback groups)
       ws.rasterMode = !!ws.opts.raster;
       ws.largeDim = !ws.rasterMode && ws.elements.length > DIM_OVERLAY_MIN;
-      ws.selGroup = null;
-      ws.hovGroup = null;
       if (ws.rasterMode && ws.dimLayer) {
         // Two overlay groups: persistent selection rings + a transient hover ring,
         // drawn from the index since there are no per-element DOM nodes to style.
@@ -588,5 +527,10 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.fx.drawPoints();
   }
 
-  return { renderValue, resize, panelClip, watchRemoval: watchForRemoval };
+  // The overlay above the marks belongs to the old scene.
+  function reset(): void {
+    if (ws.aboveEl) ws.aboveEl.remove();
+  }
+
+  return { renderValue, resize, panelClip, watchRemoval: watchForRemoval, reset };
 }

@@ -1,9 +1,9 @@
 // Click-to-source: provenance read-back and the source-row popover.
 
 import { sourceTable, vellumIdOf } from "../dom";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
-export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> {
+export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & FeatureHooks {
   // Resolve the clicked grob's source rows and announce them: a Shiny input
   // (`input$<id>_source`) and a bubbling `vellum:source` DOM event any host can
   // listen for, plus a lightweight popover when values are shipped.
@@ -97,5 +97,5 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> {
     ws.sourcePopover = pop;
   }
 
-  return { emitSource };
+  return { emitSource, reset: hideSourcePopover };
 }

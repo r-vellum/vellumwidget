@@ -48,7 +48,7 @@ import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
 import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
-import type { WidgetFns } from "./state";
+import type { FeatureHooks, WidgetFns } from "./state";
 import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
@@ -56,43 +56,65 @@ import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./fe
 import type { Bbox, ViewBox, WidgetInstance } from "./types";
 import { atMaxZoom, clampViewBox, clampZoomFactor, conjugatePan, fmtViewBox, isZoomedIn, panToView, parseViewBox, userToCanvas, viewToPan, zoomViewBox, zoomViewBoxCapped } from "./viewbox";
 
+// The intersection of the feature factories' return types.
+type Intersect<U> = (U extends unknown ? (k: U) => void : never) extends (k: infer I) => void ? I : never;
+type Merged<T extends readonly unknown[]> = Intersect<T[number]>;
+
 HTMLWidgets.widget({
   name: "vellumwidget",
   type: "output",
 
   factory: function (el: HTMLElement) {
     const ws = createState(el);
+    const parts = [
+      coordsFeature(ws),
+      highlightFeature(ws),
+      legendFeature(ws),
+      pickingFeature(ws),
+      hoverFeature(ws),
+      rasterFeature(ws),
+      selectionFeature(ws),
+      declarativeFeature(ws),
+      intervalFeature(ws),
+      bindScalesFeature(ws),
+      proxyFeature(ws),
+      viewportFeature(ws),
+      axisZoomFeature(ws),
+      navigatorFeature(ws),
+      colorbarFeature(ws),
+      pointerFeature(ws),
+      sourceFeature(ws),
+      toolbarFeature(ws),
+      animFeature(ws),
+      renderFeature(ws),
+      a11yFeature(ws),
+      detailFeature(ws),
+      markStateFeature(ws),
+      runStyleFeature(ws),
+      raiseFeature(ws),
+    ] as const;
     // Every feature's functions in one object, checked against WidgetFns at
     // compile time, so a feature that stops providing a function another
-    // module calls through ws.fx fails the build rather than at runtime.
-    const fx = {
-      ...coordsFeature(ws),
-      ...highlightFeature(ws),
-      ...legendFeature(ws),
-      ...pickingFeature(ws),
-      ...hoverFeature(ws),
-      ...rasterFeature(ws),
-      ...selectionFeature(ws),
-      ...declarativeFeature(ws),
-      ...intervalFeature(ws),
-      ...bindScalesFeature(ws),
-      ...proxyFeature(ws),
-      ...viewportFeature(ws),
-      ...axisZoomFeature(ws),
-      ...navigatorFeature(ws),
-      ...colorbarFeature(ws),
-      ...pointerFeature(ws),
-      ...sourceFeature(ws),
-      ...toolbarFeature(ws),
-      ...animFeature(ws),
-      ...renderFeature(ws),
-      ...a11yFeature(ws),
-      ...detailFeature(ws),
-      ...markStateFeature(ws),
-      ...runStyleFeature(ws),
-      ...raiseFeature(ws),
-    } satisfies WidgetFns;
-    Object.assign(ws.fx, fx);
+    // module calls through ws.fx fails the build rather than at runtime, and
+    // one that provides a function WidgetFns does not list fails it too.
+    const fx = {} as Omit<Merged<typeof parts>, keyof FeatureHooks>;
+    const resets: (() => void)[] = [];
+    const teardowns: (() => void)[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const { reset, teardown, ...fns } = parts[i] as FeatureHooks & Record<string, unknown>;
+      Object.assign(fx, fns);
+      if (reset) resets.push(reset);
+      if (teardown) teardowns.push(teardown);
+    }
+    const complete: WidgetFns = fx;
+    const noExtra: Exclude<keyof typeof fx, keyof WidgetFns> extends never ? true : never = true;
+    Object.assign(ws.fx, complete);
+    // The hooks run in feature order.
+    ws.life = {
+      reset: function () { for (let i = 0; i < resets.length; i++) resets[i](); },
+      teardown: function () { for (let i = 0; i < teardowns.length; i++) teardowns[i](); }
+    };
+    void noExtra;
 
     ensureStyle();
     el.classList.add("vellumwidget-root");

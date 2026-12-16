@@ -203,9 +203,17 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
   (registers the widget). Pure helpers live in sibling modules (`geometry`,
   `spatial`, `scales`, `viewbox`, `ticks`, `css`, `tooltip`, `dom`, `linking`,
   `shiny`, `types`). Per-widget state is one `WidgetState` object
-  (`srcts/state.ts`); the feature code lives in `srcts/features/*.ts`, each a
-  `xxxFeature(ws)` factory. A function another module calls is listed in
-  `WidgetFns` and reached as `ws.fx.name`. Build it with `node esbuild.js`
+  (`srcts/state.ts`): a `WidgetShell` that lives as long as the widget (the
+  reused DOM scaffolding, linking handles, revision counters) and a
+  `RenderState` that `renderValue()` rebuilds from `createRenderState()`
+  every time, so a field added there needs no hand-written reset. Option
+  defaults are one table, `DEFAULT_OPTIONS`. The feature code lives in
+  `srcts/features/*.ts`, each a `xxxFeature(ws)` factory. A function another
+  module calls is listed in `WidgetFns` and reached as `ws.fx.name`. A
+  feature may also return `reset()` (drop what it built for the current
+  render: its DOM, timers, a gesture; run at the start of each render,
+  against the old state) and `teardown()` (give back what outlives the page
+  when the element leaves it); the factory gathers them into `ws.life`. Build it with `node esbuild.js`
   (`npm run build`) into `inst/htmlwidgets/vellumwidget.js`, minified, with
   the test seams (`_test`, `window.__vellumwidgetTest`, behind
   `if (__VW_TEST__)`) compiled out, and into the uncommitted test bundle

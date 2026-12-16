@@ -1,6 +1,6 @@
 // Legend click-to-hide / -isolate.
 
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { LEGEND_DBLCLICK_MS } from "./constants";
 
 export function legendFeature(
@@ -8,8 +8,8 @@ export function legendFeature(
 ): Pick<
   WidgetFns,
   "legendPolicy" | "swatchSeries" | "applyLegend" | "legendToggle" | "legendIsolate"
-  | "legendClick" | "legendDblClick" | "cancelLegendClick"
-> {
+  | "legendClick" | "legendDblClick"
+> & FeatureHooks {
   // --- legend click-to-hide / -isolate ---
   function legendPolicy(): "select" | "hide" | "mute" {
     return ws.opts.legendClick || "select";
@@ -105,6 +105,5 @@ export function legendFeature(
 
   return {
     legendPolicy, swatchSeries, applyLegend, legendToggle, legendIsolate,
-    legendClick, legendDblClick, cancelLegendClick
-  };
+    legendClick, legendDblClick, reset: cancelLegendClick, teardown: cancelLegendClick };
 }

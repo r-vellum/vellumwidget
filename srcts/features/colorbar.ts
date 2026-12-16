@@ -1,7 +1,7 @@
 // Continuous colorbar filter.
 
 import { SVGNS } from "./constants";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { fmtViewBox } from "../viewbox";
 
 export function colorbarFeature(
@@ -9,7 +9,7 @@ export function colorbarFeature(
 ): Pick<
   WidgetFns,
   "setColorRange" | "buildColorbar"
-> {
+> & FeatureHooks {
   // --- continuous colorbar filter ---
   // Device-px position along the bar for a value (in the overlay's viewBox space),
   // and its inverse. `t` = value fraction (0 at lo, 1 at hi); orientation + reverse
@@ -166,5 +166,10 @@ export function colorbarFeature(
     });
   }
 
-  return { setColorRange, buildColorbar };
+  function reset(): void {
+    if (ws.colorbarLayer) ws.colorbarLayer.remove();
+    ws.el.classList.remove("vellumwidget-cb-v", "vellumwidget-cb-h");
+  }
+
+  return { setColorRange, buildColorbar, reset };
 }

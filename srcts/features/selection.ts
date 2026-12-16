@@ -2,7 +2,7 @@
 // cross-filtering, and joining the linking bus / crosstalk.
 
 import { busJoin, busLeave, busPublish, getCrosstalk } from "../linking";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
 // Broadcast ids: page-unique, so a selection sent over both the bus
 // and crosstalk reaches a member of both as one message.
@@ -24,8 +24,8 @@ export function selectionFeature(
 ): Pick<
   WidgetFns,
   "refreshSelected" | "shinyInput" | "selectedKeys" | "toggleSelect" | "setSelection" | "clearSelection"
-  | "applyFilter" | "inert" | "dropInert" | "setupLinking" | "teardownLinking" | "markKeys"
-> {
+  | "applyFilter" | "inert" | "dropInert" | "setupLinking" | "markKeys"
+> & FeatureHooks {
   // --- Shiny read-back ---
   // Push an interaction to a Shiny input (`input$<outputId>_<event>`). A no-op
   // outside a live Shiny app: HTMLWidgets.shinyMode is false in static HTML /
@@ -366,5 +366,5 @@ export function selectionFeature(
     closeCrosstalk();
   }
 
-  return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, teardownLinking, markKeys };
+  return { refreshSelected, shinyInput, selectedKeys, toggleSelect, setSelection, clearSelection, applyFilter, inert, dropInert, setupLinking, markKeys, teardown: teardownLinking };
 }
