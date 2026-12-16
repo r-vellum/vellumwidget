@@ -357,7 +357,7 @@ test_that("a brush in the facet gap under axis zoom clears the selection", {
         mv("mouseMoved", a + t * (z - a), 1)
       }
       mv("mouseReleased", z)
-      Sys.sleep(0.3)
+      page_wait(b, 0.3)
     }
     p1 <- w$x$panels[[1]]
     p2 <- w$x$panels[[2]]

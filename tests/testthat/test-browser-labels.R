@@ -39,9 +39,9 @@ test_that("a value label passes hover to its bar and never shows its key", {
         x = p[1] - 30,
         y = p[2] - 30
       )
-      Sys.sleep(0.1)
+      page_wait(b, 0.1)
       b$Input$dispatchMouseEvent(type = "mouseMoved", x = p[1], y = p[2])
-      Sys.sleep(0.4)
+      page_wait(b, 0.4)
       ev(
         "(function(){var t=document.querySelector('#w1 .vellumwidget-tip');return t.classList.contains('vellumwidget-show')?t.textContent:''})()"
       )
@@ -89,9 +89,9 @@ test_that("a label box without a tooltip passes hover to its bar and never shows
         x = p[1] - 30,
         y = p[2] - 30
       )
-      Sys.sleep(0.1)
+      page_wait(b, 0.1)
       b$Input$dispatchMouseEvent(type = "mouseMoved", x = p[1], y = p[2])
-      Sys.sleep(0.4)
+      page_wait(b, 0.4)
       ev(
         "(function(){var t=document.querySelector('#w1 .vellumwidget-tip');return t.classList.contains('vellumwidget-show')?t.textContent:''})()"
       )
@@ -162,7 +162,7 @@ test_that("a widget drawn while hidden still names its label boxes", {
   ev(
     "document.getElementById('htmlwidget_container').style.display='block'; window.dispatchEvent(new Event('resize')); 1"
   )
-  Sys.sleep(0.7)
+  page_wait(b, 0.7)
   expect_identical(name("p1-1:l4:2"), "Lb")
   expect_identical(name("p1-1:l5:2"), "Tb")
 })
@@ -189,7 +189,7 @@ test_that("a click on a tip-less label selects the bar beneath it", {
           clickCount = 1
         )
       }
-      Sys.sleep(0.3)
+      page_wait(b, 0.3)
       sel <- ev(
         "JSON.stringify(HTMLWidgets.find('#w1')._test.selectedKeys())"
       )
@@ -197,7 +197,7 @@ test_that("a click on a tip-less label selects the bar beneath it", {
       ev(
         "HTMLWidgets.find('#w1')._test.selectedKeys().length && document.querySelector('#w1 svg').dispatchEvent(new MouseEvent('click',{bubbles:true}))"
       )
-      Sys.sleep(0.3)
+      page_wait(b, 0.3)
       jsonlite::fromJSON(sel)
     }
     # the value label and the label box inside bar 2 select the bar
