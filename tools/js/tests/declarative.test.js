@@ -84,40 +84,32 @@ const { ok, window, document, T, mount, finish } = require("./harness");
 }
 
 // A per-row if_false (`cond_value`) recolours each non-member with its
-// own colour in SVG mode, from the legacy per-record payload and from columns;
-// a key without one takes the constant if_false.
+// own colour in SVG mode; a key without one takes the constant if_false.
 {
   const svgCV = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<path data-key="p1" fill="#ff0000" d="M5 5h4v4h-4z"/>' +
     '<path data-key="p2" fill="#00ff00" d="M20 5h4v4h-4z"/>' +
     '<path data-key="p3" fill="#0000ff" d="M35 5h4v4h-4z"/>' +
     "</g></svg>";
-  const records = [
-    { key: "p1", cond: ["hi:color"], cond_value: { "hi:color": "#111111" } },
-    { key: "p2", cond: ["hi:color"], cond_value: { "hi:color": "#222222" } },
-    { key: "p3", cond: ["hi:color"] }
-  ];
-  const columns = { key: ["p1", "p2", "p3"], cond: ["hi:color", "hi:color", "hi:color"],
-    cond_value: { "hi:color": ["#111111", "#222222", null] } };
-  [["records", records], ["columns", columns]].forEach(function (cs) {
-    const { el: e, inst: w } = mount({
-      svg: svgCV, elements: cs[1],
-      interactions: {
-        selections: [{ name: "hi", kind: "point", on: "click", empty: true }],
-        conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
-      },
-      options: { hover: true, select: true, selectMode: "multiple" }
-    }, 200, 100);
-    const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
-    w._call("select", ["p1"]);
-    ok(!fill("p1"), cs[0] + ": a member keeps its own (if_true) colour");
-    ok(/#222222|rgb\(34, 34, 34\)/.test(fill("p2")), cs[0] + ": a non-member takes its per-row if_false [" + fill("p2") + "]");
-    ok(/#cccccc|rgb\(204, 204, 204\)/.test(fill("p3")), cs[0] + ": a key without one takes the constant if_false [" + fill("p3") + "]");
-    w._call("select", ["p2"]);
-    ok(/#111111|rgb\(17, 17, 17\)/.test(fill("p1")) && !fill("p2"), cs[0] + ": the colours follow the selection");
-    w._call("clearSelection");
-    ok(!fill("p1") && !fill("p2") && !fill("p3"), cs[0] + ": an empty selection restores every colour");
-  });
+  const { el: e, inst: w } = mount({
+    svg: svgCV,
+    elements: { key: ["p1", "p2", "p3"], cond: ["hi:color", "hi:color", "hi:color"],
+      cond_value: { "hi:color": ["#111111", "#222222", null] } },
+    interactions: {
+      selections: [{ name: "hi", kind: "point", on: "click", empty: true }],
+      conditions: [{ selection: "hi", aes: "color", if_false: "#cccccc", empty: true }]
+    },
+    options: { hover: true, select: true, selectMode: "multiple" }
+  }, 200, 100);
+  const fill = (k) => e.querySelector('[data-key="' + k + '"]').style.fill;
+  w._call("select", ["p1"]);
+  ok(!fill("p1"), "cond_value: a member keeps its own (if_true) colour");
+  ok(/#222222|rgb\(34, 34, 34\)/.test(fill("p2")), "cond_value: a non-member takes its per-row if_false [" + fill("p2") + "]");
+  ok(/#cccccc|rgb\(204, 204, 204\)/.test(fill("p3")), "cond_value: a key without one takes the constant if_false [" + fill("p3") + "]");
+  w._call("select", ["p2"]);
+  ok(/#111111|rgb\(17, 17, 17\)/.test(fill("p1")) && !fill("p2"), "cond_value: the colours follow the selection");
+  w._call("clearSelection");
+  ok(!fill("p1") && !fill("p2") && !fill("p3"), "cond_value: an empty selection restores every colour");
 }
 
 // A constant if_false is routed by the condition's aesthetic: alpha is
@@ -189,8 +181,9 @@ const { ok, window, document, T, mount, finish } = require("./harness");
 
 // ===================== one element per point, or a fill + stroke twin =====================
 // vellum draws a keyed point with a solid fill and an undashed solid stroke as
-// ONE element carrying both paints; older vellum drew a fill element followed
-// by a fill="none" stroke twin with the same data-key. The widget must behave
+// ONE element carrying both paints; a dashed stroke, a gradient or pattern
+// fill or stroke, a stroke drawn as an outline, or a non-uniform scale keeps a
+// fill element followed by a fill="none" stroke twin with the same data-key. The widget must behave
 // the same on both: rings fully visible (paint-order: normal), every node of
 // the key selected/hovered, and a condition recolouring only the paints a
 // node actually uses.
