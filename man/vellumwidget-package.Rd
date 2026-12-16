@@ -28,5 +28,11 @@ Authors:
   \item David Schoch \email{david.schoch@cynkra.com}
 }
 
+Other contributors:
+\itemize{
+  \item Mapbox (earcut library, bundled in inst/htmlwidgets) [copyright holder]
+  \item Volodymyr Agafonkin (flatbush and flatqueue libraries, bundled in inst/htmlwidgets) [copyright holder]
+}
+
 }
 \keyword{internal}
