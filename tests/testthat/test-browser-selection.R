@@ -234,3 +234,58 @@ test_that("the shipped minified bundle renders and selects in a browser", {
     "document.querySelector('#w1 svg [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
   ))
 })
+
+test_that("a proxy call in the same Shiny flush as a re-render applies to the new render", {
+  skip_browser()
+  d <- data.frame(x = 1:3, y = 1:3, id = c("a", "b", "c"))
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_point(x = x, y = y, data_id = id)
+  b <- open_widget(as_widget(p, elementId = "w1"))
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  # A Shiny-like page: Shiny with its custom-message handlers, the jQuery
+  # shiny:idle event, and the widget's payload to re-render it with.
+  ev(paste0(
+    "window.__h={}; window.__idle=null; HTMLWidgets.shinyMode=true;",
+    "window.Shiny={setInputValue:function(){},addCustomMessageHandler:function(t,cb){window.__h[t]=cb}};",
+    "window.jQuery=function(t){return {on:function(e,cb){if(t===document&&e==='shiny:idle')window.__idle=cb}}};",
+    "window.__x=JSON.parse(document.querySelector('script[data-for=\"w1\"]').textContent).x;",
+    "HTMLWidgets.find('#w1').renderValue(window.__x); 1"
+  ))
+  # Each step is one websocket message, handled in its own task: busy, the
+  # observer's vw_select() (written at once), the output's new value
+  # (written at the end of the flush), idle.
+  busy <- function() {
+    ev("document.documentElement.classList.add('shiny-busy'); 1")
+  }
+  call <- function(key) {
+    ev(sprintf(
+      "window.__h['vellumwidget-calls']({id:'w1',method:'select',args:['%s']}); 1",
+      key
+    ))
+  }
+  rerender <- function() {
+    ev("HTMLWidgets.find('#w1').renderValue(window.__x); 1")
+  }
+  idle <- function() {
+    ev(
+      "document.documentElement.classList.remove('shiny-busy'); window.__idle(); 1"
+    )
+  }
+  selected <- function() {
+    ev("HTMLWidgets.find('#w1')._test.selectedKeys().join(',')")
+  }
+  expect_identical(ev("typeof window.__idle"), "function")
+  busy()
+  call("b")
+  rerender()
+  idle()
+  expect_identical(selected(), "b")
+  expect_true(ev(
+    "document.querySelector('#w1 [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
+  ))
+  # a later flush's re-render starts with nothing selected
+  busy()
+  rerender()
+  idle()
+  expect_identical(selected(), "")
+})

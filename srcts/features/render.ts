@@ -521,7 +521,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       ws.fx.shinyInput("selected", ws.fx.selectedKeys());
       // In case Shiny attached after this bundle first evaluated.
       registerProxyHandler();
-      // Proxy calls that reached the page before this widget existed. Here,
+      // Proxy calls that reached the page before this widget existed, or
+      // reached its previous render earlier in this Shiny flush. Here,
       // inside the svg branch, because they act on the rendered scene (its
       // keys, nodes and view); a payload with no svg leaves them queued for
       // a render that has one.

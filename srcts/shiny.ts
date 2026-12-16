@@ -12,6 +12,27 @@ import type { ProxyMessage, WidgetInstance } from "./types";
 const PENDING_MAX = 100;
 const pendingCalls: Record<string, ProxyMessage[]> = {};
 
+// Calls a rendered widget took while Shiny was busy, per output id. For
+// the same reason, a call from an observer in the flush that also
+// re-renders its output reaches the old render, which the new one then
+// replaces: the new render applies these again. Shiny going idle ends the
+// flush and empties them.
+const flushCalls: Record<string, ProxyMessage[]> = {};
+
+// Whether Shiny is in a flush: it marks the page `shiny-busy` from its
+// "busy" message to its "idle" one, which come before and after the flush's
+// custom messages and output values.
+function shinyBusy(): boolean {
+  return typeof document !== "undefined" && !!document.documentElement &&
+    document.documentElement.classList.contains("shiny-busy");
+}
+
+function enqueue(into: Record<string, ProxyMessage[]>, msg: ProxyMessage): void {
+  const q = into[msg.id] || (into[msg.id] = []);
+  if (q.length >= PENDING_MAX) q.shift();
+  q.push(msg);
+}
+
 // Route a server->client proxy message to its target widget instance, or hold
 // it until that widget renders. Split out (and given an injectable resolver)
 // so it is unit-testable without a live Shiny.
@@ -21,18 +42,27 @@ export function dispatchProxyCall(
 ): void {
   if (!msg || msg.id == null) return;
   const inst = findInstance(msg.id);
-  if (inst && typeof inst._call === "function") { inst._call(msg.method, msg.args); return; }
-  const q = pendingCalls[msg.id] || (pendingCalls[msg.id] = []);
-  if (q.length >= PENDING_MAX) q.shift();
-  q.push(msg);
+  if (inst && typeof inst._call === "function") {
+    inst._call(msg.method, msg.args);
+    if (shinyBusy()) enqueue(flushCalls, msg);
+    return;
+  }
+  enqueue(pendingCalls, msg);
 }
 
-// The calls waiting for output `id`, removed from the queue.
+// The calls output `id`'s render applies, oldest first, removed from the
+// queues: those sent before the widget existed, and those its previous
+// render took earlier in this flush.
 export function takePendingCalls(id: string): ProxyMessage[] {
-  const q = pendingCalls[id];
-  if (!q) return [];
+  const q = (pendingCalls[id] || []).concat(shinyBusy() ? flushCalls[id] || [] : []);
   delete pendingCalls[id];
+  delete flushCalls[id];
   return q;
+}
+
+// Shiny went idle: the flush is over.
+function endFlush(): void {
+  for (const id in flushCalls) delete flushCalls[id];
 }
 
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older
@@ -94,4 +124,9 @@ export function registerProxyHandler(): void {
   sh.addCustomMessageHandler("vellumwidget-calls", function (msg: ProxyMessage) {
     dispatchProxyCall(msg, findWidgetById);
   });
+  // Shiny announces idle as a jQuery event, which it always loads.
+  const jq = (window as unknown as {
+    jQuery?: (el: Document) => { on: (ev: string, cb: () => void) => void };
+  }).jQuery;
+  if (jq) jq(document).on("shiny:idle", endFlush);
 }
