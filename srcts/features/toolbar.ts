@@ -4,14 +4,14 @@ import { inlineStateStyles } from "../css";
 import { download } from "../dom";
 import { MODE_ICON, MODE_LABEL, SVGNS } from "./constants";
 import { unionBbox } from "../geometry";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
 export function toolbarFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
   "availableModes" | "setMode" | "buildToolbar"
-> {
+> & FeatureHooks {
   function availableModes(): ("brush" | "lasso" | "pan")[] {
     const m: ("brush" | "lasso" | "pan")[] = [];
     if (ws.opts.brush) m.push("brush");
@@ -252,5 +252,9 @@ export function toolbarFeature(
     ws.toolbarEl = bar;
   }
 
-  return { availableModes, setMode, buildToolbar };
+  function reset(): void {
+    if (ws.toolbarEl) ws.toolbarEl.remove();
+  }
+
+  return { availableModes, setMode, buildToolbar, reset };
 }

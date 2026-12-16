@@ -20,7 +20,7 @@
 // SVG on its own (no JavaScript) still loops.
 
 import { cssEscape } from "../css";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
 export interface AnimInfo {
   prefix: string;
@@ -137,7 +137,7 @@ function reducedMotion(): boolean {
 
 interface CssAnim { currentTime: number | null; animationName?: string }
 
-export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls" | "animState" | "animPlay" | "animSeek"> {
+export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls" | "animState" | "animPlay" | "animSeek"> & FeatureHooks {
   let info: AnimInfo | null = null;
   let bar: HTMLElement | null = null;
   let btn: HTMLButtonElement | null = null;
@@ -358,5 +358,10 @@ export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls
     return { playing: playing, frame: currentFrame(), frames: info.frames.length };
   }
 
-  return { buildAnimControls: buildAnimControls, animState: animState, animPlay: setPlaying, animSeek: seek };
+  // A widget off the page stops playing.
+  function stop(): void {
+    setPlaying(false);
+  }
+
+  return { buildAnimControls: buildAnimControls, animState: animState, animPlay: setPlaying, animSeek: seek, teardown: stop };
 }

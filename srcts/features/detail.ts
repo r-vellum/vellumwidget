@@ -13,7 +13,7 @@ import { RUN_BOX_PAD, SETTLE_MS, SVGNS } from "./constants";
 import { DL_FLAG_PICK, DL_POINT, DL_RECT, isLineGlyph, markerRing } from "../dlist";
 import type { DisplayList } from "../dlist";
 import { cssEscape } from "../css";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import type { RunPatch, RunSplit } from "./runStyle";
 import { isZoomedIn } from "../viewbox";
 
@@ -21,7 +21,7 @@ export const DETAIL_DEFAULT = 3000;
 
 export function detailFeature(
   ws: WidgetState
-): Pick<WidgetFns, "scheduleTier" | "evalTier" | "ringMode" | "leaveDetail" | "cancelTier"> {
+): Pick<WidgetFns, "scheduleTier" | "evalTier" | "ringMode" | "leaveDetail"> & FeatureHooks {
   let timer = 0;
 
   // Raster feedback by rings (no nodes to style) -- every raster tier but detail.
@@ -599,5 +599,5 @@ export function detailFeature(
     ws.fx.drawPoints(); // the canvas (or the image) takes over again
   }
 
-  return { scheduleTier, evalTier, ringMode, leaveDetail, cancelTier };
+  return { scheduleTier, evalTier, ringMode, leaveDetail, teardown: cancelTier };
 }

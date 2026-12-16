@@ -11,8 +11,16 @@ import type { Pt } from "./spatial";
 import type { AzPanel, Bbox, ColorbarInfo, CondLook, ElemMeta, InteractionSpec, MarkColors, Options, PanelInfo, PanelRect, Payload, Provenance, ViewBox } from "./types";
 import type { PanTransform } from "./viewbox";
 import type { RunPatch, RunSplit } from "./features/runStyle";
+import { DEFAULT_MAX_ZOOM } from "./features/constants";
 
-export interface WidgetState {
+// The widget's state is split by how long it lives. The shell lasts as long
+// as the widget: the DOM scaffolding built by the first render and reused by
+// every later one, the linking handles, the timers their features clear, and
+// revision counters that caches compare against (they only ever grow, so a
+// cache never mistakes a new render's state for an old one). Everything else
+// describes one render and is rebuilt from createRenderState() by each
+// renderValue(), so nothing a feature forgets to reset outlives its scene.
+export interface WidgetShell {
   // The widget's root element (the htmlwidgets container).
   el: HTMLElement;
   // Cross-module function table: every feature function another module (or
@@ -22,6 +30,33 @@ export interface WidgetState {
   brushBox: HTMLDivElement;
   holder: HTMLElement | null;
   stage: HTMLElement | null; // shrink-wraps the base svg; overlays fill it
+  selRev: number; // bumped whenever the selection is re-applied (the raise order is cached by it)
+  hoverRAF: number; // rAF handle throttling the nearest-mark scan
+  dimLayer: SVGSVGElement | null; // overlay carrying the crisp hovered clones
+  crosshairLayer: SVGSVGElement | null; // overlay carrying the guide rule(s)
+  msRev: number; // bumped whenever the per-mark style state (msFlags ...) changes (the GL painter's colour cache)
+  // Crisp-zoom canvas: when the view is zoomed in, the base image would
+  // upscale and blur, so the points are redrawn crisp on this canvas from data
+  // sampled off the base raster (centre + radius from the index bbox, colour from
+  // the rendered pixel). Falls back to image-only when no 2D context is available.
+  canvasEl: HTMLCanvasElement | null;
+  ctx: CanvasRenderingContext2D | null;
+  liveRegion: HTMLElement | null; // aria-live announcer
+  // Linking state.
+  selfToken: {}; // identity on the own bus
+  joinedGroup: string | null; // the own-bus group currently joined (re-joined when a render changes it)
+  ctGroup: string | null; // the crosstalk group the handles below belong to
+  unwatchRemoval: (() => void) | null; // stops the page-removal watcher for el
+  ctSel: CrosstalkHandle | null; // crosstalk selection handle
+  ctFilt: CrosstalkHandle | null; // crosstalk filter handle
+  // Tooltip timers; hideTip() clears both.
+  tipShowTimer: number; // pending delayed reveal
+  tipHideTimer: number; // pending sticky hide grace
+  // The features' reset() and teardown() hooks, gathered by the factory.
+  life: Lifecycle;
+}
+
+export interface RenderState {
   svgEl: SVGSVGElement | null;
   toolbarEl: HTMLElement | null;
   // Overview navigator (opt-in): a strip below the plot with a draggable window
@@ -110,9 +145,7 @@ export interface WidgetState {
   panels: PanelInfo[]; // cartesian data panels with scale descriptors (data-space mapping)
   panelRects: PanelRect[]; // every panel's device-px rect, described or not
   selected: Record<string, boolean>;
-  selRev: number; // bumped whenever the selection is re-applied (the raise order is cached by it)
   nodesByKey: Record<string, Element[]>; // key -> SVG nodes (built once per render)
-  hoverRAF: number; // rAF handle throttling the nearest-mark scan
   // Spatial index over element bboxes (built once per render), so nearest-mark
   // hover and brush hit-testing are O(log n)/O(k) instead of O(n) linear scans —
   // the per-frame cost that made hover laggy on a large plot. Falls back to the
@@ -130,11 +163,9 @@ export interface WidgetState {
   gy: Float64Array;
   haveGeometry: boolean;
   largeDim: boolean; // this render uses the overlay dim path
-  dimLayer: SVGSVGElement | null; // overlay carrying the crisp hovered clones
   // Unified-hover axis index (built once per render): element centres sorted by
   // x and by y, so the shared readout can seed off the nearest position on one
   // axis, plus the per-axis column tolerance (see columnTolerance).
-  crosshairLayer: SVGSVGElement | null; // overlay carrying the guide rule(s)
   sortedCx: number[];
   sortedCxKeys: string[];
   sortedCy: number[];
@@ -170,7 +201,6 @@ export interface WidgetState {
   msAlphaPal: number[];
   msActive: boolean; // any mark dimmed, recoloured, muted or hidden
   msDimAlpha: number;
-  msRev: number; // bumped whenever the mark state above changes (the GL painter's colour cache)
   // The flagged runs' SVGs (payload$flagged$svg), restyled into images
   // by features/runStyle.ts; null without them.
   runSvg: string[] | null;
@@ -178,12 +208,6 @@ export interface WidgetState {
   detailKeys: string[]; // the keys materialised in the detail tier
   selGroup: SVGGElement | null; // persistent selection rings
   hovGroup: SVGGElement | null; // transient hover ring(s)
-  // Crisp-zoom canvas: when the view is zoomed in, the base image would
-  // upscale and blur, so the points are redrawn crisp on this canvas from data
-  // sampled off the base raster (centre + radius from the index bbox, colour from
-  // the rendered pixel). Falls back to image-only when no 2D context is available.
-  canvasEl: HTMLCanvasElement | null;
-  ctx: CanvasRenderingContext2D | null;
   ptCx: Float64Array | null; // sampled point centres (viewBox space)
   ptCy: Float64Array | null;
   ptRad: Float64Array | null; // sampled point radii (viewBox units)
@@ -194,7 +218,6 @@ export interface WidgetState {
   ptAllRound: boolean; // every sampled point is a round mark (the canvas draws it exactly)
   opts: Options;
   // --- accessibility state ---
-  liveRegion: HTMLElement | null; // aria-live announcer
   tableEl: HTMLElement | null; // hidden data-table fallback
   focusables: { key: string; node: Element }[]; // roving-tabindex marks, in draw order
   focusIdx: number; // index into focusables of the currently-focused mark, or -1
@@ -240,18 +263,9 @@ export interface WidgetState {
   lassoPts: Pt[]; // in-progress lasso path (user/viewBox coords)
   lassoBase: Pt[]; // the same path in the fixed base frame (multi-panel axis zoom only)
   lassoEl: SVGPolygonElement | null; // the drawn lasso outline (in crosshairLayer)
-  // Linking state.
-  selfToken: {}; // identity on the own bus
+  // Linking.
   group: string | null; // own-bus group
   receivingView: boolean; // applying a peer's linked view (suppresses re-broadcast)
-  joinedGroup: string | null; // the own-bus group currently joined (re-joined when a render changes it)
-  ctGroup: string | null; // the crosstalk group the handles below belong to
-  unwatchRemoval: (() => void) | null; // stops the page-removal watcher for el
-  ctSel: CrosstalkHandle | null; // crosstalk selection handle
-  ctFilt: CrosstalkHandle | null; // crosstalk filter handle
-  // --- tooltip: placement, delay, sticky (#14) ---
-  tipShowTimer: number; // pending delayed reveal
-  tipHideTimer: number; // pending sticky hide grace
   // --- pointer interaction (hover + drag: brush or pan; touch pinch-zoom) ---
   // Pointer events unify mouse, touch, and pen, so one code path drives desktop
   // and mobile. Active pointers are tracked so two down at once = pinch-zoom.
@@ -261,6 +275,23 @@ export interface WidgetState {
   pointers: Map<number, { cx: number; cy: number }>;
   pinchDist: number; // > 0 while a two-pointer pinch is in progress
   sourcePopover: HTMLElement | null;
+}
+
+export type WidgetState = WidgetShell & RenderState;
+
+// What a feature factory may give the factory besides its functions:
+// reset() drops what the feature built for the current render (its DOM,
+// pending timers, an unfinished gesture); renderValue() runs it before the
+// render state is rebuilt. teardown() gives back what outlives the page
+// when the widget's element leaves it.
+export interface FeatureHooks {
+  reset?: () => void;
+  teardown?: () => void;
+}
+
+export interface Lifecycle {
+  reset: () => void;
+  teardown: () => void;
 }
 
 // A per-axis linear map from svg-local px to scene (device-px) coordinates.
@@ -349,10 +380,7 @@ export interface WidgetFns {
   showMarksLayer: (on: boolean) => void;
   hideCanvas: () => void;
   glState: () => { on: boolean; why: string | null };
-  releaseGL: () => void;
-  reviveGL: () => void;
   watchRemoval: () => void;
-  cancelTier: () => void;
   exportMarksImage: (scale: number) => { href: string; x: number; y: number; w: number; h: number; layers?: { href: string; blend: string }[] } | null;
   scheduleTier: () => void;
   evalTier: () => void;
@@ -375,7 +403,6 @@ export interface WidgetFns {
   legendToggle: (series: string) => void;
   legendClick: (series: string) => void;
   legendDblClick: (series: string) => void;
-  cancelLegendClick: () => void;
   linkedKeys: (k: string) => string[];
   markKeys: (keys: string[]) => string[];
   markFocused: () => boolean;
@@ -413,7 +440,6 @@ export interface WidgetFns {
   setupAxisZoom: () => void;
   setupInteractions: () => void;
   setupLinking: () => void;
-  teardownLinking: () => void;
   shinyInput: (event: string, value: unknown, opts?: { priority?: string }) => void;
   showHighlightOverlay: (keys: string[]) => void;
   refreshHighlightOverlay: () => void;
@@ -428,15 +454,23 @@ export interface WidgetFns {
   zoomTo: (rect: Bbox, pad?: number) => void;
 }
 
-export function createState(el: HTMLElement): WidgetState {
+// Every option's default, in one table: a payload's options are merged
+// over it (optionsFrom()). as_widget() does not expose hover, select, brush,
+// lasso, zoom or axis zoom as flags, so their defaults live here.
+export const DEFAULT_OPTIONS: Readonly<Options> = {
+  tooltip: true, hover: true, select: true, brush: true, lasso: true, zoom: true,
+  toolbar: true, nearest: true, a11y: true, selectMode: "multiple",
+  hoverMode: "closest", crosshair: false, navigator: false,
+  axisZoom: true, zoomMarks: "fixed", maxZoom: DEFAULT_MAX_ZOOM
+};
+
+export function optionsFrom(given?: Partial<Options> | null): Options {
+  return Object.assign({}, DEFAULT_OPTIONS, given || {});
+}
+
+// The state of one render, before the payload is read into it.
+export function createRenderState(opts: Options): RenderState {
   return {
-    el: el,
-    // Filled by the widget factory (index.ts), which checks it is complete.
-    fx: {} as WidgetFns,
-    tip: document.createElement("div"),
-    brushBox: document.createElement("div"),
-    holder: null,
-    stage: null,
     svgEl: null,
     toolbarEl: null,
     navEl: null,
@@ -483,9 +517,7 @@ export function createState(el: HTMLElement): WidgetState {
     panels: [],
     panelRects: [],
     selected: {},
-    selRev: 0,
     nodesByKey: {},
-    hoverRAF: 0,
     spatialIndex: null,
     indexToElem: [],
     geomByKey: {},
@@ -493,8 +525,6 @@ export function createState(el: HTMLElement): WidgetState {
     gy: new Float64Array(0),
     haveGeometry: false,
     largeDim: false,
-    dimLayer: null,
-    crosshairLayer: null,
     sortedCx: [],
     sortedCxKeys: [],
     sortedCy: [],
@@ -514,14 +544,11 @@ export function createState(el: HTMLElement): WidgetState {
     msAlphaPal: [],
     msActive: false,
     msDimAlpha: 0.28,
-    msRev: 0,
     runSvg: null,
     detailGroups: [],
     detailKeys: [],
     selGroup: null,
     hovGroup: null,
-    canvasEl: null,
-    ctx: null,
     ptCx: null,
     ptCy: null,
     ptRad: null,
@@ -530,12 +557,7 @@ export function createState(el: HTMLElement): WidgetState {
     ptHollow: null,
     ptN: 0,
     ptAllRound: false,
-    opts: {
-    tooltip: true, hover: true, select: true, brush: true, lasso: true, zoom: true,
-    toolbar: true, nearest: true, a11y: true, selectMode: "multiple",
-    hoverMode: "closest", crosshair: false, navigator: false
-  },
-    liveRegion: null,
+    opts: opts,
     tableEl: null,
     focusables: [],
     focusIdx: -1,
@@ -548,10 +570,12 @@ export function createState(el: HTMLElement): WidgetState {
     retickLayer: null,
     anchorPanel: null,
     xZoom: false,
-    axisStyle: { // presentation scraped from vellum's own axis/grid nodes so the re-tick matches the theme
-    textFill: "#333333", fontFamily: "sans-serif", fontSize: 12,
-    gridStroke: "#ffffff", gridWidth: 1
-  },
+    // Presentation scraped from vellum's own axis/grid nodes so the re-tick
+    // matches the theme; these are the fallbacks.
+    axisStyle: {
+      textFill: "#333333", fontFamily: "sans-serif", fontSize: 12,
+      gridStroke: "#ffffff", gridWidth: 1
+    },
     mode: "brush",
     lastBrush: null,
     intervals: {},
@@ -567,16 +591,8 @@ export function createState(el: HTMLElement): WidgetState {
     lassoPts: [],
     lassoBase: [],
     lassoEl: null,
-    selfToken: {},
-    group: null,
+    group: opts.group || null,
     receivingView: false,
-    joinedGroup: null,
-    ctGroup: null,
-    unwatchRemoval: null,
-    ctSel: null,
-    ctFilt: null,
-    tipShowTimer: 0,
-    tipHideTimer: 0,
     down: null,
     dragging: "",
     movedDuringDrag: false,
@@ -584,4 +600,35 @@ export function createState(el: HTMLElement): WidgetState {
     pinchDist: 0,
     sourcePopover: null,
   };
+}
+
+export function createState(el: HTMLElement): WidgetState {
+  const shell: WidgetShell = {
+    el: el,
+    // Filled by the widget factory (index.ts), which checks it is complete.
+    fx: {} as WidgetFns,
+    // Likewise, with the features' hooks.
+    life: { reset: function () {}, teardown: function () {} },
+    tip: document.createElement("div"),
+    brushBox: document.createElement("div"),
+    holder: null,
+    stage: null,
+    selRev: 0,
+    hoverRAF: 0,
+    dimLayer: null,
+    crosshairLayer: null,
+    msRev: 0,
+    canvasEl: null,
+    ctx: null,
+    liveRegion: null,
+    selfToken: {},
+    joinedGroup: null,
+    ctGroup: null,
+    unwatchRemoval: null,
+    ctSel: null,
+    ctFilt: null,
+    tipShowTimer: 0,
+    tipHideTimer: 0,
+  };
+  return Object.assign(shell, createRenderState(optionsFrom()));
 }

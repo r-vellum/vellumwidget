@@ -1,7 +1,7 @@
 // Overview navigator: the opt-in x-range strip.
 
 import { SVGNS } from "./constants";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { fmtViewBox } from "../viewbox";
 
 // The thinnest stroke the mini-map draws, in screen px.
@@ -59,7 +59,7 @@ export function navigatorFeature(
 ): Pick<
   WidgetFns,
   "navToView" | "updateNav" | "buildNavigator"
-> {
+> & FeatureHooks {
   // --- overview navigator (opt-in x-range strip) ---
   // Set the visible x-range from window fractions of the full extent (0..1), then
   // apply — reused by the drag handlers and the test seam. `xFrac` = left edge,
@@ -238,5 +238,5 @@ export function navigatorFeature(
     hR.addEventListener("pointerdown", start("r"));
   }
 
-  return { navToView, updateNav, buildNavigator };
+  return { navToView, updateNav, buildNavigator, reset: dropNavigator };
 }

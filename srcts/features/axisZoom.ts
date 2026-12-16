@@ -5,7 +5,7 @@ import { cssEscape } from "../css";
 import { applyAffine6, parseTransformList } from "../geometry";
 import { AXIS_GROUPS, AXIS_SEC_RE, AXIS_TEXT, AXIS_TITLE_Y, AXIS_TITLE_Y2_RE, AXIS_X_RE, SVGNS } from "./constants";
 import { GLYPH_MARKS } from "../scales";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { axisRetickable, axisTicks, axisTicksAtDecimals, labelDecimals, minorBreaks, secAxisMap, secTicks, staticTicks } from "../ticks";
 import type { Tick } from "../ticks";
 import type { AxisAnchor, AxisScale, AxisTitle, AzPanel, LineStyle, PanelGridStyle, TickStyle } from "../types";
@@ -17,7 +17,7 @@ export function axisZoomFeature(
 ): Pick<
   WidgetFns,
   "setupAxisZoom" | "applyPanTransforms" | "retick"
-> {
+> & FeatureHooks {
   // The static tick-label groups scrapeAxisAnchors() assigned to a zoomed
   // panel, and whether some panel was skipped: then only those groups,
   // and the gridlines inside the zoomed panels, are hidden, so a skipped panel
@@ -30,6 +30,20 @@ export function axisZoomFeature(
   interface TickScan { byEdge: Partial<Record<TickStyle["edge"], TickStyle>>; at: { top: number[]; right: number[] } }
   let tickScans = new Map<AzPanel, TickScan>();
 
+  // Undo what the last setup built: its re-tick layer and grids, the
+  // marginal transforms and what it learned about the axes.
+  function dropAxisZoom(): void {
+    for (let i = 0; i < ws.azPanels.length; i++) {
+      const g = ws.azPanels[i].grid;
+      if (g && g.parentNode) g.parentNode.removeChild(g);
+    }
+    for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
+    margs = [];
+    matchedAxes = []; partial = false; tickScans = new Map<AzPanel, TickScan>();
+    ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
+    if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
+  }
+
   // --- axis-aware zoom ---
   // Decide whether this render can do axis-aware zoom, wire its DOM once, and hide
   // vellum's static axes/gridlines (which would go stale under a zoom that only
@@ -40,15 +54,7 @@ export function axisZoomFeature(
   // the first is the reference frame of `vb`, the rest follow by conjugation.
   // Anything else leaves axisZoomActive false and the ordinary viewBox zoom stands.
   function setupAxisZoom(): void {
-    for (let i = 0; i < ws.azPanels.length; i++) {
-      const g = ws.azPanels[i].grid;
-      if (g && g.parentNode) g.parentNode.removeChild(g);
-    }
-    for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
-    margs = [];
-    matchedAxes = []; partial = false; tickScans = new Map<AzPanel, TickScan>();
-    ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
-    if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
+    dropAxisZoom();
     // Raster mode zooms by axis only with the split render's mark layer inside
     // the pan groups; a single base image bakes the axes in.
     if (!ws.opts.axisZoom || (ws.rasterMode && ws.marksLayer !== "pans") || !ws.svgEl || !ws.vb0 || !ws.stage || !ws.panels.length) return;
@@ -1069,5 +1075,5 @@ export function axisZoomFeature(
     }
   }
 
-  return { setupAxisZoom, applyPanTransforms, retick };
+  return { setupAxisZoom, applyPanTransforms, retick, reset: dropAxisZoom };
 }

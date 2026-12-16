@@ -5,7 +5,7 @@ import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey } from "../dom";
 import { SVGNS } from "./constants";
 import { hasBbox } from "../geometry";
 import { polyBounds } from "../spatial";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import type { Bbox } from "../types";
 import { zoomViewBoxCapped } from "../viewbox";
 
@@ -14,7 +14,7 @@ export function pointerFeature(
 ): Pick<
   WidgetFns,
   "clearLasso" | "onHoverMove" | "onHoverLeave" | "onDown" | "onClick" | "onDblClick" | "onWheel" | "onKey" | "plainBrushKeys"
-> {
+> & FeatureHooks {
   // The key the hover, click and brush inputs report for a mark: in a
   // composition its join (the data_id without the cell's key prefix, as
   // `_selected`, crosstalk and the bus send it), else the key as people
@@ -598,5 +598,17 @@ export function pointerFeature(
     }
   }
 
-  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys };
+  // A press, drag, pinch or lasso in progress belongs to the scene being
+  // replaced: drop its window listeners, brush box and lasso outline, so the
+  // new scene starts with no pointer down (its state starts empty).
+  function reset(): void {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragUp);
+    window.removeEventListener("pointercancel", onDragUp);
+    hideBrush();
+    clearLasso();
+    ws.el.classList.remove("vellumwidget-panning");
+  }
+
+  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset };
 }
