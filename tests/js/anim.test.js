@@ -3,7 +3,7 @@
 // the play/pause button and the frame scrubber. jsdom has no Web Animations API,
 // so getAnimations() is stubbed where a test needs it.
 "use strict";
-const { ok, window, document, widgetDef, T, mount, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, mount, slowChecks, finish } = require("./harness");
 
 // rAF is queued, never run on its own: the playback progress loop must not spin.
 let rafQueue = [];
@@ -269,6 +269,24 @@ function animPayload(n, still) {
   ok(T && typeof T.animFrameAt === "function", "frameAt helper exposed");
   ok([0, 0.31, 0.65, 0.95, 1.25].map((t) => T.animFrameAt(info, t)).join(",") === "0,1,2,3,0", "frameAt follows the delays");
   ok([0, 1, 2, 3].map((k) => T.animFrameAt(info, T.animTimeOfFrame(info, k))).join(",") === "0,1,2,3", "timeOfFrame round-trips");
+}
+
+// --- off the page and back: playback stops and stays stopped ---
+{
+  reduce = false;
+  const w = mount(animPayload(30, 0), 200, 100);
+  ok(w.inst._test.animState().playing, "off the page: the animation plays before");
+  const parent = w.el.parentNode;
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  w.el.remove();
+  slowChecks.push(tick().then(function () {
+    ok(!w.inst._test.animState().playing, "off the page: a widget taken off the page stops playing");
+    parent.appendChild(w.el);
+    return tick();
+  }).then(function () {
+    ok(!w.inst._test.animState().playing && w.el.classList.contains("vellumwidget-anim-paused"),
+      "off the page: put back, the animation stays paused");
+  }));
 }
 
 finish();
