@@ -358,7 +358,7 @@ export function animFeature(ws: WidgetState): Pick<WidgetFns, "buildAnimControls
     return { playing: playing, frame: currentFrame(), frames: info.frames.length };
   }
 
-  // A widget off the page stops playing.
+  // A widget off the page stops playing; put back, it stays paused.
   function stop(): void {
     setPlaying(false);
   }

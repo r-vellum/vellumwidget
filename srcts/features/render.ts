@@ -278,11 +278,23 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.life.teardown();
   }
 
+  // The element is on the page again after a removal tore the widget down:
+  // rejoin the bus and crosstalk, and draw the raster marks again (their
+  // WebGL context was given back). A paused animation stays paused.
+  function reattached(): void {
+    watchForRemoval();
+    ws.fx.setupLinking();
+    if (ws.rasterMode) {
+      ws.fx.drawPoints();
+      ws.fx.scheduleTier();
+    }
+  }
+
   // Watch for the element leaving the page, unless already watched. Armed by
-  // every render and again by a new WebGL context (the widget may have been
-  // taken off the page and put back since).
+  // every render, by a new WebGL context and by the element's return to the
+  // page (the widget may have been taken off the page and put back since).
   function watchForRemoval(): void {
-    if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown);
+    if (!ws.unwatchRemoval) ws.unwatchRemoval = watchRemoval(ws.el, teardown, reattached);
   }
 
   function renderValue(x: Payload) {

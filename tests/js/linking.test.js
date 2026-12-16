@@ -1,7 +1,7 @@
 // Cross-widget linking: the widget bus, crosstalk, and lines under linked
 // selections (srcts/linking.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, T, installCrosstalk, mount, fireOn, firePointer, svg2paths, asyncChecks, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, T, installCrosstalk, mount, fireOn, firePointer, svg2paths, asyncChecks, slowChecks, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -110,6 +110,47 @@ ok(!elC.querySelector('[data-key="y"]').classList.contains("vellumwidget-filtere
   asyncChecks.push(function () {
     ok(T.bus.lifeA === undefined, "linking lifecycle: an emptied group is deleted from the bus");
   });
+}
+
+// ===================== a widget taken off the page and put back =====================
+// A layout that moves a widget in two steps (off the page in one task, back
+// in a later one) tears it down in between; back on the page, it links again.
+{
+  const lopts = () => {
+    const o = linkOpts();
+    o.options = Object.assign({}, o.options, { group: "moveG", crosstalk: "moveCt" });
+    return o;
+  };
+  const wM = mount(lopts()), wP = mount(lopts());
+  const isSel = (w, k) => w.el.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
+  const click = (w, k) => fireOn(w.el.querySelector("svg"), "click", w.el.querySelector('[data-key="' + k + '"]'));
+  const parent = wM.el.parentNode;
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  wM.el.remove();
+  slowChecks.push(tick().then(function () {
+    ok(T.bus.moveG.length === 1 && window.crosstalk._ch("moveCt", "selection").length === 1,
+      "re-attach: a widget off the page leaves the bus and closes its crosstalk handles");
+    parent.appendChild(wM.el);
+    return tick();
+  }).then(function () {
+    ok(T.bus.moveG.length === 2, "re-attach: back on the page, the widget rejoins the bus");
+    ok(window.crosstalk._ch("moveCt", "selection").length === 2 && window.crosstalk._ch("moveCt", "filter").length === 2,
+      "re-attach: back on the page, the widget opens its crosstalk handles again");
+    click(wP, "y");
+    ok(isSel(wM, "y"), "re-attach: a peer's selection over the bus reaches it again");
+    const peer = new window.crosstalk.SelectionHandle("moveCt");
+    peer.set(["x"]);
+    peer.close();
+    ok(isSel(wM, "x") && !isSel(wM, "y"), "re-attach: a crosstalk selection reaches it again");
+    click(wM, "y");
+    ok(isSel(wP, "y"), "re-attach: its own selection reaches its peers again");
+    // taken off for good: it is torn down as before
+    wM.el.remove();
+    return tick();
+  }).then(function () {
+    ok(T.bus.moveG.length === 1 && window.crosstalk._ch("moveCt", "selection").length === 1,
+      "re-attach: removed again, the widget leaves the bus and crosstalk again");
+  }));
 }
 
 // ===================== a line series under a cross-filter / linked selection =====================

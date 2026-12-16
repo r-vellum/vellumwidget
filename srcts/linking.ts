@@ -72,9 +72,21 @@ export function busPublishView(group: string, sender: object, v: ViewFraction): 
 // (a Shiny re-render, renderUI, a closed tab). It fires after the mutating task,
 // so a node that is moved (removed and re-inserted at once) is left alone, and an
 // element only counts as removed once it has been seen on the page.
-interface Watched { el: Element; seen: boolean; cb: () => void }
+//
+// An element taken off the page may come back later (a layout that moves
+// it in two steps, a tab that detaches its pane): `onBack` runs when it is
+// on the page again, so the widget can set up what its removal gave back.
+// Such elements are held weakly, so one that never comes back is still
+// garbage collected; without WeakRef, nothing is watched for a return.
+interface Watched { el: Element; seen: boolean; cb: () => void; onBack?: () => void }
 let watched: Watched[] = [];
+let detached: WeakRef<Element>[] = [];
+const backOf = new WeakMap<Element, () => void>();
 let observer: MutationObserver | null = null;
+const canHoldWeakly = typeof WeakRef !== "undefined";
+function stopObserving(): void {
+  if (!watched.length && !detached.length && observer) { observer.disconnect(); observer = null; }
+}
 function sweepRemoved(): void {
   const gone: Watched[] = [];
   watched = watched.filter((w) => {
@@ -83,11 +95,26 @@ function sweepRemoved(): void {
     gone.push(w);
     return false;
   });
-  if (!watched.length && observer) { observer.disconnect(); observer = null; }
+  const back: (() => void)[] = [];
+  detached = detached.filter((r) => {
+    const el = r.deref();
+    if (!el) return false;
+    if (!el.isConnected) return true;
+    const f = backOf.get(el);
+    backOf.delete(el);
+    if (f) back.push(f);
+    return false;
+  });
+  for (let i = 0; i < gone.length; i++) {
+    const w = gone[i];
+    if (w.onBack && canHoldWeakly) { backOf.set(w.el, w.onBack); detached.push(new WeakRef(w.el)); }
+  }
+  stopObserving();
   for (let i = 0; i < gone.length; i++) gone[i].cb();
+  for (let i = 0; i < back.length; i++) back[i]();
 }
-export function watchRemoval(el: Element, cb: () => void): () => void {
-  const w: Watched = { el: el, seen: el.isConnected, cb: cb };
+export function watchRemoval(el: Element, cb: () => void, onBack?: () => void): () => void {
+  const w: Watched = { el: el, seen: el.isConnected, cb: cb, onBack: onBack };
   watched.push(w);
   const MO = typeof window !== "undefined" ? window.MutationObserver : undefined;
   if (!observer && MO && typeof document !== "undefined" && document.documentElement) {
@@ -96,7 +123,7 @@ export function watchRemoval(el: Element, cb: () => void): () => void {
   }
   return function () {
     watched = watched.filter((x) => x !== w);
-    if (!watched.length && observer) { observer.disconnect(); observer = null; }
+    stopObserving();
   };
 }
 
