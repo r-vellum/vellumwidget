@@ -151,6 +151,8 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & 
       "position:absolute;z-index:20;max-height:220px;overflow:auto;background:var(--vw-bg,#fff);" +
       "color:var(--vw-fg,#111);border:1px solid rgba(0,0,0,.2);border-radius:6px;padding:6px 8px;" +
       "font:11px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.18);max-width:320px;";
+    // Shown on hover, it must not take the pointer from the mark it describes.
+    if (ws.provenance && ws.provenance.on === "hover") pop.style.pointerEvents = "none";
     const table = document.createElement("table");
     table.style.borderCollapse = "collapse";
     const thead = document.createElement("thead");

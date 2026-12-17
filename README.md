@@ -183,8 +183,9 @@ boxes shortlists candidates, and the true geometry ranks them.
   report the data rows behind the clicked mark — one point’s row, the
   rows a bar counts, a line’s group — as a DOM event, as
   `input$<id>_source` under Shiny (with the mark’s `key`), and as a
-  small popover. Opt-in rides the spec, so it costs a plain widget
-  nothing.
+  small popover. `inspect_source(on = "hover")` reports the rows of the
+  mark under the pointer instead. Opt-in rides the spec, so it costs a
+  plain widget nothing.
 - **Accessibility.** Marks are focusable and arrow-key navigable, with a
   live region announcing the focused mark and a data table behind the
   figure. Text stays real `<text>` in SVG mode, so it is selectable and

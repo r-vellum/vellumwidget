@@ -409,7 +409,7 @@ export interface WidgetFns {
   markFocused: () => boolean;
   navToView: (xFrac: number, wFrac: number) => void;
   nearestAxisKey: (axis: "x" | "y", coord: number) => string | null;
-  nearestKeyAt: (x: number, y: number, maxDist: number) => string | null;
+  nearestKeyAt: (x: number, y: number, maxDist: number, accept?: (k: string) => boolean) => string | null;
   markUnder: (x: number, y: number, skip: (k: string) => boolean) => string | null;
   onClick: (ev: MouseEvent) => void;
   onDblClick: (ev: MouseEvent) => void;
