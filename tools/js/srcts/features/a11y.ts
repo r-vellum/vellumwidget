@@ -334,7 +334,8 @@ export function a11yFeature(
       ws.tableEl.remove();
       ws.tableEl = null;
     }
-    if (!ws.opts.a11y || !ws.elements.length) return;
+    // Elements keyed for click-to-source alone are not marks a reader browses.
+    if (!ws.opts.a11y || !ws.elements.some((e) => !ws.srcOnly[e.key])) return;
     const tbl = document.createElement("table");
     tbl.className = "vellumwidget-sr-only vellumwidget-data-table";
     const cap = document.createElement("caption");
@@ -354,7 +355,7 @@ export function a11yFeature(
     let rows = 0, left = 0;
     for (let i = 0; i < ws.elements.length; i++) {
       const k = ws.elements[i].key;
-      if (seen[k]) continue;
+      if (seen[k] || ws.srcOnly[k]) continue;
       seen[k] = true;
       // A tip-less label is listed by its text, not its made-up key, or not
       // at all when its text can't be found.
@@ -458,7 +459,7 @@ export function a11yFeature(
     const keys = ws.rasterMode ? ws.detailKeys : ws.elements.map((e) => e.key);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      if (seen[k]) continue;
+      if (seen[k] || ws.srcOnly[k]) continue;
       const nodes = ws.nodesByKey[k];
       if (!nodes || !nodes.length) continue;
       seen[k] = true;

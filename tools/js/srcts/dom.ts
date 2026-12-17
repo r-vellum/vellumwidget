@@ -20,6 +20,24 @@ export function vellumIdOf(target: EventTarget | null): string | null {
   return hit ? hit.getAttribute("data-vellum-id") : null;
 }
 
+// The keys of the elements keyed only so click-to-source can tell the clicked
+// one apart (`inspect_source()` on a plot, or a composition cell, declaring
+// nothing else interactive), from the payload's `srcOnly` runs of element
+// positions. Such an element takes no hover, selection, brush membership or
+// focus -- it acts as the unkeyed mark it would otherwise be -- but a click on
+// it still reports its rows. Every other element is untouched.
+export function sourceOnlySet(prov: Provenance | null, elements: ElemMeta[]): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const raw = prov && prov.srcOnly;
+  if (raw == null) return out;
+  const runs = Array.isArray(raw) ? raw : [raw as unknown as number];
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    const end = Math.min(runs[i] + runs[i + 1], elements.length);
+    for (let j = Math.max(0, runs[i]); j < end; j++) out[elements[j].key] = true;
+  }
+  return out;
+}
+
 // The source table an element's provenance rows index: its `sourceOf` table
 // when the payload has one (a layer drawn from its own `data =`), else the plot
 // data at the top level. An older payload (no sourceOf/sources) or an untagged

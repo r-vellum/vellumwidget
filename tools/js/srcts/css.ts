@@ -40,7 +40,7 @@ export const VELLUMWIDGET_CSS = `
 [data-key].vellumwidget-legend.vellumwidget-legend-off { opacity: 0.4; }
 /* A swatch whose whole series a cross-filter hides: dimmed, and inert. */
 [data-key].vellumwidget-legend.vellumwidget-legend-empty { opacity: 0.4; cursor: default; }
-.vellumwidget-hovering [data-key]:not(.vellumwidget-legend) { opacity: var(--vellumwidget-dim-opacity, 0.28); }
+.vellumwidget-hovering [data-key]:not(.vellumwidget-legend):not(.vellumwidget-srconly) { opacity: var(--vellumwidget-dim-opacity, 0.28); }
 .vellumwidget-hovering [data-key].vellumwidget-hl { opacity: 1; }
 /* Conditional encoding (condition()): a non-member of an active selection with no
    explicit if_false is dimmed to the theme's dim opacity (the spotlight). An

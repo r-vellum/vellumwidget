@@ -141,6 +141,7 @@ export interface RenderState {
   hiddenKeySet: Record<string, boolean>; // member keys currently hidden (legendClick="hide")
   filteredKeySet: Record<string, boolean>; // keys hidden by a cross-filter (crosstalk / vw_filter)
   emptySwatchSet: Record<string, boolean>; // legend swatches whose whole series a cross-filter hides: dimmed and inert
+  srcOnly: Record<string, boolean>; // keys of elements keyed for click-to-source alone (sourceOnlySet()): inert, but clickable for their rows
   elements: ElemMeta[];
   panels: PanelInfo[]; // cartesian data panels with scale descriptors (data-space mapping)
   panelRects: PanelRect[]; // every panel's device-px rect, described or not
@@ -389,7 +390,7 @@ export interface WidgetFns {
   azOverlayWrap: (node: Element, key: string) => Element;
   dropInert: (keys: string[]) => string[];
   elementsForKey: (k: string) => Element[];
-  emitSource: (target: EventTarget | null) => void;
+  emitSource: (target: EventTarget | null, key?: string | null, at?: { x: number; y: number } | null) => void;
   ensureCanvas: () => void;
   fmtPan: (t: PanTransform) => string;
   focusRoving: (i: number) => void;
@@ -513,6 +514,7 @@ export function createRenderState(opts: Options): RenderState {
     hiddenKeySet: {},
     filteredKeySet: {},
     emptySwatchSet: {},
+    srcOnly: {},
     elements: [],
     panels: [],
     panelRects: [],

@@ -459,11 +459,23 @@ export function pointerFeature(
       const u = ws.fx.clientToScene(ev.clientX, ev.clientY);
       const rad = ws.vb ? ws.vb.w * 0.02 : 8;
       k = ws.fx.nearestKeyAt(u.x, u.y, rad);
-      if (k != null && ws.fx.inert(k)) k = null; // don't click-snap to a hidden/filtered mark
+      // don't click-snap to a hidden/filtered mark; one keyed for
+      // click-to-source alone is snapped to for its rows only (below)
+      if (k != null && ws.fx.inert(k) && !ws.srcOnly[k]) k = null;
+    }
+    let target: EventTarget | null = ev.target;
+    // A mark keyed for click-to-source alone: the click reports its rows and
+    // otherwise acts as on the unkeyed mark it would be (a keyless `_click`,
+    // no select).
+    if (k != null && ws.srcOnly[k]) {
+      ws.fx.shinyInput("click", ws.cellComposition ? { key: null, element: null } : { key: null }, { priority: "event" });
+      if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(target, k, { x: ev.clientX, y: ev.clientY });
+      ws.fx.clearSelection();
+      ws.lastBrush = null;
+      return;
     }
     // A tip-less label selects the mark it is drawn over, as it hovers it;
     // over nothing it is clicked itself.
-    let target: EventTarget | null = ev.target;
     if (k != null) {
       const via = passThrough(k, ev.clientX, ev.clientY);
       if (via !== k) {
@@ -481,11 +493,14 @@ export function pointerFeature(
     // A lone plot hosting a plot-as-mark reports joins too, but no
     // element.
     ws.fx.shinyInput("click", ws.cellComposition ? { key: inputKey(k), element: k } : { key: inputKey(k) }, { priority: "event" });
-    // Click-to-source: surface the data rows behind the clicked grob (keyed by
-    // its data-vellum-id, which the SVG already carries). Opt-in via the plot's
-    // inspect_source(); a no-op otherwise and on empty space / in raster mode
-    // (no per-element node to read the id from).
-    if (ws.provenance && ws.provenance.on === "click") ws.fx.emitSource(target);
+    // Click-to-source: surface the data rows behind the clicked element (its
+    // key, within the grob its data-vellum-id names), or behind the clicked
+    // grob when its elements have no rows of their own. Opt-in via the plot's
+    // inspect_source(); a no-op otherwise and on empty space. In raster mode
+    // there is no node, only the key the click snapped to.
+    if (ws.provenance && ws.provenance.on === "click") {
+      ws.fx.emitSource(target, k, { x: ev.clientX, y: ev.clientY });
+    }
     // A legend swatch under the hide/mute policy toggles its series instead of
     // selecting it, once the double-click window has passed. The
     // second click of a double-click (detail >= 2) is left for onDblClick to

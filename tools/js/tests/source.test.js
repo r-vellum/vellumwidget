@@ -1,7 +1,7 @@
 // Click-to-source: inspect_source() payloads, the popover and per-mark source
 // tables (srcts/features/source.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, firePointer, finish } = require("./harness");
 
 // --- click-to-source (inspect_source): click a grob -> Shiny input + DOM event -
 {
@@ -242,6 +242,235 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, finish }
 
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
+}
+
+// --- click-to-source: one grob, many elements -> the clicked element's rows ---
+// A colour-mapped scatter is one grob; `elemAt` places its elements in the
+// element table, so a click returns the clicked point's row, not the layer's.
+{
+  const shinyCallsE = [];
+  HTMLWidgets.shinyMode = true;
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => shinyCallsE.push({ id: id, v: v }) };
+  const { el: eE } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+      '<g data-vellum-panel="panel-1-1">' +
+      '<g data-vellum-id="layer-1-point-g1">' +
+      '<circle data-key="a" cx="10" cy="10" r="3"/>' +
+      '<circle data-key="b" cx="40" cy="10" r="3"/>' +
+      '<circle data-key="c" cx="70" cy="10" r="3"/>' +
+      "</g>" +
+      '<g data-vellum-id="layer-2-bar-g1">' +
+      '<path data-key="u" d="M10 50h10v40h-10z"/>' +
+      '<path data-key="w" d="M40 50h10v40h-10z"/>' +
+      "</g>" +
+      '<g data-vellum-id="layer-3-hex-g1">' +
+      '<path data-key="h" d="M100 50h10v10h-10z"/>' +
+      "</g>" +
+      "</g></svg>",
+    elements: [{ key: "a" }, { key: "b" }, { key: "c" }, { key: "u" }, { key: "w" }, { key: "h" }],
+    provenance: {
+      on: "click",
+      byId: { "layer-1-point-g1": [4, 5, 6], "layer-2-bar-g1": [1, 2, 3, 4, 5, 6], "layer-3-hex-g1": [1, 2, 3] },
+      fields: ["v"],
+      values: [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }, { v: 6 }],
+      elemAt: { "layer-1-point-g1": 0, "layer-2-bar-g1": 3 },
+      elemRows: { "layer-2-bar-g1": [1, 3, 5, 2, 4, 6] },
+      elemOff: { "layer-2-bar-g1": [0, 3, 6] }
+    },
+    options: {}
+  }, 200, 100, "wid_src_elem");
+  let evE = null;
+  eE.addEventListener("vellum:source", (e) => (evE = e));
+  const clickE = (target) => {
+    const ev = new window.MouseEvent("click", { bubbles: true, clientX: 42, clientY: 12 });
+    Object.defineProperty(ev, "target", { value: target, enumerable: true });
+    eE.querySelector("svg").dispatchEvent(ev);
+  };
+
+  clickE(eE.querySelector('[data-key="b"]'));
+  ok(evE && JSON.stringify(evE.detail.rows) === "[5]", "element source: a point returns its own row, not its grob's");
+  ok(evE && evE.detail.key === "b" && evE.detail.id === "layer-1-point-g1", "element source: the event names the element's key and grob");
+  ok(evE && evE.detail.values.length === 1 && evE.detail.values[0].v === 5, "element source: values are the element's rows");
+  const shE = shinyCallsE.filter((c) => c.id === "wid_src_elem_source").pop();
+  ok(shE && shE.v.key === "b" && JSON.stringify(shE.v.rows) === "[5]", "element source: the Shiny input carries the key and the element's rows");
+
+  evE = null;
+  clickE(eE.querySelector('[data-key="w"]'));
+  ok(evE && JSON.stringify(evE.detail.rows) === "[2,4,6]", "element source: a bar returns the rows it counts (cut by elemOff)");
+
+  evE = null;
+  clickE(eE.querySelector('[data-key="h"]'));
+  ok(
+    evE && JSON.stringify(evE.detail.rows) === "[1,2,3]" && evE.detail.key === null,
+    "element source: a grob without element rows falls back to all its rows"
+  );
+
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+
+  // the pure resolver: a raster click has a key but no grob
+  const prov = {
+    byId: { g1: [7, 8, 9], g2: 3 },
+    elemAt: { g1: 0, g2: 3 },
+    sourceOf: { g2: "layer:2" }
+  };
+  const r1 = T.elementSourceRows(prov, [1], null);
+  ok(r1 && r1.id === "g1" && JSON.stringify(r1.rows) === "[8]", "elementSourceRows: a key's position finds its grob without a node");
+  const r2 = T.elementSourceRows(prov, [0, 2], "g1");
+  ok(r2 && JSON.stringify(r2.rows) === "[7,9]", "elementSourceRows: elements sharing a key union their rows");
+  const r3 = T.elementSourceRows(prov, [3], null);
+  ok(r3 && r3.id === "g2" && JSON.stringify(r3.rows) === "[3]", "elementSourceRows: an auto-unboxed one-row grob resolves");
+  ok(T.elementSourceRows(prov, [1], "g2") === null, "elementSourceRows: a key outside the clicked grob is no hit");
+  ok(T.elementSourceRows(prov, [9], null) === null, "elementSourceRows: a position no grob lists is no hit");
+  ok(T.elementSourceRows({ byId: {} }, [0], null) === null, "elementSourceRows: an older payload has no element rows");
+}
+
+// --- click-to-source alone: keys that take no hover or selection ---
+// inspect_source() on a plot that declares nothing else interactive keys its
+// marks only so the click can name one; `srcOnly` places them, and the widget
+// acts as on the unkeyed plot apart from the click-to-source answer.
+{
+  const calls = [];
+  HTMLWidgets.shinyMode = true;
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => calls.push({ id: id, v: v }) };
+  const { el: eK, svg: svgK, inst: iK } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-point-g1">' +
+      '<path data-key="p1-1:l1:1" d="M1 1h9v9z"/><path data-key="p1-1:l1:2" d="M40 1h9v9z"/>' +
+      "</g>" +
+      '<g data-vellum-id="layer-2-smooth-g1"><path d="M1 20L59 20"/></g>' +
+      "</svg>",
+    elements: [
+      { key: "p1-1:l1:1", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "p1-1:l1:2", x0: 40, y0: 1, x1: 49, y1: 10 }
+    ],
+    provenance: {
+      on: "click",
+      srcOnly: [0, 2],
+      byId: { "layer-1-point-g1": [3, 7], "layer-2-smooth-g1": [1, 2, 3, 4, 5, 6, 7, 8] },
+      fields: ["v"],
+      elemAt: { "layer-1-point-g1": 0 },
+      elemRows: { "layer-2-smooth-g1": [2, 4, 6] },
+      elemOff: { "layer-2-smooth-g1": [0, 3] }
+    },
+    options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, nearest: true, a11y: true, selectMode: "multiple" }
+  }, 60, 30, "wid_src_keyed");
+  const last = (name) => calls.filter((c) => c.id === "wid_src_keyed_" + name).pop();
+  let evK = null;
+  eK.addEventListener("vellum:source", (e) => (evK = e));
+  const nodeB = eK.querySelector('[data-key="p1-1:l1:2"]');
+
+  calls.length = 0;
+  fireOn(svgK, "pointermove", nodeB);
+  ok(eK.querySelectorAll(".vellumwidget-hl").length === 0, "source-only keys: hovering a mark highlights nothing");
+  ok(!last("hover"), "source-only keys: hovering a mark sets no _hover");
+
+  fireOn(svgK, "click", nodeB);
+  ok(evK && JSON.stringify(evK.detail.rows) === "[7]", "source-only keys: a click still returns the mark's own row");
+  ok(last("click") && last("click").v.key === null, "source-only keys: _click carries no key, as for an unkeyed mark");
+  ok(eK.querySelectorAll(".vellumwidget-selected").length === 0, "source-only keys: a click selects nothing");
+  const sel = last("selected");
+  ok(!sel || sel.v.length === 0, "source-only keys: _selected stays empty");
+
+  // an unkeyed one-element grob (a fitted smooth) answers with its own rows
+  evK = null;
+  fireOn(svgK, "click", eK.querySelector('[data-vellum-id="layer-2-smooth-g1"] path'));
+  ok(evK && JSON.stringify(evK.detail.rows) === "[2,4,6]", "a fitted smooth returns its group's rows, not the layer's");
+
+  ok(
+    iK._test.dropInert(iK._test.brushKeysIn({ x0: 0, y0: 0, x1: 60, y1: 30 })).length === 0,
+    "source-only keys: a brush over the marks takes none of them"
+  );
+  ok(eK.querySelectorAll('[tabindex="-1"][role="graphics-symbol"]').length === 0, "source-only keys: the marks are not focusable");
+  ok(eK.querySelector(".vellumwidget-data-table") === null, "source-only keys: no data table of the keys");
+
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
+// --- a composition: a source-only cell beside an interactive cell ---
+// Only the source-only cell's elements are inert; the other cell's marks hover,
+// select and brush as they would without it, in either order.
+for (const order of ["source-first", "source-last"]) {
+  const calls = [];
+  HTMLWidgets.shinyMode = true;
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => calls.push({ id: id, v: v }) };
+  const pts = '<g data-vellum-id="layer-1-point-g1"><path data-key="cell-1:p1-1:l1:1" d="M1 1h9v9z"/></g>';
+  const bars = '<g data-vellum-id="layer-1-bar-g1"><path data-key="cell-2:b" d="M40 1h9v9z"/></g>';
+  const ptEl = { key: "cell-1:p1-1:l1:1", join: "1", x0: 1, y0: 1, x1: 10, y1: 10 };
+  const barEl = { key: "cell-2:b", join: "b", tooltip: "B", x0: 40, y0: 1, x1: 49, y1: 10 };
+  const first = order === "source-first";
+  const id = "wid_src_comp_" + order;
+  const { el: eC, svg: svgC, inst: iC } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' + (first ? pts + bars : bars + pts) + "</svg>",
+    elements: first ? [ptEl, barEl] : [barEl, ptEl],
+    provenance: {
+      on: "click",
+      srcOnly: [first ? 0 : 1, 1],
+      byId: { "layer-1-point-g1": [5] },
+      fields: ["v"],
+      elemAt: { "layer-1-point-g1": first ? 0 : 1 }
+    },
+    options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, nearest: true, a11y: true, selectMode: "multiple" }
+  }, 60, 30, id);
+  const last = (name) => calls.filter((c) => c.id === id + "_" + name).pop();
+  let evC = null;
+  eC.addEventListener("vellum:source", (e) => (evC = e));
+  const pt = eC.querySelector('[data-key="cell-1:p1-1:l1:1"]');
+  const bar = eC.querySelector('[data-key="cell-2:b"]');
+
+  fireOn(svgC, "pointermove", bar);
+  ok(eC.querySelectorAll(".vellumwidget-hl").length > 0, order + ": the interactive cell's mark still hovers");
+  ok(
+    pt.classList.contains("vellumwidget-srconly") && !bar.classList.contains("vellumwidget-srconly"),
+    order + ": only the source-only mark is exempt from the hover dimming"
+  );
+  fireOn(svgC, "pointermove", pt);
+  ok(eC.querySelectorAll(".vellumwidget-hl").length === 0, order + ": the source-only cell's mark does not hover");
+
+  fireOn(svgC, "click", bar);
+  ok(bar.classList.contains("vellumwidget-selected"), order + ": the interactive cell's mark still selects");
+  ok(last("selected") && JSON.stringify(last("selected").v) === '["cell-2:b"]', order + ": _selected carries it");
+
+  calls.length = 0;
+  evC = null;
+  fireOn(svgC, "click", pt);
+  ok(evC && JSON.stringify(evC.detail.rows) === "[5]", order + ": the source-only mark returns its row");
+  ok(!pt.classList.contains("vellumwidget-selected"), order + ": the source-only mark does not select");
+
+  const whole = { x0: 0, y0: 0, x1: 60, y1: 30 };
+  ok(
+    JSON.stringify(iC._test.dropInert(iC._test.brushKeysIn(whole))) === '["cell-2:b"]',
+    order + ": a brush over both cells takes only the interactive mark"
+  );
+  ok(
+    bar.getAttribute("role") === "graphics-symbol" && pt.getAttribute("role") === null,
+    order + ": only the interactive mark is focusable"
+  );
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
+// --- click-to-source in raster mode: the click snaps to a key, no node ---
+{
+  let evR = null;
+  const { el: eR, svg: svgR, inst: iR } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1"></g></svg>',
+    elements: { key: ["a", "b", "c"], mark: ["point", "point", "point"], x0: [9, 49, 89], y0: [24, 24, 24], x1: [11, 51, 91], y1: [26, 26, 26] },
+    marks: { href: "data:image/png;base64,", width: 100, height: 50 },
+    provenance: { on: "click", byId: { "layer-1-point-g1": [10, 20, 30] }, fields: ["v"], elemAt: { "layer-1-point-g1": 0 } },
+    options: { raster: true, hover: true, select: true, nearest: true, selectMode: "multiple" }
+  }, 100, 50, "wid_src_raster");
+  ok(iR._test.rasterMode(), "raster source: the fixture renders in raster mode");
+  svgR.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 50, right: 100, bottom: 50 });
+  eR.addEventListener("vellum:source", (e) => (evR = e));
+  const ev = new window.MouseEvent("click", { bubbles: true, clientX: 50, clientY: 25 });
+  Object.defineProperty(ev, "target", { value: svgR, enumerable: true });
+  svgR.dispatchEvent(ev);
+  ok(evR && evR.detail.key === "b" && JSON.stringify(evR.detail.rows) === "[20]",
+    "raster source: a click snapped to a mark returns that mark's row");
 }
 
 finish();

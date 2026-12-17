@@ -375,6 +375,13 @@ export interface MarksLayer {
 // fields/values) unless `sourceOf` names another table -- a layer drawn from its
 // own `data =` -- whose fields/values are in `sources`. An older payload has
 // neither, and every element reads the plot data.
+// One grob draws many elements (a colour-mapped scatter is one grob), so a
+// grob whose elements have rows of their own also says where its elements
+// start in the element table (`elemAt`); element i of the grob is element
+// `elemAt[id] + i`. Its rows are `elemRows[id]` (else `byId[id]`), one per
+// element, or cut by `elemOff[id]` (0-based, one more than the elements). A
+// one-element grob with no keyed elements (a fitted smooth) has no `elemAt`
+// but its `elemRows` and two-entry `elemOff`: a click on it reads those.
 export interface Provenance {
   on: string; // "click" | "hover"
   byId: Record<string, number[]>; // data-vellum-id -> 1-based source row indices
@@ -382,6 +389,10 @@ export interface Provenance {
   values?: Record<string, unknown>[]; // plot-data rows (optional; heavier)
   sourceOf?: Record<string, string>; // data-vellum-id -> source name; absent = "plot"
   sources?: Record<string, ProvenanceSource>; // non-plot source tables, by name
+  elemAt?: Record<string, number>; // data-vellum-id -> its first element's position
+  elemRows?: Record<string, number[]>; // data-vellum-id -> its elements' rows, in order
+  elemOff?: Record<string, number[]>; // data-vellum-id -> cuts of those rows per element
+  srcOnly?: number[]; // runs (start, length, ...) of elements keyed for click-to-source alone
 }
 
 export interface ProvenanceSource {
