@@ -249,6 +249,7 @@ export function detailFeature(
       n.setAttribute("stroke-linejoin", pt.join);
     }
     n.setAttribute("data-key", dl.keys[dl.key[i]]);
+    if (ws.srcOnly[dl.keys[dl.key[i]]]) n.classList.add("vellumwidget-srconly"); // not dimmed by hover
     const ci = dl.clip[i];
     if (D && ci > 0 && dl.clips[ci - 1] && dl.clips[ci - 1].pn > 0) n.setAttribute("clip-path", "url(#" + clipRef(D, dl, ci) + ")");
     // Constant glyph size and stroke width under axis zoom, as setupConstantMarks

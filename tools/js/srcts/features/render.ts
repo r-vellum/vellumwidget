@@ -7,6 +7,7 @@ import { isScalesBound } from "./bindScales";
 import { runSvgsOf } from "./runStyle";
 import { DIM_OVERLAY_MIN, SVGNS } from "./constants";
 import { cssEscape } from "../css";
+import { sourceOnlySet } from "../dom";
 import { isDarkBg, sceneBackgrounds } from "../ink";
 import { watchRemoval } from "../linking";
 import { registerProxyHandler, takePendingCalls } from "../shiny";
@@ -335,6 +336,9 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     ws.colorbar = x.colorbar || null;
     ws.interactions = x.interactions || null;
     ws.provenance = x.provenance || null;
+    // Elements keyed for click-to-source alone stay out of hover and
+    // selection (inert), cell by cell in a composition.
+    ws.srcOnly = sourceOnlySet(ws.provenance, ws.elements);
     // A composition (hconcat(), vconcat(), wrap_plots()): its panels name
     // their cell. Only there does a mark's `join` stand for its data_id
     // outside the widget; a lone plot's joins (facet keys, graph
@@ -458,6 +462,9 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
       for (let i = 0; i < keyed.length; i++) {
         const k = keyed[i].getAttribute("data-key");
         if (k != null) (ws.nodesByKey[k] = ws.nodesByKey[k] || []).push(keyed[i]);
+        // A mark keyed for click-to-source alone is not dimmed by another
+        // mark's hover, as the unkeyed mark it stands for would not be.
+        if (k != null && ws.srcOnly[k]) keyed[i].classList.add("vellumwidget-srconly");
       }
     }
     if (ws.svgEl) {

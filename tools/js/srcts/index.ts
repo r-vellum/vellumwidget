@@ -37,7 +37,7 @@ import { proxyFeature } from "./features/proxy";
 import { rasterFeature } from "./features/raster";
 import { renderFeature } from "./features/render";
 import { selectionFeature } from "./features/selection";
-import { sourceFeature } from "./features/source";
+import { elementSourceRows, sourceFeature } from "./features/source";
 import { toolbarFeature } from "./features/toolbar";
 import { viewportFeature } from "./features/viewport";
 import { distToBbox, distToGeom, distToSegment2, rectsIntersect, unionBbox } from "./geometry";
@@ -388,6 +388,7 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   secAxisMap,
   secTicks,
   sourceTable,
+  elementSourceRows,
   decodeDisplayList,
   fillBboxes,
   tracePoint,

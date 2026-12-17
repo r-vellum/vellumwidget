@@ -296,7 +296,8 @@ export function selectionFeature(
   // hidden datum can be hovered, tooltipped, or (re-)selected. Muted legend marks
   // stay visible and are NOT inert.
   function inert(k: string): boolean {
-    return !!ws.hiddenKeySet[k] || !!ws.filteredKeySet[k] || !!ws.colorHiddenSet[k] || !!ws.emptySwatchSet[k];
+    return !!ws.hiddenKeySet[k] || !!ws.filteredKeySet[k] || !!ws.colorHiddenSet[k] || !!ws.emptySwatchSet[k] ||
+      !!ws.srcOnly[k];
   }
 
   function dropInert(keys: string[]): string[] {

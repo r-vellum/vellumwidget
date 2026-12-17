@@ -456,7 +456,11 @@ as_widget <- function(
   # source-row payload only when the spec opted in, so an ordinary widget carries
   # no extra weight. Keyed by data-vellum-id, which the SVG already carries.
   if (!is.null(interactions) && !is.null(interactions$source)) {
-    payload$provenance <- .vellumwidget_provenance(x, interactions$source)
+    payload$provenance <- .vellumwidget_provenance(
+      x,
+      interactions$source,
+      element_ids = .keyed_element_ids(model)
+    )
   }
 
   # Load crosstalk's client library only when a SharedData/group is used, so a
@@ -719,8 +723,23 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #            (a layer's own `data =`, tagged "layer:<i>"); absent means "plot"
 #   sources  source name -> list(fields, values), ONLY for those non-plot tables
 #            (the plot table is the top-level fields/values, not repeated)
+#   elemAt   id -> the 0-based position of the grob's first element in the
+#            element table, ONLY for grobs whose elements map to rows of their
+#            own and sit there in one run (`.element_provenance()`)
+#   elemRows id -> the source rows of its elements in element order, ONLY
+#            where they differ from `byId`; also for a one-element grob with
+#            no place in the table (an unkeyed fitted smooth)
+#   elemOff  id -> 0-based cuts of those rows per element, ONLY where an
+#            element draws other than exactly one row
+#   srcOnly  the element-table positions (0-based) of elements keyed for
+#            click-to-source alone, as runs `start, length, start, length, ...`
+#            (`.source_only_runs()`): grobs vellumplot flags `source_keys`
+#            (`inspect_source()` on a plot, or a composition cell, declaring
+#            nothing else interactive). The runtime keeps those elements out
+#            of hover and selection; every other element is as before.
 # An untagged element (older vellumplot, no `source`) is the plot data.
-.vellumwidget_provenance <- function(x, src) {
+# `element_ids` is the grob id of each element of the widget's element table.
+.vellumwidget_provenance <- function(x, src, element_ids = NULL) {
   if (!requireNamespace("vellumplot", quietly = TRUE)) {
     return(NULL)
   }
@@ -769,6 +788,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     byId = by_id,
     fields = I(as.character(unlist(pl$fields)))
   )
+  out <- c(out, .element_provenance(pl$elements, element_ids, names(by_id)))
+  src_only <- .source_only_runs(pl$elements, element_ids)
+  if (length(src_only)) {
+    out$srcOnly <- I(src_only)
+  }
   if (with_values) {
     out$values <- pl$data
   }
@@ -785,6 +809,96 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     }
   }
   out
+}
+
+# The grob id (`data-vellum-id`) of each element of the widget's element
+# table: the keyed rows of the scene model, as `.vellumwidget_elements()`
+# keeps them.
+.keyed_element_ids <- function(model) {
+  el <- model$elements
+  if (is.null(el) || !nrow(el)) {
+    return(character(0))
+  }
+  as.character(el$id[!is.na(el$key)])
+}
+
+# The per-element half of the click-to-source payload, so a click resolves to
+# the clicked element's rows rather than its whole grob's (a colour-mapped
+# scatter is one grob). For each grob whose provenance counts elements with
+# rows of their own (`n_elements`, from vellumplot) and whose elements form
+# one run of that length in the element table: where the run starts
+# (`elemAt`), its element rows when vellumplot lists them apart from the
+# grob's `byId` rows (`elemRows`), and the cuts when an element draws other
+# than one row (`elemOff`). A 50k-point scatter needs only its start: its
+# rows are `byId`, one per point. A grob left out falls back to its whole
+# rows in the runtime. `ids` are the grobs `byId` carries.
+.element_provenance <- function(elements, element_ids, ids) {
+  if (!length(elements)) {
+    return(list())
+  }
+  runs <- if (length(element_ids)) {
+    split(seq_along(element_ids), element_ids)
+  } else {
+    list()
+  }
+  at <- list()
+  rows <- list()
+  off <- list()
+  for (e in elements) {
+    id <- e$id
+    n <- e$n_elements
+    if (is.null(n) || !n || !id %in% ids) {
+      next
+    }
+    pos <- runs[[id]]
+    lined_up <- length(pos) == n && !any(diff(pos) != 1L)
+    # A grob of one element that is not in the table (an unkeyed fitted
+    # smooth) is still clicked by its grob id, so its rows ship without a
+    # place.
+    if (!lined_up && !(n == 1L && !length(pos))) {
+      next
+    }
+    if (lined_up) {
+      at[[id]] <- pos[[1L]] - 1L
+    }
+    if (!is.null(e$element_rows)) {
+      rows[[id]] <- I(as.integer(e$element_rows))
+    }
+    if (!is.null(e$element_offsets)) {
+      off[[id]] <- I(as.integer(e$element_offsets))
+    }
+  }
+  out <- list()
+  if (length(at)) {
+    out$elemAt <- at
+  }
+  if (length(rows)) {
+    out$elemRows <- rows
+  }
+  if (length(off)) {
+    out$elemOff <- off
+  }
+  out
+}
+
+# The element-table positions (0-based) of the elements of grobs whose keys
+# exist only for click-to-source (`source_keys` from vellumplot), as runs
+# `start, length, ...`: a 50k-point source-only scatter is one run.
+.source_only_runs <- function(elements, element_ids) {
+  ids <- unlist(lapply(elements, function(e) {
+    if (isTRUE(e$source_keys)) e$id
+  }))
+  if (!length(ids) || !length(element_ids)) {
+    return(integer(0))
+  }
+  pos <- which(element_ids %in% ids) - 1L
+  if (!length(pos)) {
+    return(integer(0))
+  }
+  brk <- c(TRUE, diff(pos) != 1L)
+  starts <- pos[brk]
+  lens <- diff(c(which(brk), length(pos) + 1L))
+  as.integer(rbind(starts, lens))
 }
 
 # Whether the crosstalk package is installed (a seam for the tests).

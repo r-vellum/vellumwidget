@@ -153,6 +153,208 @@ test_that("an untagged element (older vellumplot) falls back to the plot data", 
   expect_length(prov$values, 3L)
 })
 
+skip_if_no_element_rows <- function(p) {
+  pl <- vellumplot::provenance_payload(p)
+  skip_if(
+    !any(vapply(pl$elements, function(e) !is.null(e$n_elements), NA)),
+    "installed vellumplot ships no per-element rows"
+  )
+  pl
+}
+
+# What the runtime reads for element `pos` (0-based) of the element table.
+element_rows_at <- function(prov, pos) {
+  for (id in names(prov$elemAt)) {
+    i <- pos - prov$elemAt[[id]]
+    rows <- as.integer(prov$elemRows[[id]] %||% prov$byId[[id]])
+    off <- if (!is.null(prov$elemOff[[id]])) as.integer(prov$elemOff[[id]])
+    n <- if (is.null(off)) length(rows) else length(off) - 1L
+    if (i < 0L || i >= n) {
+      next
+    }
+    return(
+      if (is.null(off)) {
+        rows[i + 1L]
+      } else {
+        rows[seq.int(off[i + 1L] + 1L, length.out = off[i + 2L] - off[i + 1L])]
+      }
+    )
+  }
+  NULL
+}
+
+test_that("a colour-mapped scatter places each point's row, at no extra rows", {
+  df <- data.frame(
+    x = 1:40,
+    y = (1:40) %% 7,
+    g = rep(c("a", "b", "c", "d"), 10)
+  )
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, color = g) |>
+    vellumplot::inspect_source()
+  skip_if_no_element_rows(p)
+  prov <- as_widget(p)$x$provenance
+  expect_named(prov$elemAt, "layer-1-point-g1")
+  # the points' rows are the grob's own, one each: nothing more ships
+  expect_null(prov$elemRows)
+  expect_null(prov$elemOff)
+  for (pos in c(0L, 7L, 39L)) {
+    expect_identical(element_rows_at(prov, pos), pos + 1L)
+  }
+})
+
+test_that("a counted bar places the rows it counts", {
+  df <- data.frame(g = rep(c("a", "b", "c"), 4), h = rep(c("u", "w"), 6))
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_bar(x = g, fill = h) |>
+    vellumplot::inspect_source()
+  skip_if_no_element_rows(p)
+  prov <- as_widget(p)$x$provenance
+  expect_length(prov$elemAt, 1L)
+  expect_false(is.null(prov$elemOff))
+  start <- prov$elemAt[[1]]
+  for (i in 0:5) {
+    r <- element_rows_at(prov, start + i)
+    expect_length(r, 2L)
+    expect_length(unique(paste(df$g[r], df$h[r])), 1L)
+  }
+})
+
+test_that("a grob whose elements have no rows of their own is left whole", {
+  set.seed(1)
+  df <- data.frame(x = 1:30, y = rnorm(30))
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_smooth(x = x, y = y) |>
+    vellumplot::inspect_source()
+  prov <- suppressMessages(as_widget(p))$x$provenance
+  expect_null(prov$elemAt)
+  expect_null(prov$elemRows)
+  expect_true(all(lengths(prov$byId) == 30L))
+})
+
+test_that("a grouped smooth ships its group's rows though it is unkeyed", {
+  set.seed(1)
+  df <- data.frame(x = 1:30, y = rnorm(30), g = rep(c("a", "b"), 15))
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_smooth(x = x, y = y, color = g) |>
+    vellumplot::inspect_source()
+  skip_if_no_element_rows(p)
+  prov <- suppressMessages(as_widget(p))$x$provenance
+  expect_null(prov$elemAt)
+  expect_gt(length(prov$elemRows), 0L)
+  for (id in names(prov$elemRows)) {
+    expect_length(as.integer(prov$elemOff[[id]]), 2L)
+    expect_length(unique(df$g[as.integer(prov$elemRows[[id]])]), 1L)
+  }
+})
+
+# The keys of the widget's element table, in its order: the scene model's
+# keyed elements.
+table_keys <- function(p) {
+  k <- vellum::scene_model(vellum::as_vellum_scene(p))$elements$key
+  k[!is.na(k)]
+}
+
+# The keys of the element-table positions `srcOnly` (start, length, ...)
+# covers.
+src_only_keys <- function(w, p) {
+  runs <- as.integer(w$x$provenance$srcOnly)
+  keys <- table_keys(p)
+  if (!length(runs)) {
+    return(character(0))
+  }
+  pos <- unlist(lapply(seq(1L, length(runs), by = 2L), function(i) {
+    runs[i] + seq_len(runs[i + 1L])
+  }))
+  keys[pos]
+}
+
+skip_if_no_source_keys <- function(p) {
+  pl <- vellumplot::provenance_payload(p)
+  skip_if(
+    !any(vapply(pl$elements, function(e) isTRUE(e$source_keys), NA)),
+    "installed vellumplot does not flag source-only keys"
+  )
+}
+
+test_that("marks keyed for click-to-source alone are flagged, and only then", {
+  df <- data.frame(x = 1:8, y = 1:8, g = rep(c("a", "b"), 4))
+  base <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, color = g)
+  skip_if_no_source_keys(vellumplot::inspect_source(base))
+  ps <- vellumplot::inspect_source(base)
+  w <- as_widget(ps)
+  expect_identical(as.integer(w$x$provenance$srcOnly), c(0L, 8L))
+  expect_setequal(src_only_keys(w, ps), table_keys(ps))
+  # a plot with a selection keeps its interaction: nothing flagged, same keys
+  sel <- base |> vellumplot::select_point("pick")
+  w_both <- as_widget(vellumplot::inspect_source(sel))
+  expect_null(w_both$x$provenance$srcOnly)
+  expect_identical(table_keys(vellumplot::inspect_source(sel)), table_keys(sel))
+  # and a plain plot without inspect_source() has no keys at all
+  expect_length(table_keys(base), 0L)
+})
+
+test_that("in a composition only the source-only cell's marks are flagged", {
+  df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg, cyl = factor(mtcars$cyl))
+  a <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg, color = cyl) |>
+    vellumplot::inspect_source()
+  skip_if_no_source_keys(a)
+  bs <- vellumplot::vplot(df) |>
+    vellumplot::mark_bar(x = cyl, fill = cyl) |>
+    vellumplot::select_point("s")
+  bt <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg, tooltip = cyl)
+  plain_a <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg, color = cyl)
+  for (other in list(bs, bt)) {
+    for (first in c(TRUE, FALSE)) {
+      comp <- if (first) {
+        vellumplot::hconcat(a, other)
+      } else {
+        vellumplot::hconcat(other, a)
+      }
+      ref <- if (first) {
+        vellumplot::hconcat(plain_a, other)
+      } else {
+        vellumplot::hconcat(other, plain_a)
+      }
+      w <- as_widget(comp)
+      flagged <- src_only_keys(w, comp)
+      # exactly the source cell's 32 points, none of the other cell's marks
+      cell <- if (first) "cell-1:" else "cell-2:"
+      expect_length(flagged, nrow(df))
+      expect_true(all(startsWith(flagged, cell)))
+      # the other cell keeps exactly the keys it has without the source cell
+      expect_setequal(setdiff(table_keys(comp), flagged), table_keys(ref))
+    }
+  }
+})
+
+test_that("element provenance skips grobs whose elements do not line up", {
+  elements <- list(
+    list(id = "g1", rows = 1:3, n_elements = 3L),
+    list(id = "g2", rows = 4:6, n_elements = 3L),
+    list(id = "g3", rows = 7:8, n_elements = 2L),
+    list(
+      id = "g4",
+      rows = 1:8,
+      n_elements = 1L,
+      element_rows = 2:3,
+      element_offsets = c(0L, 2L)
+    )
+  )
+  # g2's elements are split by g3's, and g3 lists one element too few; g4 is
+  # one element with no place in the table
+  ids <- c("g1", "g1", "g1", "g2", "g3", "g2", "g2", "g3", "g3", "g3")
+  out <- .element_provenance(elements, ids, c("g1", "g2", "g3", "g4"))
+  expect_identical(out$elemAt, list(g1 = 0L))
+  expect_identical(names(out$elemRows), "g4")
+  expect_identical(as.integer(out$elemOff$g4), c(0L, 2L))
+  expect_identical(.element_provenance(list(), ids, "g1"), list())
+})
+
 test_that("a failing source payload warns and the widget renders without it", {
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)
   p <- vellumplot::vplot(df) |>

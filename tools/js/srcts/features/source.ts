@@ -1,37 +1,128 @@
 // Click-to-source: provenance read-back and the source-row popover.
 
 import { sourceTable, vellumIdOf } from "../dom";
+import type { Provenance } from "../types";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
+// htmlwidgets auto-unboxes a length-1 vector: a one-row list may arrive as a
+// bare number.
+function asRows(raw: unknown): number[] {
+  return Array.isArray(raw) ? (raw as number[]) : raw == null ? [] : [raw as number];
+}
+
+// The rows element `i` of grob `id` draws, from its per-element provenance.
+function rowsOfElement(prov: Provenance, id: string, i: number): number[] {
+  const rows = asRows((prov.elemRows && prov.elemRows[id]) || prov.byId[id]);
+  const off = prov.elemOff && prov.elemOff[id] != null ? asRows(prov.elemOff[id]) : null;
+  if (!off) return i < rows.length ? [rows[i]] : [];
+  return i + 1 < off.length ? rows.slice(off[i], off[i + 1]) : [];
+}
+
+// How many elements grob `id` lists rows for.
+function elementCount(prov: Provenance, id: string): number {
+  const off = prov.elemOff && prov.elemOff[id] != null ? asRows(prov.elemOff[id]) : null;
+  if (off) return Math.max(0, off.length - 1);
+  return asRows((prov.elemRows && prov.elemRows[id]) || prov.byId[id]).length;
+}
+
+// The rows behind the element(s) keyed `key` -- every element with that key
+// in grob `pid` when the click names a grob, else in the first grob that
+// holds one (a raster click has only the key) and in any other grob reading
+// the same table. `positions` are the key's places in the element table.
+// Null when no grob lists rows for those elements: the caller then falls back
+// to the whole grob.
+export function elementSourceRows(
+  prov: Provenance,
+  positions: number[],
+  pid: string | null,
+): { id: string; rows: number[] } | null {
+  const at = prov.elemAt;
+  if (!at || !positions.length) return null;
+  const ids = Object.keys(at);
+  let first: string | null = null;
+  let source: string | null = null;
+  const seen: Record<number, boolean> = {};
+  const rows: number[] = [];
+  for (const pos of positions) {
+    for (const id of ids) {
+      const i = pos - at[id];
+      if (i < 0 || i >= elementCount(prov, id)) continue;
+      if (pid != null && id !== pid) continue;
+      const src = (prov.sourceOf && prov.sourceOf[id]) || "plot";
+      if (first == null) {
+        first = id;
+        source = src;
+      } else if (src !== source) continue;
+      for (const r of rowsOfElement(prov, id, i)) {
+        if (!seen[r]) {
+          seen[r] = true;
+          rows.push(r);
+        }
+      }
+    }
+  }
+  if (first == null) return null;
+  rows.sort((a, b) => a - b);
+  return { id: first, rows };
+}
+
 export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & FeatureHooks {
-  // Resolve the clicked grob's source rows and announce them: a Shiny input
+  // Resolve the clicked element's source rows and announce them: a Shiny input
   // (`input$<id>_source`) and a bubbling `vellum:source` DOM event any host can
-  // listen for, plus a lightweight popover when values are shipped.
-  function emitSource(target: EventTarget | null): void {
+  // listen for, plus a lightweight popover when values are shipped. The element
+  // is the clicked `key` within the grob `target` names; a grob whose elements
+  // list no rows of their own answers with all its rows.
+  function emitSource(
+    target: EventTarget | null,
+    key?: string | null,
+    at?: { x: number; y: number } | null,
+  ): void {
     if (!ws.provenance) return;
-    const pid = vellumIdOf(target);
-    const raw = pid ? ws.provenance.byId[pid] : undefined;
-    // Be robust to a single-element group serialising as a scalar rather than a
-    // one-element array (htmlwidgets auto-unboxes length-1 vectors).
-    const rows: number[] = Array.isArray(raw) ? raw : raw == null ? [] : [raw as number];
+    const prov = ws.provenance;
+    let pid = vellumIdOf(target);
+    let rows: number[] = [];
+    let hit: { id: string; rows: number[] } | null = null;
+    // A clicked grob without element rows keeps its whole rows, even when its
+    // key also keys an element of another grob (layers linked by `data_id`).
+    if (key != null && prov.elemAt && (pid == null || pid in prov.elemAt)) {
+      const positions: number[] = [];
+      for (let i = 0; i < ws.elements.length; i++) if (ws.elements[i].key === key) positions.push(i);
+      hit = elementSourceRows(prov, positions, pid);
+    }
+    if (hit) {
+      pid = hit.id;
+      rows = hit.rows;
+    } else if (pid) {
+      // A grob of one unkeyed element (a fitted smooth) names that element's
+      // rows directly; any other grob answers with all its rows.
+      const one = !(prov.elemAt && pid in prov.elemAt) && prov.elemOff && prov.elemOff[pid] != null &&
+        asRows(prov.elemOff[pid]).length === 2;
+      rows = one ? rowsOfElement(prov, pid, 0) : asRows(prov.byId[pid]);
+    }
     if (!pid || !rows.length) {
       hideSourcePopover();
       return;
     }
-    const tbl = sourceTable(ws.provenance, pid);
+    const tbl = sourceTable(prov, pid);
+    const elementKey = hit ? key : null;
     ws.fx.shinyInput(
       "source",
-      { id: pid, source: tbl.source, rows, fields: tbl.fields },
+      { id: pid, key: elementKey, source: tbl.source, rows, fields: tbl.fields },
       { priority: "event" },
     );
     const values = tbl.values ? rows.map((r) => tbl.values![r - 1]).filter(Boolean) : null;
     ws.el.dispatchEvent(
       new window.CustomEvent("vellum:source", {
-        detail: { id: pid, source: tbl.source, rows, fields: tbl.fields, values },
+        detail: { id: pid, key: elementKey, source: tbl.source, rows, fields: tbl.fields, values },
         bubbles: true,
       }),
     );
-    if (values) showSourcePopover(target as Element, tbl.fields, values);
+    if (values) {
+      // Beside the clicked node, or where the click landed when there is none
+      // (a raster mark).
+      const node = vellumIdOf(target) ? (target as Element) : null;
+      showSourcePopover(node, at || null, tbl.fields, values);
+    }
   }
 
   function hideSourcePopover(): void {
@@ -45,7 +136,8 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & 
   // deliberately plain; a host can suppress it by handling `vellum:source` and
   // using inspect_source(values = FALSE).
   function showSourcePopover(
-    node: Element,
+    node: Element | null,
+    at: { x: number; y: number } | null,
     fields: string[],
     values: Record<string, unknown>[],
   ): void {
@@ -88,11 +180,20 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & 
       more.textContent = "+" + (values.length - 12) + " more";
       pop.appendChild(more);
     }
-    // position near the clicked node, clamped to the container.
-    const nb = (node as SVGGraphicsElement).getBoundingClientRect();
+    // position near the clicked node (or point), clamped to the container.
     const cb = ws.el.getBoundingClientRect();
-    pop.style.left = Math.min(nb.left - cb.left + 8, Math.max(0, cb.width - 220)) + "px";
-    pop.style.top = Math.max(0, nb.top - cb.top + 8) + "px";
+    let left = 0;
+    let top = 0;
+    if (node) {
+      const nb = (node as SVGGraphicsElement).getBoundingClientRect();
+      left = nb.left;
+      top = nb.top;
+    } else if (at) {
+      left = at.x;
+      top = at.y;
+    }
+    pop.style.left = Math.min(left - cb.left + 8, Math.max(0, cb.width - 220)) + "px";
+    pop.style.top = Math.max(0, top - cb.top + 8) + "px";
     ws.el.appendChild(pop);
     ws.sourcePopover = pop;
   }
