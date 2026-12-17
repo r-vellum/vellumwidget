@@ -190,9 +190,11 @@ boxes shortlists candidates, and the true geometry ranks them.
   selection on an animation.
 - **Click to source.**
   [`inspect_source()`](https://r-vellum.github.io/vellumplot/reference/inspect_source.html)
-  in the plot makes a click report the data rows behind the mark — as a
-  DOM event, as `input$<id>_source` under Shiny, and as a small popover.
-  Opt-in rides the spec, so it costs a plain widget nothing.
+  in the plot makes a click report the data rows behind the clicked mark
+  — one point’s row, the rows a bar counts, a line’s group — as a DOM
+  event, as `input$<id>_source` under Shiny (with the mark’s `key`), and
+  as a small popover. Opt-in rides the spec, so it costs a plain widget
+  nothing.
 - **Accessibility.** Marks are focusable and arrow-key navigable, with a
   live region announcing the focused mark and a data table behind the
   figure. Text stays real `<text>` in SVG mode, so it is selectable and
