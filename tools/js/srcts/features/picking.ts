@@ -264,11 +264,23 @@ export function pickingFeature(
   // other — the seed for unified hover in open space, so the shared readout
   // tracks the cursor along the axis regardless of vertical (or horizontal)
   // distance. No radius cap: the pointer is already inside the plot.
+  // Inert marks (hidden, filtered, keyed for click-to-source alone) are passed
+  // over: the seed is the nearest mark the hover can act on, so an inert mark
+  // nearer the cursor does not leave the readout empty.
   function nearestAxisKey(axis: "x" | "y", coord: number): string | null {
     const sorted = axis === "x" ? ws.sortedCx : ws.sortedCy;
     const keys = axis === "x" ? ws.sortedCxKeys : ws.sortedCyKeys;
     const i = nearestSortedIdx(sorted, coord);
-    return i >= 0 ? keys[i] : null;
+    if (i < 0) return null;
+    // Walk outward from the nearest position, taking the closer side first.
+    let lo = i;
+    let hi = i + 1;
+    while (lo >= 0 || hi < keys.length) {
+      const takeLo = hi >= keys.length || (lo >= 0 && coord - sorted[lo] <= sorted[hi] - coord);
+      const j = takeLo ? lo-- : hi++;
+      if (!ws.fx.inert(keys[j])) return keys[j];
+    }
+    return null;
   }
 
   // The keys forming mark `primary`'s column: every mark whose centre is within
@@ -289,6 +301,9 @@ export function pickingFeature(
   }
 
   // Nearest element key within `maxDist` of (x, y) — index-backed when available.
+  // Only keys `accept` takes compete (by default every key that is not inert:
+  // hidden, filtered or keyed for click-to-source alone), so an inert mark
+  // nearer the cursor cannot shadow an interactive one within the radius.
   //
   // Ranks by distance to the mark's true shape, not to its box: an
   // edge's distance is to the line rather than to the rectangle its endpoints
@@ -296,10 +311,16 @@ export function pickingFeature(
   // is measured to the disc. The R-tree still shortlists, since a box distance
   // is never greater than the true distance and so cannot hide anything in
   // range.
-  function nearestKeyAt(x: number, y: number, maxDist: number): string | null {
+  function nearestKeyAt(
+    x: number,
+    y: number,
+    maxDist: number,
+    accept: (k: string) => boolean = (k) => !ws.fx.inert(k),
+  ): string | null {
     let best: string | null = null;
     let bestD = maxDist;
     const rank = (e: ElemMeta) => {
+      if (!accept(e.key)) return;
       // A graph edge is skipped only when nothing better than its box is
       // available for it — the box being the whole rectangle between its
       // endpoints is exactly why the exclusion existed. With vertices, the
@@ -312,7 +333,10 @@ export function pickingFeature(
       }
     };
     if (ws.spatialIndex && !constGrows()) {
-      const ids = ws.spatialIndex.neighbors(x, y, PICK_CANDIDATES, maxDist);
+      // Filtered inside the search, so inert marks take none of the candidates.
+      const ids = ws.spatialIndex.neighbors(x, y, PICK_CANDIDATES, maxDist, (id: number) =>
+        accept(ws.elements[ws.indexToElem[id]].key)
+      );
       for (let i = 0; i < ids.length; i++) rank(ws.elements[ws.indexToElem[ids[i]]]);
     } else {
       for (let i = 0; i < ws.elements.length; i++) rank(ws.elements[i]);

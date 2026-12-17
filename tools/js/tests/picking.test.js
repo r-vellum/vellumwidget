@@ -1,6 +1,6 @@
 // Exact hit-testing from element_geometry() (srcts/features/picking.ts).
 "use strict";
-const { ok, T, mount, finish } = require("./harness");
+const { ok, T, mount, fireOn, finish } = require("./harness");
 
 // ============ exact hit-testing from element_geometry() ===============
 //
@@ -262,6 +262,71 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
     "a translate() placement is carried too, in CSS px units");
   ok(swatch.style.transform === "" && swatch.getAttribute("transform") === "translate(560 40)",
     "a legend swatch outside the pan group is left untouched");
+}
+
+// --- the snap passes over inert marks ---
+// The nearest search takes only marks the pointer can act on: a hidden,
+// filtered or source-only mark nearer the cursor does not hide an interactive
+// mark within the radius.
+{
+  // Two series, s and t; the legend hides t. The cursor at (18, 3) is 2 px
+  // from t1 and 5 px from s2.
+  const { el, inst } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
+      '<path data-key="s1" d="M1 1h5v5z"/><path data-key="s2" d="M8 1h5v5z"/>' +
+      '<path data-key="t1" d="M20 1h5v5z"/><path data-key="t2" d="M27 1h5v5z"/>' +
+      '<path data-key="legend:color:s" d="M80 1h5v5z"/><path data-key="legend:color:t" d="M80 12h5v5z"/></svg>',
+    elements: [
+      { key: "s1", legend: ["color:s"], tooltip: "s1", x0: 1, y0: 1, x1: 6, y1: 6 },
+      { key: "s2", legend: ["color:s"], tooltip: "s2", x0: 8, y0: 1, x1: 13, y1: 6 },
+      { key: "t1", legend: ["color:t"], tooltip: "t1", x0: 20, y0: 1, x1: 25, y1: 6 },
+      { key: "t2", legend: ["color:t"], tooltip: "t2", x0: 27, y0: 1, x1: 32, y1: 6 },
+      { key: "legend:color:s", legend_for: "color:s", tooltip: "s", x0: 80, y0: 1, x1: 85, y1: 6 },
+      { key: "legend:color:t", legend_for: "color:t", tooltip: "t", x0: 80, y0: 12, x1: 85, y1: 17 }
+    ],
+    options: { tooltip: true, hover: true, select: true, nearest: true, selectMode: "multiple", legendClick: "hide", legendDblclickMs: 0 }
+  }, 100, 40);
+  const t = inst._test;
+  ok(t.nearestKeyAt(18, 3, 8) === "t1", "before the legend hides t, the nearest mark is t1");
+  fireOn(el.querySelector("svg"), "click", el.querySelector('[data-key="legend:color:t"]'));
+  ok(t.nearestKeyAt(18, 3, 8) === "s2", "a hidden mark nearer the cursor leaves the snap to the visible one");
+  ok(t.nearestKeyAt(23, 3, 4) === null, "with only hidden marks in range, the snap finds nothing");
+  ok(t.nearestAxisKey("x", 19) === "s2", "the unified-hover seed passes over a hidden column too");
+}
+
+// A source-only cell beside an interactive one, in raster mode: hover and a
+// click snap to the interactive mark even with the source-only mark nearer; a
+// click near the source-only mark alone still reports its rows.
+{
+  let src = null;
+  const { el, svg, inst } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="50" viewBox="0 0 400 50"><g data-vellum-panel="panel-1-1"></g></svg>',
+    elements: {
+      key: ["cell-1:a", "cell-1:c", "cell-2:b"],
+      mark: ["point", "point", "point"],
+      x0: [99, 299, 107], y0: [24, 24, 24], x1: [101, 301, 109], y1: [26, 26, 26]
+    },
+    marks: { href: "data:image/png;base64,", width: 400, height: 50 },
+    provenance: { on: "click", srcOnly: [0, 2], byId: { "layer-1-point-g1": [10, 30] }, fields: ["v"], elemAt: { "layer-1-point-g1": 0 } },
+    options: { raster: true, hover: true, select: true, nearest: true, selectMode: "multiple" }
+  }, 400, 50, "wid_snap_srconly");
+  ok(inst._test.rasterMode(), "the source-only fixture renders in raster mode");
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 50, right: 400, bottom: 50 });
+  el.addEventListener("vellum:source", (e) => (src = e));
+  ok(inst._test.nearestKeyAt(102, 25, 8) === "cell-2:b", "the snap passes over a nearer source-only mark");
+  const click = (x) => {
+    const ev = new window.MouseEvent("click", { bubbles: true, clientX: x, clientY: 25 });
+    Object.defineProperty(ev, "target", { value: svg, enumerable: true });
+    svg.dispatchEvent(ev);
+  };
+  click(102);
+  ok(JSON.stringify(inst._test.selectedKeys()) === '["cell-2:b"]', "a raster click beside a source-only mark selects the interactive one");
+  src = null;
+  click(300);
+  ok(src && src.detail.key === "cell-1:c" && JSON.stringify(src.detail.rows) === "[30]",
+    "a raster click near a source-only mark alone still returns its rows");
+  ok(JSON.stringify(inst._test.selectedKeys()) === "[]", "…and selects nothing");
 }
 
 finish();

@@ -1,7 +1,7 @@
 // Pointer interaction: hover, brush / lasso / pan drags, touch pinch-zoom,
 // click, double click, wheel and keyboard.
 
-import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey } from "../dom";
+import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf } from "../dom";
 import { SVGNS } from "./constants";
 import { hasBbox } from "../geometry";
 import { polyBounds } from "../spatial";
@@ -26,6 +26,12 @@ export function pointerFeature(
     if (k == null) return k;
     const j = ws.composition ? ws.joinOf[k] : undefined;
     return j != null ? j : shownKey(k);
+  }
+
+  // Hidden by a legend click, filtered out, or an emptied swatch: what makes a
+  // mark inert apart from being keyed for click-to-source alone.
+  function inertBesidesSource(k: string): boolean {
+    return !!ws.hiddenKeySet[k] || !!ws.filteredKeySet[k] || !!ws.colorHiddenSet[k] || !!ws.emptySwatchSet[k];
   }
 
   // A label with no tooltip and no `data_id`, only vellumplot's made-up key.
@@ -170,7 +176,14 @@ export function pointerFeature(
 
   // Hover is SVG-local (fires only over this widget's svg). While a press is
   // in progress the drag handlers (below) own movement, so hover backs off.
-  function hoverAt(k: string | null, clientX: number, clientY: number): void {
+  function hoverAt(k: string | null, clientX: number, clientY: number, target: EventTarget | null = null): void {
+    // A mark keyed for click-to-source alone takes no hover; a plot that asks
+    // for its source on hover still reports its rows.
+    if (k != null && ws.srcOnly[k] && !inertBesidesSource(k)) {
+      hoverSource(target, k, clientX, clientY);
+      ws.fx.clearHover();
+      return;
+    }
     // An inert mark (legend-hidden or cross-filtered) can't intercept the pointer,
     // but the nearest/column scans work off the index, which still holds it — drop
     // it so a hidden datum is never silently hovered/tooltipped.
@@ -180,6 +193,7 @@ export function pointerFeature(
     // doesn't hide that mark's tooltip behind its own key. Over nothing, it is
     // hovered, with no tooltip.
     if (k != null) k = passThrough(k, clientX, clientY);
+    hoverSource(target, k, clientX, clientY);
     if (k == null) {
       ws.fx.clearHover(); // emits hover = null
       return;
@@ -208,7 +222,37 @@ export function pointerFeature(
     ws.hoverSig = sig; // after setHoverKeys, which resets it
   }
 
+  // Source on hover (`inspect_source(on = "hover")`): report the rows of the
+  // mark under the pointer, as a click does under `on = "click"`, once each
+  // time the pointer reaches another mark (or another unkeyed grob). The node
+  // named is the hovered mark's own, so a mark reached by the snap or through a
+  // label answers for itself rather than for the node under the pointer.
+  let sourceSig: string | null = null;
+  function hoverSourceOn(): boolean {
+    return !!ws.provenance && ws.provenance.on === "hover";
+  }
+  function hoverSource(target: EventTarget | null, k: string | null, clientX: number, clientY: number): void {
+    if (!hoverSourceOn()) return;
+    let node: EventTarget | null = target;
+    if (k != null && keyOf(target) !== k) {
+      const ns = ws.nodesByKey[k];
+      node = ns && ns.length ? ns[0] : null;
+    }
+    if (k == null && vellumIdOf(node) == null) node = null;
+    const sig = (k == null ? "" : k) + "\u0001" + (vellumIdOf(node) || "");
+    if (sig === sourceSig) return;
+    sourceSig = sig;
+    ws.fx.emitSource(node, k, { x: clientX, y: clientY }); // nothing under the pointer: hides the popover
+  }
+  function clearHoverSource(): void {
+    if (sourceSig == null) return;
+    sourceSig = null;
+    if (hoverSourceOn()) ws.fx.emitSource(null, null);
+  }
+
   let passK = "", passX = 0, passY = 0, passPending = false;
+  let passT: EventTarget | null = null;
+  let hoverT: EventTarget | null = null;
   function onHoverMove(ev: MouseEvent): void {
     if (ws.down || ws.pinchDist > 0) return;
     const hm = ws.opts.hoverMode || "closest";
@@ -218,14 +262,14 @@ export function pointerFeature(
       // Over a tip-less label the hover looks for the mark under it, which can
       // be a scan of every mark: once per frame, at the latest pointer
       // position, like the open-space path.
-      passK = k; passX = ev.clientX; passY = ev.clientY;
+      passK = k; passX = ev.clientX; passY = ev.clientY; passT = ev.target;
       if (passPending) return;
       if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
       passPending = true;
       ws.hoverRAF = requestAnimationFrame(function () {
         ws.hoverRAF = 0;
         passPending = false;
-        hoverAt(passK, passX, passY);
+        hoverAt(passK, passX, passY, passT);
       });
       return;
     }
@@ -235,7 +279,7 @@ export function pointerFeature(
         cancelAnimationFrame(ws.hoverRAF);
         ws.hoverRAF = 0;
       }
-      hoverAt(k, ev.clientX, ev.clientY);
+      hoverAt(k, ev.clientX, ev.clientY, ev.target);
       return;
     }
     // Off the label: drop its pending pass-through.
@@ -243,6 +287,7 @@ export function pointerFeature(
     // In open space, the closest-mark path needs `nearest`; unified hover always
     // seeds off the nearest position on its axis (that snapping is the point).
     if (!ws.elements.length || (hm === "closest" && !ws.opts.nearest)) {
+      hoverSource(ev.target, null, ev.clientX, ev.clientY);
       ws.fx.clearHover();
       return;
     }
@@ -250,6 +295,7 @@ export function pointerFeature(
     // large plot don't run it dozens of times.
     const cx = ev.clientX;
     const cy = ev.clientY;
+    hoverT = ev.target;
     if (ws.hoverRAF) return;
     ws.hoverRAF = requestAnimationFrame(function () {
       ws.hoverRAF = 0;
@@ -258,7 +304,12 @@ export function pointerFeature(
       if (hm === "x") seed = ws.fx.nearestAxisKey("x", u.x);
       else if (hm === "y") seed = ws.fx.nearestAxisKey("y", u.y);
       else seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8); // ~2% of the view width
-      hoverAt(seed, cx, cy);
+      // Source on hover snaps, as the click does, to a visible mark keyed for
+      // its rows alone when no interactive mark is in range.
+      if (seed == null && hm === "closest" && hoverSourceOn()) {
+        seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8, (q) => !!ws.srcOnly[q] && !inertBesidesSource(q));
+      }
+      hoverAt(seed, cx, cy, hoverT);
     });
   }
 
@@ -269,6 +320,7 @@ export function pointerFeature(
     if (ws.hoverRAF) cancelAnimationFrame(ws.hoverRAF);
     ws.hoverRAF = 0;
     passPending = false;
+    clearHoverSource();
     ws.fx.clearHover();
   }
 
@@ -458,10 +510,13 @@ export function pointerFeature(
     if (k == null && ws.rasterMode && ws.opts.nearest !== false && ws.elements.length) {
       const u = ws.fx.clientToScene(ev.clientX, ev.clientY);
       const rad = ws.vb ? ws.vb.w * 0.02 : 8;
+      // The snap takes the nearest interactive mark (never a hidden, filtered
+      // or source-only one). Failing that, a click-to-source plot snaps to a
+      // visible mark keyed for its rows alone, which only reports them (below).
       k = ws.fx.nearestKeyAt(u.x, u.y, rad);
-      // don't click-snap to a hidden/filtered mark; one keyed for
-      // click-to-source alone is snapped to for its rows only (below)
-      if (k != null && ws.fx.inert(k) && !ws.srcOnly[k]) k = null;
+      if (k == null && ws.provenance && ws.provenance.on === "click") {
+        k = ws.fx.nearestKeyAt(u.x, u.y, rad, (q) => !!ws.srcOnly[q] && !inertBesidesSource(q));
+      }
     }
     let target: EventTarget | null = ev.target;
     // A mark keyed for click-to-source alone: the click reports its rows and
@@ -623,6 +678,7 @@ export function pointerFeature(
     hideBrush();
     clearLasso();
     ws.el.classList.remove("vellumwidget-panning");
+    sourceSig = null; // the source feature's own reset hides the popover
   }
 
   return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset };

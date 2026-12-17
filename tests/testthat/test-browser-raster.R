@@ -1299,3 +1299,61 @@ test_that("WebGL draws a big display list live, and falls back to the canvas", {
   expect_false(r3$gl$on)
   expect_identical(r3$canvas, "block")
 })
+
+test_that("raster hover snaps past a hidden mark to a visible one beside it", {
+  skip_browser()
+  # pt1 (series a) and pt2 (series b) sit a few pixels apart; once the legend
+  # hides a, a cursor on pt1 is still within the snap radius of pt2.
+  df <- data.frame(
+    x = c(0, 0.25, 5, 10, 2, 8),
+    y = c(0, 0, 5, 10, 8, 2),
+    g = c("a", "b", "a", "b", "a", "b"),
+    lab = paste0("pt", 1:6)
+  )
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, color = g, tooltip = lab)
+  w <- as_widget(
+    p,
+    render = render_options(mode = "raster"),
+    legend_click = "hide"
+  )
+  expect_true(w$x$options$raster)
+  el <- vellum::scene_model(vellum::as_vellum_scene(p))$elements
+  el <- el[!is.na(el$key), ]
+  to_client <- function(x, y) {
+    xy <- b$Runtime$evaluate(sprintf(
+      "(function(){
+      var s = document.querySelector('.vellumwidget svg'), p = s.createSVGPoint();
+      p.x = %f; p.y = %f; var q = p.matrixTransform(s.getScreenCTM());
+      return q.x + ',' + q.y; })()",
+      x,
+      y
+    ))$result$value
+    as.numeric(strsplit(xy, ",")[[1]])
+  }
+  centre <- function(key) {
+    i <- match(key, el$key)
+    to_client((el$x0[i] + el$x1[i]) / 2, (el$y0[i] + el$y1[i]) / 2)
+  }
+  tip <- "(function(){var t = document.querySelector('.vellumwidget-tip');
+    return t ? t.textContent : '';})()"
+  b <- open_widget(w)
+  sw <- centre("legend:color:a")
+  for (type in c("mousePressed", "mouseReleased")) {
+    b$Input$dispatchMouseEvent(
+      type = type,
+      x = sw[1],
+      y = sw[2],
+      button = "left",
+      clickCount = 1
+    )
+  }
+  expect_true(wait_until(
+    b,
+    "HTMLWidgets.find('.vellumwidget')._test.legendOff().join() === 'color:a'"
+  ))
+  xy <- centre("p1-1:l1:1")
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = xy[1], y = xy[2])
+  wait_until(b, paste0(tip, " !== ''"), timeout = 20)
+  expect_identical(b$Runtime$evaluate(tip)$result$value, "pt2")
+})

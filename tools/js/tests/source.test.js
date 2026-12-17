@@ -473,4 +473,97 @@ for (const order of ["source-first", "source-last"]) {
     "raster source: a click snapped to a mark returns that mark's row");
 }
 
+// --- source on hover: inspect_source(on = "hover") ---
+// The hover reports the rows a click would under on = "click", once per mark
+// reached; it enables nothing else, so a source-only mark still takes no hover
+// highlight, `_hover` or selection, and a click reports no source.
+{
+  const calls = [];
+  HTMLWidgets.shinyMode = true;
+  window.Shiny = { setInputValue: (nm, v, o, id = untype(nm)) => calls.push({ id: id, v: v }) };
+  const { el: eH, svg: svgH } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-point-g1">' +
+      '<path data-key="p1-1:l1:1" d="M1 1h9v9z"/><path data-key="p1-1:l1:2" d="M40 1h9v9z"/>' +
+      "</g>" +
+      '<g data-vellum-id="layer-2-smooth-g1"><path d="M1 20L59 20"/></g>' +
+      "</svg>",
+    elements: [
+      { key: "p1-1:l1:1", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "p1-1:l1:2", x0: 40, y0: 1, x1: 49, y1: 10 }
+    ],
+    provenance: {
+      on: "hover",
+      srcOnly: [0, 2],
+      byId: { "layer-1-point-g1": [3, 7], "layer-2-smooth-g1": [1, 2, 3, 4, 5, 6, 7, 8] },
+      fields: ["v"],
+      values: [1, 2, 3, 4, 5, 6, 7, 8].map((v) => ({ v: v })),
+      elemAt: { "layer-1-point-g1": 0 },
+      elemRows: { "layer-2-smooth-g1": [2, 4, 6] },
+      elemOff: { "layer-2-smooth-g1": [0, 3] }
+    },
+    options: { tooltip: true, hover: true, select: true, brush: true, zoom: true, nearest: false, selectMode: "multiple" }
+  }, 60, 30, "wid_src_hover");
+  const sources = [];
+  eH.addEventListener("vellum:source", (e) => sources.push(e.detail));
+  const inputs = (name) => calls.filter((c) => c.id === "wid_src_hover_" + name);
+  const nodeA = eH.querySelector('[data-key="p1-1:l1:1"]');
+  const nodeB = eH.querySelector('[data-key="p1-1:l1:2"]');
+
+  fireOn(svgH, "pointermove", nodeB);
+  ok(sources.length === 1 && sources[0].key === "p1-1:l1:2" && JSON.stringify(sources[0].rows) === "[7]",
+    "source on hover: hovering a mark reports its own row");
+  ok(inputs("source").length === 1, "source on hover: the hover sets _source");
+  ok(eH.querySelector(".vellumwidget-source") !== null, "source on hover: the popover shows the row's values");
+  ok(eH.querySelector(".vellumwidget-source").style.pointerEvents === "none",
+    "source on hover: the popover leaves the pointer to the mark");
+  ok(eH.querySelectorAll(".vellumwidget-hl").length === 0, "source on hover: a source-only mark still takes no highlight");
+  ok(inputs("hover").every((c) => c.v === null), "source on hover: a source-only mark still sets no _hover");
+
+  fireOn(svgH, "pointermove", nodeB);
+  ok(sources.length === 1, "source on hover: moving within the same mark reports nothing new");
+
+  fireOn(svgH, "pointermove", nodeA);
+  ok(sources.length === 2 && JSON.stringify(sources[1].rows) === "[3]", "source on hover: reaching another mark reports its row");
+
+  fireOn(svgH, "pointermove", eH.querySelector('[data-vellum-id="layer-2-smooth-g1"] path'));
+  ok(sources.length === 3 && JSON.stringify(sources[2].rows) === "[2,4,6]",
+    "source on hover: an unkeyed fitted smooth reports its group's rows");
+
+  fireOn(svgH, "pointermove", svgH);
+  ok(eH.querySelector(".vellumwidget-source") === null, "source on hover: open space hides the popover");
+  fireOn(svgH, "pointermove", nodeB);
+  svgH.dispatchEvent(new window.MouseEvent("pointerleave"));
+  ok(eH.querySelector(".vellumwidget-source") === null, "source on hover: leaving the plot hides the popover");
+
+  const before = sources.length;
+  fireOn(svgH, "click", nodeA);
+  ok(sources.length === before, "source on hover: a click reports no source");
+  ok(eH.querySelectorAll(".vellumwidget-selected").length === 0, "source on hover: a click on a source-only mark selects nothing");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
+// An interactive plot with source on hover: the mark hovers as it would
+// without it, and reports its rows as well.
+{
+  const { el: eI, svg: svgI } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-point-g1"><path data-key="a" d="M1 1h9v9z"/><path data-key="b" d="M40 1h9v9z"/></g></svg>',
+    elements: [
+      { key: "a", tooltip: "A", x0: 1, y0: 1, x1: 10, y1: 10 },
+      { key: "b", tooltip: "B", x0: 40, y0: 1, x1: 49, y1: 10 }
+    ],
+    provenance: { on: "hover", byId: { "layer-1-point-g1": [4, 9] }, fields: ["v"], elemAt: { "layer-1-point-g1": 0 } },
+    options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple" }
+  }, 60, 30, "wid_src_hover_tip");
+  let got = null;
+  eI.addEventListener("vellum:source", (e) => (got = e.detail));
+  fireOn(svgI, "pointermove", eI.querySelector('[data-key="b"]'));
+  ok(eI.querySelectorAll(".vellumwidget-hl").length > 0, "source on hover: an interactive mark still hovers");
+  ok(got && got.key === "b" && JSON.stringify(got.rows) === "[9]", "source on hover: …and reports its row");
+}
+
 finish();
