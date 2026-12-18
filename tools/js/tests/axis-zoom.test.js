@@ -721,8 +721,6 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
     "overlap: an inset drawn behind its base loses to it");
 }
 
-finish();
-
 // ===================== date_minor_breaks on a zoomed axis =====================
 // A date or time axis whose minor gridlines vellumplot stepped by an interval
 // (`date_minor_breaks`) re-ticks them by that interval from a static minor
@@ -769,3 +767,24 @@ finish();
     "minorTimeBreaks: zoomed in, the interval stays three hours");
 }
 
+// Across a DST change (Europe/Berlin, 29 March 2020), R's seq() steps hours
+// and days as elapsed time: the minors vellumplot drew (from R) come back.
+{
+  const base = { type: "datetime", transform: "identity", time_unit: "second",
+    data_lo: 1585263600, data_hi: 1585522800, native_lo: 1585250640, native_hi: 1585535760,
+    breaks: [1585263600, 1585350000, 1585436400, 1585519200], labels: ["Mar 27", "Mar 28", "Mar 29", "Mar 30"] };
+  const sixH = Object.assign({}, base, { minor_interval: "6 hours", minor_breaks: [1585270800, 1585292400,
+    1585314000, 1585335600, 1585357200, 1585378800, 1585400400, 1585422000, 1585443600, 1585465200,
+    1585486800, 1585508400, 1585530000] });
+  const oneD = Object.assign({}, base, { minor_interval: "1 day", minor_breaks: [1585522800] });
+  for (const ax of [sixH, oneD]) {
+    const got = T.minorTimeBreaks(ax, ax.native_lo, ax.native_hi, ax.breaks);
+    ok(JSON.stringify(got) === JSON.stringify(ax.minor_breaks),
+      "minorTimeBreaks: '" + ax.minor_interval + "' across a DST change steps elapsed time, as R does (got " +
+      JSON.stringify(got) + ")");
+  }
+  ok(T.parseInterval("2 DSTdays").wall === true && T.parseInterval("1 day").wall === undefined,
+    "parseInterval: a DSTday steps the wall clock, a day elapsed time");
+}
+
+finish();

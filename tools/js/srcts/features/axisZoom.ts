@@ -432,14 +432,6 @@ export function axisZoomFeature(
   // The gridline style to draw along one axis of a panel, or null for none. The
   // axis descriptor's `grid` flags decide (a blank panel.grid draws nothing).
   // A payload without them (an older vellumplot) keeps the earlier behaviour:
-  // The minor gridlines of an axis over the visible native range between `nA`
-  // and `nB`: stepped by the axis's `date_minor_breaks` interval, else midway
-  // between its ticks, as vellumplot places them.
-  function minorsFor(ax: AxisScale, nA: number, nB: number, ticks: Tick[]): number[] {
-    const majors = ticks.map(function (x) { return x.n; });
-    return minorTimeBreaks(ax, Math.min(nA, nB), Math.max(nA, nB), majors) || minorBreaks(majors);
-  }
-
   // major lines always, minor ones where the static panel drew some. Style
   // from the panel's own static lines, else the scraped theme default.
   function gridFor(a: AzPanel, axis: "x" | "y", kind: "major" | "minor"): LineStyle | null {
@@ -454,6 +446,14 @@ export function axisZoomFeature(
     }
     if (kind === "major") return scraped || { stroke: ws.axisStyle.gridStroke, width: ws.axisStyle.gridWidth };
     return scraped;
+  }
+
+  // The minor gridlines of an axis over the visible native range between `nA`
+  // and `nB`: stepped by the axis's `date_minor_breaks` interval, else midway
+  // between its ticks, as vellumplot places them.
+  function minorsFor(ax: AxisScale, nA: number, nB: number, ticks: Tick[]): number[] {
+    const majors = ticks.map(function (x) { return x.n; });
+    return minorTimeBreaks(ax, Math.min(nA, nB), Math.max(nA, nB), majors) || minorBreaks(majors);
   }
 
   // Assign each static tick-label group (axis-x-* / axis-y-*) to the panel it

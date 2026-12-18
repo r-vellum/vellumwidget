@@ -459,9 +459,11 @@ export function minorBreaks(b: number[]): number[] {
 }
 
 // A `date_minor_breaks` interval ("1 week", "2 months", "6 hours", "30 secs",
-// as R's seq() reads it) as a fixed stride in ms or a number of months; null
-// for anything else.
-export interface TimeInterval { ms?: number; mo?: number; }
+// as R's seq() reads it): a stride in ms, or a number of months; null for
+// anything else. As in R, seconds to weeks step elapsed time (a "1 day" step
+// across a DST change lands an hour off midnight), while a `DSTday` (`wall`),
+// month, quarter or year steps the wall clock.
+export interface TimeInterval { ms?: number; mo?: number; wall?: boolean; }
 export function parseInterval(s: string): TimeInterval | null {
   const m = /^\s*(\d+(?:\.\d+)?)?\s*([A-Za-z]+?)s?\s*$/.exec(String(s));
   if (!m) return null;
@@ -473,7 +475,7 @@ export function parseInterval(s: string): TimeInterval | null {
   };
   const months: Record<string, number> = { month: 1, quarter: 3, year: 12 };
   const unit = m[2];
-  if (fixed[unit] !== undefined) return { ms: k * fixed[unit] };
+  if (fixed[unit] !== undefined) return unit === "DSTday" ? { ms: k * fixed[unit], wall: true } : { ms: k * fixed[unit] };
   if (months[unit] !== undefined && k === Math.floor(k)) return { mo: k * months[unit] };
   return null;
 }
@@ -481,8 +483,9 @@ export function parseInterval(s: string): TimeInterval | null {
 // The minor gridlines of a date or time axis that vellumplot stepped by its
 // `date_minor_breaks` interval (`ax.minor_interval`), over the visible native
 // range [lo, hi]: stepped by that interval from one of its static minor
-// breaks, in the axis's own wall clock (a month later is the same day and
-// time), leaving out those on a major tick (`majors`), as vellumplot does.
+// breaks as R's seq() steps it (`parseInterval()`; months in the axis's own
+// wall clock, so a month later is the same day and time), leaving out those
+// on a major tick (`majors`), as vellumplot does.
 // Null when the axis has no interval, or the view would hold more than
 // `max` of them: the caller then draws them midway between the ticks.
 export function minorTimeBreaks(ax: AxisScale, lo: number, hi: number, majors: number[], max = 500): number[] | null {
@@ -505,7 +508,14 @@ export function minorTimeBreaks(ax: AxisScale, lo: number, hi: number, majors: n
   const aW = aMs + offAt(aMs);
   const slo = lo * unitMs + offAt(lo * unitMs), shi = hi * unitMs + offAt(hi * unitMs);
   const walls: number[] = [];
-  if (iv.ms) {
+  const insts: number[] = [];
+  if (iv.ms && !iv.wall) {
+    // elapsed time: instants a fixed stride apart (a date has no DST)
+    const ilo = lo * unitMs, ihi = hi * unitMs;
+    const k0 = Math.ceil((ilo - aMs) / iv.ms - 1e-9), k1 = Math.floor((ihi - aMs) / iv.ms + 1e-9);
+    if (k1 - k0 + 1 > max) return null;
+    for (let k = k0; k <= k1; k++) insts.push(aMs + k * iv.ms);
+  } else if (iv.ms) {
     const k0 = Math.ceil((slo - aW) / iv.ms - 1e-9), k1 = Math.floor((shi - aW) / iv.ms + 1e-9);
     if (k1 - k0 + 1 > max) return null;
     for (let k = k0; k <= k1; k++) walls.push(aW + k * iv.ms);
@@ -521,16 +531,20 @@ export function minorTimeBreaks(ax: AxisScale, lo: number, hi: number, majors: n
       if (w >= slo - 1e-6 && w <= shi + 1e-6) walls.push(w);
     }
   }
-  // the instants, with a native-unit tolerance for a major tick at the same place
-  const tol = 1e-9 * Math.max(1, Math.abs(hi - lo));
-  const out: number[] = [];
+  // wall-clock steps as instants, in the axis's zone
   for (let i = 0; i < walls.length; i++) {
     let inst = walls[i] - info.off;
     if (tz) {
       inst = walls[i] - offAt(walls[i] - offAt(walls[i]));
       if (inst + offAt(inst) !== walls[i]) continue;
     }
-    const n = inst / unitMs;
+    insts.push(inst);
+  }
+  // in native units, with a tolerance for a major tick at the same place
+  const tol = 1e-9 * Math.max(1, Math.abs(hi - lo));
+  const out: number[] = [];
+  for (let i = 0; i < insts.length; i++) {
+    const n = insts[i] / unitMs;
     let onMajor = false;
     for (let j = 0; j < majors.length && !onMajor; j++) onMajor = Math.abs(majors[j] - n) <= tol;
     if (!onMajor) out.push(n);
