@@ -413,6 +413,29 @@ test_that("each composition cell's panel carries its gridline flags", {
   expect_identical(p[[2]]$y$grid, list(major = FALSE, minor = FALSE))
 })
 
+test_that("a date axis carries the minor breaks and interval of its date_minor_breaks", {
+  df <- data.frame(d = as.Date("2020-01-01") + c(0, 20, 40, 60), v = 1:4)
+  p <- vellumplot::vplot(df) |> vellumplot::mark_point(x = d, y = v)
+  panels <- function(p) {
+    vellumwidget:::.vellumwidget_panels(vellum::scene_model(
+      vellum::as_vellum_scene(p),
+      meta = "columns"
+    ))
+  }
+  # none without it: the runtime draws them midway between the ticks
+  x <- panels(p)[[1]]$x
+  expect_null(x$minor_interval)
+  expect_null(x$minor_breaks)
+  x <- panels(p |> vellumplot::scale_x_date(date_minor_breaks = "1 week"))[[
+    1
+  ]]$x
+  skip_if(is.null(x$minor_interval), "vellumplot without minor_interval")
+  expect_identical(x$minor_interval, "1 week")
+  expect_s3_class(x$minor_breaks, "AsIs")
+  expect_true(length(x$minor_breaks) > 1L)
+  expect_true(all(diff(as.numeric(x$minor_breaks)) %% 7 == 0))
+})
+
 test_that("the payload carries the rects of panels it does not describe", {
   model <- list(
     panels = data.frame(

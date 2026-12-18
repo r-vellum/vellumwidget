@@ -300,6 +300,11 @@ export interface AxisScale {
   // set. Absent from an older vellumplot: the widget then goes by the
   // static gridlines it finds in the panel.
   grid?: { major?: boolean; minor?: boolean };
+  // A date or time axis with `date_minor_breaks`: its minor gridlines (native
+  // units) and their interval ("1 week"), which a zoomed axis's minor
+  // gridlines step by. Absent otherwise: they sit midway between the ticks.
+  minor_breaks?: number[] | number;
+  minor_interval?: string;
 }
 // A cartesian data panel: its device-px rectangle (from vellum's resolved layout)
 // plus each axis's scale descriptor. The px rect + native domain give the affine

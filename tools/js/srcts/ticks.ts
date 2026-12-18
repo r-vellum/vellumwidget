@@ -458,6 +458,100 @@ export function minorBreaks(b: number[]): number[] {
   return out;
 }
 
+// A `date_minor_breaks` interval ("1 week", "2 months", "6 hours", "30 secs",
+// as R's seq() reads it): a stride in ms, or a number of months; null for
+// anything else. As in R, seconds to weeks step elapsed time (a "1 day" step
+// across a DST change lands an hour off midnight), while a `DSTday` (`wall`),
+// month, quarter or year steps the wall clock.
+export interface TimeInterval { ms?: number; mo?: number; wall?: boolean; }
+export function parseInterval(s: string): TimeInterval | null {
+  const m = /^\s*(\d+(?:\.\d+)?)?\s*([A-Za-z]+?)s?\s*$/.exec(String(s));
+  if (!m) return null;
+  const k = m[1] === undefined ? 1 : Number(m[1]);
+  if (!(k > 0)) return null;
+  const sec = 1000, min = 60 * sec, hour = 60 * min, day = 24 * hour;
+  const fixed: Record<string, number> = {
+    sec: sec, second: sec, min: min, minute: min, hour: hour, day: day, DSTday: day, week: 7 * day
+  };
+  const months: Record<string, number> = { month: 1, quarter: 3, year: 12 };
+  const unit = m[2];
+  if (fixed[unit] !== undefined) return unit === "DSTday" ? { ms: k * fixed[unit], wall: true } : { ms: k * fixed[unit] };
+  if (months[unit] !== undefined && k === Math.floor(k)) return { mo: k * months[unit] };
+  return null;
+}
+
+// The minor gridlines of a date or time axis that vellumplot stepped by its
+// `date_minor_breaks` interval (`ax.minor_interval`), over the visible native
+// range [lo, hi]: stepped by that interval from one of its static minor
+// breaks as R's seq() steps it (`parseInterval()`; months in the axis's own
+// wall clock, so a month later is the same day and time), leaving out those
+// on a major tick (`majors`), as vellumplot does.
+// Null when the axis has no interval, or the view would hold more than
+// `max` of them: the caller then draws them midway between the ticks.
+export function minorTimeBreaks(ax: AxisScale, lo: number, hi: number, majors: number[], max = 500): number[] | null {
+  if (!ax.minor_interval || (ax.time_unit !== "day" && ax.time_unit !== "second")) return null;
+  const iv = parseInterval(String(ax.minor_interval));
+  if (!iv || !isFinite(lo) || !isFinite(hi) || hi < lo) return null;
+  const anchors = asColumn(ax.minor_breaks).map(Number).filter(isFinite);
+  const anchor = anchors.length ? anchors[0] : asColumn(ax.breaks).map(Number).filter(isFinite)[0];
+  if (anchor === undefined) return null;
+  const isDate = ax.time_unit !== "second";
+  const unitMs = isDate ? 86400000 : 1000;
+  const info = detectTimeFormat(ax);
+  const tz = !isDate && info.tz ? info.tz : null;
+  const offAt = (t: number): number => {
+    if (!tz) return info.off;
+    const o = zoneOffset(tz, t);
+    return o === null ? info.off : o;
+  };
+  const aMs = anchor * unitMs;
+  const aW = aMs + offAt(aMs);
+  const slo = lo * unitMs + offAt(lo * unitMs), shi = hi * unitMs + offAt(hi * unitMs);
+  const walls: number[] = [];
+  const insts: number[] = [];
+  if (iv.ms && !iv.wall) {
+    // elapsed time: instants a fixed stride apart (a date has no DST)
+    const ilo = lo * unitMs, ihi = hi * unitMs;
+    const k0 = Math.ceil((ilo - aMs) / iv.ms - 1e-9), k1 = Math.floor((ihi - aMs) / iv.ms + 1e-9);
+    if (k1 - k0 + 1 > max) return null;
+    for (let k = k0; k <= k1; k++) insts.push(aMs + k * iv.ms);
+  } else if (iv.ms) {
+    const k0 = Math.ceil((slo - aW) / iv.ms - 1e-9), k1 = Math.floor((shi - aW) / iv.ms + 1e-9);
+    if (k1 - k0 + 1 > max) return null;
+    for (let k = k0; k <= k1; k++) walls.push(aW + k * iv.ms);
+  } else if (iv.mo) {
+    const a = new Date(aW);
+    const at = (k: number) => Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + k * iv.mo!, a.getUTCDate(),
+      a.getUTCHours(), a.getUTCMinutes(), a.getUTCSeconds(), a.getUTCMilliseconds());
+    const avg = iv.mo * 30.4375 * 86400000;
+    let k0 = Math.floor((slo - aW) / avg) - 1, k1 = Math.ceil((shi - aW) / avg) + 1;
+    if (k1 - k0 + 1 > max) return null;
+    for (let k = k0; k <= k1; k++) {
+      const w = at(k);
+      if (w >= slo - 1e-6 && w <= shi + 1e-6) walls.push(w);
+    }
+  }
+  // wall-clock steps as instants, in the axis's zone
+  for (let i = 0; i < walls.length; i++) {
+    let inst = walls[i] - info.off;
+    if (tz) {
+      inst = walls[i] - offAt(walls[i] - offAt(walls[i]));
+      if (inst + offAt(inst) !== walls[i]) continue;
+    }
+    insts.push(inst);
+  }
+  // in native units, with a tolerance for a major tick at the same place
+  const tol = 1e-9 * Math.max(1, Math.abs(hi - lo));
+  const out: number[] = [];
+  for (let i = 0; i < insts.length; i++) {
+    const n = insts[i] / unitMs;
+    let onMajor = false;
+    for (let j = 0; j < majors.length && !onMajor; j++) onMajor = Math.abs(majors[j] - n) <= tol;
+    if (!onMajor) out.push(n);
+  }
+  return out;
+}
+
 // The ticks to draw for an axis whose visible native range is [lo, hi] (lo < hi):
 //  - discrete / binned / other transforms: vellumplot's own breaks that are still
 //    in view, with their labels (categories don't re-tick, they re-position);

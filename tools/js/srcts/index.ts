@@ -49,7 +49,7 @@ import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys,
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
 import type { FeatureHooks, WidgetFns } from "./state";
-import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, niceTicks, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
+import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, minorTimeBreaks, niceTicks, parseInterval, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
@@ -373,6 +373,8 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   boundPan,
   channelToNative,
   niceTicks,
+  minorTimeBreaks,
+  parseInterval,
   fmtTick,
   dataToNative,
   logTicks,
