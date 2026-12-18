@@ -566,4 +566,30 @@ for (const order of ["source-first", "source-last"]) {
   ok(got && got.key === "b" && JSON.stringify(got.rows) === "[9]", "source on hover: …and reports its row");
 }
 
+// The popover lists at most 12 rows on click, where it scrolls, and at most 8
+// on hover, where it takes no pointer and cannot scroll; a line counts the rest.
+for (const on of ["click", "hover"]) {
+  const { el: eM, svg: svgM } = mount({
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<g data-vellum-id="layer-1-line-g1"><path d="M1 20L59 20"/></g></svg>',
+    elements: [],
+    provenance: {
+      on: on,
+      byId: { "layer-1-line-g1": Array.from({ length: 20 }, (_, i) => i + 1) },
+      fields: ["v"],
+      values: Array.from({ length: 20 }, (_, i) => ({ v: i + 1 }))
+    },
+    options: { tooltip: true, hover: true, select: true, nearest: false, selectMode: "multiple" }
+  }, 60, 30, "wid_src_rows_" + on);
+  fireOn(svgM, on === "hover" ? "pointermove" : "click", eM.querySelector("path"));
+  const pop = eM.querySelector(".vellumwidget-source");
+  const shown = on === "hover" ? 8 : 12;
+  ok(pop && pop.querySelectorAll("tbody tr").length === shown, "source rows on " + on + ": the popover lists " + shown + " rows");
+  ok(pop && pop.querySelector(".vw-src-more").textContent === "and " + (20 - shown) + " more",
+    "source rows on " + on + ": a line counts the rows left out");
+  ok(pop && (on === "hover" ? pop.style.overflow === "" && pop.style.maxHeight === "" : pop.style.overflow === "auto"),
+    "source rows on " + on + (on === "hover" ? ": the popover is not cut to a height it cannot scroll" : ": the popover scrolls"));
+}
+
 finish();
