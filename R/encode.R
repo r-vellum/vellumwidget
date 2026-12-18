@@ -1205,6 +1205,19 @@
         NULL
       } else {
         list(major = isTRUE(a$grid$major), minor = isTRUE(a$grid$minor))
+      },
+      # A date or time axis's `date_minor_breaks`: its minor gridlines and
+      # their interval, which a zoomed axis's minor gridlines step by. `I()`
+      # keeps one break a JSON array. Absent from an older vellumplot.
+      minor_breaks = if (is.null(a$minor_breaks)) {
+        NULL
+      } else {
+        I(as.numeric(a$minor_breaks))
+      },
+      minor_interval = if (is.null(a$minor_interval)) {
+        NULL
+      } else {
+        as.character(a$minor_interval)[1]
       }
     ))
   }

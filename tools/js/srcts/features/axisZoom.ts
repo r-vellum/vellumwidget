@@ -6,7 +6,7 @@ import { applyAffine6, parseTransformList } from "../geometry";
 import { AXIS_GROUPS, AXIS_SEC_RE, AXIS_TEXT, AXIS_TITLE_Y, AXIS_TITLE_Y2_RE, AXIS_X_RE, SVGNS } from "./constants";
 import { GLYPH_MARKS } from "../scales";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
-import { axisRetickable, axisTicks, axisTicksAtDecimals, labelDecimals, minorBreaks, secAxisMap, secTicks, staticTicks } from "../ticks";
+import { axisRetickable, axisTicks, axisTicksAtDecimals, labelDecimals, minorBreaks, minorTimeBreaks, secAxisMap, secTicks, staticTicks } from "../ticks";
 import type { Tick } from "../ticks";
 import type { AxisAnchor, AxisScale, AxisTitle, AzPanel, LineStyle, PanelGridStyle, TickStyle } from "../types";
 import { fmtViewBox } from "../viewbox";
@@ -432,6 +432,14 @@ export function axisZoomFeature(
   // The gridline style to draw along one axis of a panel, or null for none. The
   // axis descriptor's `grid` flags decide (a blank panel.grid draws nothing).
   // A payload without them (an older vellumplot) keeps the earlier behaviour:
+  // The minor gridlines of an axis over the visible native range between `nA`
+  // and `nB`: stepped by the axis's `date_minor_breaks` interval, else midway
+  // between its ticks, as vellumplot places them.
+  function minorsFor(ax: AxisScale, nA: number, nB: number, ticks: Tick[]): number[] {
+    const majors = ticks.map(function (x) { return x.n; });
+    return minorTimeBreaks(ax, Math.min(nA, nB), Math.max(nA, nB), majors) || minorBreaks(majors);
+  }
+
   // major lines always, minor ones where the static panel drew some. Style
   // from the panel's own static lines, else the scraped theme default.
   function gridFor(a: AzPanel, axis: "x" | "y", kind: "major" | "minor"): LineStyle | null {
@@ -992,7 +1000,7 @@ export function axisZoomFeature(
       const toSx = function (n: number): number { return t.sx * (p.px0 + (n - ax.native_lo) / k) + t.tx; };
       const gMaj = gridFor(a, "x", "major"), gMin = gridFor(a, "x", "minor");
       if (gMin) {
-        const mb = minorBreaks(ticks.map(function (x) { return x.n; }));
+        const mb = minorsFor(ax, nA, nB, ticks);
         for (let i = 0; i < mb.length; i++) {
           const sx = toSx(mb[i]);
           if (isFinite(sx) && sx >= p.px0 - 0.5 && sx <= p.px1 + 0.5) minors.push(gridLine(sx, p.py0, sx, p.py1, gMin));
@@ -1034,7 +1042,7 @@ export function axisZoomFeature(
       const toSy = function (n: number): number { return t.sy * (p.py0 + (ay.native_hi - n) / k) + t.ty; };
       const gMaj = gridFor(a, "y", "major"), gMin = gridFor(a, "y", "minor");
       if (gMin) {
-        const mb = minorBreaks(ticks.map(function (x) { return x.n; }));
+        const mb = minorsFor(ay, nA, nB, ticks);
         for (let i = 0; i < mb.length; i++) {
           const sy = toSy(mb[i]);
           if (isFinite(sy) && sy >= p.py0 - 0.5 && sy <= p.py1 + 0.5) minors.push(gridLine(p.px0, sy, p.px1, sy, gMin));

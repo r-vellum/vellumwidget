@@ -722,3 +722,50 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
 }
 
 finish();
+
+// ===================== date_minor_breaks on a zoomed axis =====================
+// A date or time axis whose minor gridlines vellumplot stepped by an interval
+// (`date_minor_breaks`) re-ticks them by that interval from a static minor
+// break, rather than midway between the zoomed ticks.
+{
+  const iv = T.parseInterval;
+  ok(iv("1 week").ms === 7 * 86400000 && iv("2 weeks").ms === 14 * 86400000,
+    "parseInterval: weeks as a fixed stride");
+  ok(iv("6 hours").ms === 6 * 3600000 && iv("30 secs").ms === 30000 && iv("15 mins").ms === 900000,
+    "parseInterval: hours, seconds and minutes");
+  ok(iv("1 month").mo === 1 && iv("3 months").mo === 3 && iv("2 years").mo === 24 && iv("quarter").mo === 3,
+    "parseInterval: months, years and quarters as calendar months");
+  ok(iv("1 fortnight") === null && iv("") === null, "parseInterval: anything else is null");
+
+  // epoch days: 2020-01-01 is 18262, Monday 2020-01-06 is 18267
+  const dateAx = { type: "date", transform: "identity", time_unit: "day",
+    data_lo: 18262, data_hi: 18293, native_lo: 18260, native_hi: 18295,
+    breaks: [18262, 18276, 18293], labels: ["Jan 01", "Jan 15", "Feb 01"],
+    minor_breaks: [18267, 18274, 18281, 18288], minor_interval: "1 week" };
+  const majors = [18262, 18276, 18293];
+  ok(JSON.stringify(T.minorTimeBreaks(dateAx, 18260, 18300, majors)) ===
+    JSON.stringify([18260, 18267, 18274, 18281, 18288, 18295]),
+    "minorTimeBreaks: weekly minor gridlines on Mondays over the view");
+  ok(JSON.stringify(T.minorTimeBreaks(dateAx, 18270, 18285, [18276])) === JSON.stringify([18274, 18281]),
+    "minorTimeBreaks: a zoomed view keeps the static minor gridlines' weekdays");
+  ok(JSON.stringify(T.minorTimeBreaks(dateAx, 18270, 18285, [18274])) === JSON.stringify([18281]),
+    "minorTimeBreaks: a minor gridline on a major tick is left out");
+  const monthly = Object.assign({}, dateAx, { minor_breaks: [18262], minor_interval: "1 month" });
+  ok(JSON.stringify(T.minorTimeBreaks(monthly, 18250, 18330, [])) === JSON.stringify([18262, 18293, 18322]),
+    "minorTimeBreaks: monthly minor gridlines on the first of each month");
+  const plain = Object.assign({}, dateAx, { minor_breaks: undefined, minor_interval: undefined });
+  ok(T.minorTimeBreaks(plain, 18260, 18300, majors) === null,
+    "minorTimeBreaks: no interval, no stepped gridlines (they sit midway)");
+  ok(T.minorTimeBreaks(dateAx, 0, 1e6, majors) === null,
+    "minorTimeBreaks: too many for the view falls back to midway gridlines");
+  // epoch seconds, labelled in UTC
+  const timeAx = { type: "datetime", transform: "identity", time_unit: "second",
+    data_lo: 0, data_hi: 43200, native_lo: 0, native_hi: 43200,
+    breaks: [0, 21600, 43200], labels: ["00:00", "06:00", "12:00"],
+    minor_breaks: [10800, 32400], minor_interval: "3 hours" };
+  ok(JSON.stringify(T.minorTimeBreaks(timeAx, 0, 43200, [0, 21600, 43200])) === JSON.stringify([10800, 32400]),
+    "minorTimeBreaks: three-hourly minor gridlines on a date-time axis");
+  ok(JSON.stringify(T.minorTimeBreaks(timeAx, 0, 21600, [0, 7200, 14400, 21600])) === JSON.stringify([10800]),
+    "minorTimeBreaks: zoomed in, the interval stays three hours");
+}
+
