@@ -153,12 +153,14 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & 
     pop.className = "vellumwidget-source";
     pop.setAttribute("role", "dialog");
     // Shown on hover, it must not take the pointer from the mark it describes,
-    // so it cannot scroll either: it lists fewer rows and grows to fit them.
-    // Shown on click, it scrolls.
+    // so it cannot scroll either: it lists fewer rows and grows to fit them,
+    // and a long value or many fields wrap within its width rather than
+    // spill past its border. Shown on click, it scrolls.
     const hover = !!ws.provenance && ws.provenance.on === "hover";
     const maxRows = hover ? SOURCE_ROWS_HOVER : SOURCE_ROWS;
     pop.style.cssText =
-      "position:absolute;z-index:20;" + (hover ? "pointer-events:none;" : "max-height:220px;overflow:auto;") +
+      "position:absolute;z-index:20;" +
+      (hover ? "pointer-events:none;overflow:hidden;overflow-wrap:anywhere;" : "max-height:220px;overflow:auto;") +
       "background:var(--vw-bg,#fff);" +
       "color:var(--vw-fg,#111);border:1px solid rgba(0,0,0,.2);border-radius:6px;padding:6px 8px;" +
       "font:11px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.18);max-width:320px;";

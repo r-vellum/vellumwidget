@@ -588,8 +588,11 @@ for (const on of ["click", "hover"]) {
   ok(pop && pop.querySelectorAll("tbody tr").length === shown, "source rows on " + on + ": the popover lists " + shown + " rows");
   ok(pop && pop.querySelector(".vw-src-more").textContent === "and " + (20 - shown) + " more",
     "source rows on " + on + ": a line counts the rows left out");
-  ok(pop && (on === "hover" ? pop.style.overflow === "" && pop.style.maxHeight === "" : pop.style.overflow === "auto"),
+  ok(pop && (on === "hover" ? pop.style.maxHeight === "" && pop.style.overflow !== "auto" : pop.style.overflow === "auto"),
     "source rows on " + on + (on === "hover" ? ": the popover is not cut to a height it cannot scroll" : ": the popover scrolls"));
+  if (on === "hover") {
+    ok(pop && pop.style.overflowWrap === "anywhere", "source rows on hover: long values wrap within the popover");
+  }
 }
 
 finish();
