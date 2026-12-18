@@ -294,10 +294,12 @@ export function selectionFeature(
   // in the spatial index. Every geometry-driven hit test (nearest-hover, brush,
   // lasso, raster click-snap) and keyboard traversal must skip it — otherwise a
   // hidden datum can be hovered, tooltipped, or (re-)selected. Muted legend marks
-  // stay visible and are NOT inert.
-  function inert(k: string): boolean {
+  // stay visible and are NOT inert. A mark keyed for click-to-source alone is
+  // inert too, unless `sourceOnly` is false: the click-to-source paths ask
+  // whether such a mark is hidden or filtered for any other reason.
+  function inert(k: string, sourceOnly = true): boolean {
     return !!ws.hiddenKeySet[k] || !!ws.filteredKeySet[k] || !!ws.colorHiddenSet[k] || !!ws.emptySwatchSet[k] ||
-      !!ws.srcOnly[k];
+      (sourceOnly && !!ws.srcOnly[k]);
   }
 
   function dropInert(keys: string[]): string[] {

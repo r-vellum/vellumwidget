@@ -397,7 +397,7 @@ export interface WidgetFns {
   hideHighlightOverlay: () => void;
   hideTip: () => void;
   moveTip: (clientX: number, clientY: number, anchorKey: string | null) => void;
-  inert: (k: string) => boolean;
+  inert: (k: string, sourceOnly?: boolean) => boolean;
   lassoKeysIn: (poly: Pt[]) => string[];
   legendIsolate: (series: string) => void;
   legendPolicy: () => "select" | "hide" | "mute";

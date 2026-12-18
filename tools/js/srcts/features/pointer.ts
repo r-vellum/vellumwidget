@@ -28,12 +28,6 @@ export function pointerFeature(
     return j != null ? j : shownKey(k);
   }
 
-  // Hidden by a legend click, filtered out, or an emptied swatch: what makes a
-  // mark inert apart from being keyed for click-to-source alone.
-  function inertBesidesSource(k: string): boolean {
-    return !!ws.hiddenKeySet[k] || !!ws.filteredKeySet[k] || !!ws.colorHiddenSet[k] || !!ws.emptySwatchSet[k];
-  }
-
   // A label with no tooltip and no `data_id`, only vellumplot's made-up key.
   // A label with a `data_id` is a mark like any other.
   function tiplessText(k: string): boolean {
@@ -179,7 +173,7 @@ export function pointerFeature(
   function hoverAt(k: string | null, clientX: number, clientY: number, target: EventTarget | null = null): void {
     // A mark keyed for click-to-source alone takes no hover; a plot that asks
     // for its source on hover still reports its rows.
-    if (k != null && ws.srcOnly[k] && !inertBesidesSource(k)) {
+    if (k != null && ws.srcOnly[k] && !ws.fx.inert(k, false)) {
       hoverSource(target, k, clientX, clientY);
       ws.fx.clearHover();
       return;
@@ -307,7 +301,7 @@ export function pointerFeature(
       // Source on hover snaps, as the click does, to a visible mark keyed for
       // its rows alone when no interactive mark is in range.
       if (seed == null && hm === "closest" && hoverSourceOn()) {
-        seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8, (q) => !!ws.srcOnly[q] && !inertBesidesSource(q));
+        seed = ws.fx.nearestKeyAt(u.x, u.y, ws.vb ? ws.vb.w * 0.02 : 8, (q) => !!ws.srcOnly[q] && !ws.fx.inert(q, false));
       }
       hoverAt(seed, cx, cy, hoverT);
     });
@@ -515,7 +509,7 @@ export function pointerFeature(
       // visible mark keyed for its rows alone, which only reports them (below).
       k = ws.fx.nearestKeyAt(u.x, u.y, rad);
       if (k == null && ws.provenance && ws.provenance.on === "click") {
-        k = ws.fx.nearestKeyAt(u.x, u.y, rad, (q) => !!ws.srcOnly[q] && !inertBesidesSource(q));
+        k = ws.fx.nearestKeyAt(u.x, u.y, rad, (q) => !!ws.srcOnly[q] && !ws.fx.inert(q, false));
       }
     }
     let target: EventTarget | null = ev.target;
