@@ -67,8 +67,13 @@ test_bundle <- function() {
 
 # Save `w` and open it in headless Chrome. `bundle = "test"` (the default)
 # swaps the test bundle in for the shipped one; `"shipped"` keeps the
-# minified bundle the package installs, for checks that use no seams.
-open_widget <- function(w, bundle = c("test", "shipped")) {
+# minified bundle the package installs, for checks that use no seams. The
+# page and its files go when `envir` (the caller, by default) exits.
+open_widget <- function(
+  w,
+  bundle = c("test", "shipped"),
+  envir = parent.frame()
+) {
   bundle <- match.arg(bundle)
   js <- NULL
   if (bundle == "test") {
@@ -85,7 +90,7 @@ open_widget <- function(w, bundle = c("test", "shipped")) {
       )
     }
   }
-  dir <- withr::local_tempdir(.local_envir = parent.frame())
+  dir <- withr::local_tempdir(.local_envir = envir)
   path <- file.path(dir, "w.html")
   htmlwidgets::saveWidget(w, path, selfcontained = FALSE, libdir = "lib")
   if (!is.null(js)) {
@@ -102,7 +107,7 @@ open_widget <- function(w, bundle = c("test", "shipped")) {
   # chromote gives each command 10 s; on a loaded machine a screenshot or an
   # input event can take longer than that to come back, though nothing is wrong
   b$default_timeout <- 60
-  withr::defer(b$close(), envir = parent.frame())
+  withr::defer(b$close(), envir = envir)
   loaded <- b$Page$loadEventFired(wait_ = FALSE)
   b$Page$navigate(paste0("file://", normalizePath(path)), wait_ = FALSE)
   b$wait_for(loaded)
@@ -227,4 +232,30 @@ set_view <- function(b, pn, x, y, w, h) {
     h * (pn$py1 - pn$py0)
   ))
   invisible()
+}
+
+# Plot a line of `d` under inspect_source(on = "hover") and move the pointer
+# along it until the source popover opens. Returns the session and a JS
+# expression for the popover. The page closes when the caller exits.
+hover_source_popover <- function(d) {
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_line(x = x, y = y) |>
+    vellumplot::inspect_source(on = "hover", values = TRUE)
+  b <- open_widget(as_widget(p, elementId = "w1"), envir = parent.frame())
+  rect <- b$Runtime$evaluate(
+    "(function(){var p=document.querySelector('#w1 svg [data-vellum-id^=\"layer-1\"] path')||document.querySelector('#w1 svg [data-vellum-id^=\"layer-1\"]');
+      var r=p.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
+  )$result$value
+  r <- as.numeric(strsplit(rect, ",")[[1]])
+  pop <- "document.querySelector('#w1 .vellumwidget-source')"
+  for (f in seq(0.1, 0.9, by = 0.05)) {
+    b$Input$dispatchMouseEvent(
+      type = "mouseMoved",
+      x = r[1] + f * r[3],
+      y = r[2] + r[4] / 2
+    )
+    page_wait(b, 0.1)
+    if (isTRUE(b$Runtime$evaluate(paste0("!!", pop))$result$value)) break
+  }
+  list(b = b, pop = pop)
 }
