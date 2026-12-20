@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">vellumwidget</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.21.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.22.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,40 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="vellumwidget-development-version">vellumwidget (development version)<a class="anchor" aria-label="anchor" href="#vellumwidget-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.22.0" id="vellumwidget-0220">vellumwidget 0.22.0<a class="anchor" aria-label="anchor" href="#vellumwidget-0220"></a></h2>
+<div class="section level3">
+<h3 id="breaking-changes-0-22-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-22-0"></a></h3>
+<ul><li>Breaking change: <code><a href="../reference/as_widget.html">as_widget()</a></code> reports arguments it cannot honour instead of ignoring them silently (<a href="https://github.com/r-vellum/vellumwidget/issues/155" class="external-link">#155</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="features-0-22-0">Features<a class="anchor" aria-label="anchor" href="#features-0-22-0"></a></h3>
+<ul><li>
+<code><a href="../reference/vellumwidget-shiny.html">renderVellumwidget()</a></code> accepts a vellumplot plot or a vellum scene (<a href="https://github.com/r-vellum/vellumwidget/issues/152" class="external-link">#152</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-22-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-22-0"></a></h3>
+<ul><li><p>Click-to-source returns the rows of the clicked mark, not of its whole layer (<a href="https://github.com/r-vellum/vellumwidget/issues/173" class="external-link">#173</a>).</p></li>
+<li><p>Hover snaps past hidden marks to the nearest visible one, and <code>inspect_source(on = "hover")</code> reports rows on hover (<a href="https://github.com/r-vellum/vellumwidget/issues/174" class="external-link">#174</a>).</p></li>
+<li><p>The hover source popover lists at most 8 rows, grows to fit them with a line counting the rest, and wraps a wide table inside its border (<a href="https://github.com/r-vellum/vellumwidget/issues/176" class="external-link">#176</a>, <a href="https://github.com/r-vellum/vellumwidget/issues/178" class="external-link">#178</a>).</p></li>
+<li><p>A zoomed date axis steps its minor gridlines by the axis’s <code>date_minor_breaks</code> interval, and zoomed axes keep their ticks when vellumplot draws them outward (<a href="https://github.com/r-vellum/vellumwidget/issues/163" class="external-link">#163</a>, <a href="https://github.com/r-vellum/vellumwidget/issues/177" class="external-link">#177</a>).</p></li>
+<li><p><code><a href="../reference/vellumwidget-proxy-verbs.html">vw_zoom()</a></code> accepts composition data ids and row keys, as <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_select()</a></code> does (<a href="https://github.com/r-vellum/vellumwidget/issues/153" class="external-link">#153</a>).</p></li>
+<li><p><code><a href="../reference/vellumwidget_proxy.html">vellumwidget_proxy()</a></code> calls sent before the widget first renders apply once it renders, and <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_select()</a></code>, <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_filter()</a></code> or <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_zoom()</a></code> sent in the same Shiny cycle as a re-render apply to the new render (<a href="https://github.com/r-vellum/vellumwidget/issues/154" class="external-link">#154</a>, <a href="https://github.com/r-vellum/vellumwidget/issues/166" class="external-link">#166</a>).</p></li>
+<li><p>A re-render drops the old scene’s <code><a href="https://r-vellum.github.io/vellumplot/reference/bind_scale.html" class="external-link">bind_scale()</a></code> zoom, hover and source popover (<a href="https://github.com/r-vellum/vellumwidget/issues/150" class="external-link">#150</a>).</p></li>
+<li><p>A widget taken off the page and put back links again over its <code>group</code> and <code>crosstalk</code> (<a href="https://github.com/r-vellum/vellumwidget/issues/167" class="external-link">#167</a>).</p></li>
+<li><p>Removed widgets release their WebGL context, and WebGL recovers after a lost context (<a href="https://github.com/r-vellum/vellumwidget/issues/151" class="external-link">#151</a>).</p></li>
+<li><p>vellumwidget credits the copyright holders of the JavaScript libraries it bundles, on its package help page too (<a href="https://github.com/r-vellum/vellumwidget/issues/157" class="external-link">#157</a>, <a href="https://github.com/r-vellum/vellumwidget/issues/169" class="external-link">#169</a>).</p></li>
+<li><p>R CMD check no longer notes the JavaScript sources as non-standard top-level files (<a href="https://github.com/r-vellum/vellumwidget/issues/170" class="external-link">#170</a>).</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="performance-0-22-0">Performance<a class="anchor" aria-label="anchor" href="#performance-0-22-0"></a></h3>
+<ul><li><p><code><a href="../reference/as_widget.html">as_widget()</a></code> ships a far smaller element index in SVG mode and its JavaScript minified, so saved widget pages are smaller (<a href="https://github.com/r-vellum/vellumwidget/issues/159" class="external-link">#159</a>, <a href="https://github.com/r-vellum/vellumwidget/issues/162" class="external-link">#162</a>).</p></li>
+<li><p>The <code>as_widget(navigator = TRUE)</code> mini-map is one image instead of a second copy of the plot (<a href="https://github.com/r-vellum/vellumwidget/issues/161" class="external-link">#161</a>).</p></li>
+<li><p>The hidden data table of an <code><a href="../reference/as_widget.html">as_widget()</a></code> chart lists the first 500 marks and counts the rest (<a href="https://github.com/r-vellum/vellumwidget/issues/160" class="external-link">#160</a>).</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="build-system-external-dependencies-0-22-0">Build system, external dependencies<a class="anchor" aria-label="anchor" href="#build-system-external-dependencies-0-22-0"></a></h3>
+<ul><li>vellumwidget requires vellum 0.20.0 or later (<a href="https://github.com/r-vellum/vellumwidget/issues/156" class="external-link">#156</a>).</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.21.0" id="vellumwidget-0210">vellumwidget 0.21.0<a class="anchor" aria-label="anchor" href="#vellumwidget-0210"></a></h2>

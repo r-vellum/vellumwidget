@@ -1,6 +1,98 @@
 # Changelog
 
-## vellumwidget (development version)
+## vellumwidget 0.22.0
+
+### Breaking changes
+
+- Breaking change:
+  [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md)
+  reports arguments it cannot honour instead of ignoring them silently
+  ([\#155](https://github.com/r-vellum/vellumwidget/issues/155)).
+
+### Features
+
+- [`renderVellumwidget()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-shiny.md)
+  accepts a vellumplot plot or a vellum scene
+  ([\#152](https://github.com/r-vellum/vellumwidget/issues/152)).
+
+### Bug fixes
+
+- Click-to-source returns the rows of the clicked mark, not of its whole
+  layer ([\#173](https://github.com/r-vellum/vellumwidget/issues/173)).
+
+- Hover snaps past hidden marks to the nearest visible one, and
+  `inspect_source(on = "hover")` reports rows on hover
+  ([\#174](https://github.com/r-vellum/vellumwidget/issues/174)).
+
+- The hover source popover lists at most 8 rows, grows to fit them with
+  a line counting the rest, and wraps a wide table inside its border
+  ([\#176](https://github.com/r-vellum/vellumwidget/issues/176),
+  [\#178](https://github.com/r-vellum/vellumwidget/issues/178)).
+
+- A zoomed date axis steps its minor gridlines by the axis’s
+  `date_minor_breaks` interval, and zoomed axes keep their ticks when
+  vellumplot draws them outward
+  ([\#163](https://github.com/r-vellum/vellumwidget/issues/163),
+  [\#177](https://github.com/r-vellum/vellumwidget/issues/177)).
+
+- [`vw_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  accepts composition data ids and row keys, as
+  [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  does ([\#153](https://github.com/r-vellum/vellumwidget/issues/153)).
+
+- [`vellumwidget_proxy()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget_proxy.md)
+  calls sent before the widget first renders apply once it renders, and
+  [`vw_select()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  or
+  [`vw_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  sent in the same Shiny cycle as a re-render apply to the new render
+  ([\#154](https://github.com/r-vellum/vellumwidget/issues/154),
+  [\#166](https://github.com/r-vellum/vellumwidget/issues/166)).
+
+- A re-render drops the old scene’s
+  [`bind_scale()`](https://r-vellum.github.io/vellumplot/reference/bind_scale.html)
+  zoom, hover and source popover
+  ([\#150](https://github.com/r-vellum/vellumwidget/issues/150)).
+
+- A widget taken off the page and put back links again over its `group`
+  and `crosstalk`
+  ([\#167](https://github.com/r-vellum/vellumwidget/issues/167)).
+
+- Removed widgets release their WebGL context, and WebGL recovers after
+  a lost context
+  ([\#151](https://github.com/r-vellum/vellumwidget/issues/151)).
+
+- vellumwidget credits the copyright holders of the JavaScript libraries
+  it bundles, on its package help page too
+  ([\#157](https://github.com/r-vellum/vellumwidget/issues/157),
+  [\#169](https://github.com/r-vellum/vellumwidget/issues/169)).
+
+- R CMD check no longer notes the JavaScript sources as non-standard
+  top-level files
+  ([\#170](https://github.com/r-vellum/vellumwidget/issues/170)).
+
+### Performance
+
+- [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md)
+  ships a far smaller element index in SVG mode and its JavaScript
+  minified, so saved widget pages are smaller
+  ([\#159](https://github.com/r-vellum/vellumwidget/issues/159),
+  [\#162](https://github.com/r-vellum/vellumwidget/issues/162)).
+
+- The `as_widget(navigator = TRUE)` mini-map is one image instead of a
+  second copy of the plot
+  ([\#161](https://github.com/r-vellum/vellumwidget/issues/161)).
+
+- The hidden data table of an
+  [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md)
+  chart lists the first 500 marks and counts the rest
+  ([\#160](https://github.com/r-vellum/vellumwidget/issues/160)).
+
+### Build system, external dependencies
+
+- vellumwidget requires vellum 0.20.0 or later
+  ([\#156](https://github.com/r-vellum/vellumwidget/issues/156)).
 
 ## vellumwidget 0.21.0
 
