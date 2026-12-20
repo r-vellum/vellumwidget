@@ -1,6 +1,50 @@
 <!-- NEWS.md is maintained by https://fledge.cynkra.com, contributors should not edit this file -->
 
-# vellumwidget (development version)
+# vellumwidget 0.22.0
+
+## Breaking changes
+
+- Breaking change: `as_widget()` reports arguments it cannot honour instead of ignoring them silently (#155).
+
+## Features
+
+- `renderVellumwidget()` accepts a vellumplot plot or a vellum scene (#152).
+
+## Bug fixes
+
+- Click-to-source returns the rows of the clicked mark, not of its whole layer (#173).
+
+- Hover snaps past hidden marks to the nearest visible one, and `inspect_source(on = "hover")` reports rows on hover (#174).
+
+- The hover source popover lists at most 8 rows, grows to fit them with a line counting the rest, and wraps a wide table inside its border (#176, #178).
+
+- A zoomed date axis steps its minor gridlines by the axis's `date_minor_breaks` interval, and zoomed axes keep their ticks when vellumplot draws them outward (#163, #177).
+
+- `vw_zoom()` accepts composition data ids and row keys, as `vw_select()` does (#153).
+
+- `vellumwidget_proxy()` calls sent before the widget first renders apply once it renders, and `vw_select()`, `vw_filter()` or `vw_zoom()` sent in the same Shiny cycle as a re-render apply to the new render (#154, #166).
+
+- A re-render drops the old scene's `bind_scale()` zoom, hover and source popover (#150).
+
+- A widget taken off the page and put back links again over its `group` and `crosstalk` (#167).
+
+- Removed widgets release their WebGL context, and WebGL recovers after a lost context (#151).
+
+- vellumwidget credits the copyright holders of the JavaScript libraries it bundles, on its package help page too (#157, #169).
+
+- R CMD check no longer notes the JavaScript sources as non-standard top-level files (#170).
+
+## Performance
+
+- `as_widget()` ships a far smaller element index in SVG mode and its JavaScript minified, so saved widget pages are smaller (#159, #162).
+
+- The `as_widget(navigator = TRUE)` mini-map is one image instead of a second copy of the plot (#161).
+
+- The hidden data table of an `as_widget()` chart lists the first 500 marks and counts the rest (#160).
+
+## Build system, external dependencies
+
+- vellumwidget requires vellum 0.20.0 or later (#156).
 
 # vellumwidget 0.21.0
 
