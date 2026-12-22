@@ -24,7 +24,22 @@ scene <- vellum::vl_scene(3, 2, dpi = 100) |>
     gp = vellum::vl_gpar(fontsize = 14)
   ))
 x <- as_widget(scene)$x
-json <- htmlwidgets:::toJSON(x)
+# serialised with the options htmlwidgets uses for a widget's payload
+json <- jsonlite::toJSON(
+  x,
+  dataframe = "columns",
+  null = "null",
+  na = "null",
+  auto_unbox = TRUE,
+  digits = NA,
+  use_signif = TRUE,
+  force = TRUE,
+  POSIXt = "ISO8601",
+  UTC = TRUE,
+  rownames = FALSE,
+  keep_vec_names = TRUE,
+  json_verbatim = TRUE
+)
 writeLines(
   json,
   file.path("tools", "js", "tests", "fixtures", "turned-box.json")
