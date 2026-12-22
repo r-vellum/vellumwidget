@@ -36,10 +36,10 @@ test_that("the turned-box fixture is the payload the R encoder ships", {
   fresh <- jsonlite::parse_json(env$turned_box_json())
   committed <- jsonlite::parse_json(paste(readLines(fixture), collapse = "\n"))
   # The label's outline and the font the SVG names follow the fonts the
-  # machine has; the fixture was written where the default font is
-  # Helvetica. Elsewhere those are left out and the rest is compared.
-  helvetica <- basename(systemfonts::match_fonts("")$path) == "Helvetica.ttc"
-  if (!helvetica) {
+  # machine has. Where the label is set in another font than the fixture's,
+  # those are left out and the rest is compared.
+  font <- function(x) regmatches(x$svg, regexpr('font-family="[^"]*"', x$svg))
+  if (!identical(font(fresh), font(committed))) {
     drop_label <- function(x) {
       x$svg <- sub(' font-family="[^"]*"', "", x$svg)
       tl <- which(unlist(x$elements$key) == "tl")
