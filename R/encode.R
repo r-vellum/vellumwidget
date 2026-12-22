@@ -1021,15 +1021,21 @@
 # Deliberately NOT `vl_nearest()`: that asks the engine per query, and a browser
 # cannot call R on pointermove. This ships the geometry once instead.
 #
-# Only the kinds whose shape is not their box are shipped. For a `rect`, `text`
-# or `roundrect` the geometry IS the two corners of the bbox, so sending it would
-# be duplicating a column the payload already has; for a `point` the bbox's
+# Only the kinds whose shape is not their box are shipped. For a `rect`, an
+# upright `text` or an upright `roundrect` the geometry IS its bbox, so sending
+# it would be duplicating a column the payload already has; for a `point` the bbox's
 # centre and half-extent give the disc exactly, which is what the runtime
 # reconstructs. That leaves the kinds where the box genuinely lies -- and it
 # keeps the block near-free for the dense scatter, the case where payload size
 # actually bites (150k keyed points would otherwise add ~2 MB of centres the
 # bboxes already imply).
+#
+# A turned box is the exception: a `roundrect` with `rot` reports its outline
+# ring rather than two corners, and a rotated label its turned quad, and the
+# upright bbox of either takes in empty corners. Those ship as `polygon`s, which
+# the runtime measures as closed rings (inside is a hit), as it does any other.
 .GEOMETRY_KINDS <- c("segment", "line", "polygon", "path", "hexagon", "sector")
+.BOX_KINDS <- c("roundrect", "text")
 
 # Wire format, columnar for the same reason `.vellumwidget_elements()` is:
 #   key  -- one per geometry element (NOT unique: a key can own several)
@@ -1067,6 +1073,7 @@
   if (is.null(g) || !nrow(g)) {
     return(NULL)
   }
+  g <- .turned_boxes_as_polygons(g)
   g <- g[g$kind %in% .GEOMETRY_KINDS, , drop = FALSE]
   if (!nrow(g)) {
     return(NULL)
@@ -1113,6 +1120,36 @@
     rl = if (multi) as.integer(rl),
     eo = if (any(eo)) as.integer(eo)
   ))
+}
+
+# `element_geometry()` rows with each turned box's kind set to `polygon`: a
+# `roundrect` reported by more than two vertices (its outline ring, which vellum
+# gives only for a turned box) and a `text` quad whose edges are not
+# horizontal and vertical (a rotated label). Upright boxes keep their kind.
+.turned_boxes_as_polygons <- function(g) {
+  box <- g$kind %in% .BOX_KINDS
+  if (!any(box)) {
+    return(g)
+  }
+  starts <- which(g$vertex == 1L)
+  n <- diff(c(starts, nrow(g) + 1L))
+  s <- starts[box[starts]]
+  k <- n[box[starts]]
+  turned <- k > 2L & g$kind[s] == "roundrect"
+  quad <- k == 4L & g$kind[s] == "text"
+  if (any(quad)) {
+    q <- s[quad]
+    tol <- 1e-6
+    level <- function(a, b) abs(a - b) < tol
+    upright <- (level(g$y[q], g$y[q + 1L]) & level(g$x[q + 1L], g$x[q + 2L])) |
+      (level(g$x[q], g$x[q + 1L]) & level(g$y[q + 1L], g$y[q + 2L]))
+    turned[quad] <- !upright
+  }
+  if (any(turned)) {
+    rows <- rep.int(turned, k)
+    g$kind[which(box)[rows]] <- "polygon"
+  }
+  g
 }
 
 # Drop from the geometry block every element whose key the raster display list
