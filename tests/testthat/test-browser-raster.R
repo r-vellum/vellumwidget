@@ -973,22 +973,6 @@ test_that("flagged text keeps its pixel size under axis zoom in the mid and deta
       size = 14,
       color = "blue"
     )
-  # the panel's box on the page: its scene box through the svg's viewBox.
-  # The panel group's own client rect spans the whole plot in raster mode,
-  # axis labels included, and grey axis text drawn with sub-pixel
-  # anti-aliasing (as Chrome on Linux draws a named font) has blue fringes.
-  panel_box <- function(b) {
-    js <- sprintf(
-      "(function(){var s=document.querySelector('#w1 svg'),r=s.getBoundingClientRect(),vb=s.viewBox.baseVal,k=Math.min(r.width/vb.width,r.height/vb.height),ox=r.left+(r.width-vb.width*k)/2,oy=r.top+(r.height-vb.height*k)/2;return [ox+(%f-vb.x)*k,oy+(%f-vb.y)*k,(%f-%f)*k,(%f-%f)*k].join(',')})()",
-      pn$px0,
-      pn$py0,
-      pn$px1,
-      pn$px0,
-      pn$py1,
-      pn$py0
-    )
-    as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]])
-  }
   # width (px) of the label's blue ink in the panel box `r`
   ink_w <- function(b, r) {
     shot <- b$Page$captureScreenshot(
@@ -1017,7 +1001,7 @@ test_that("flagged text keeps its pixel size under axis zoom in the mid and deta
     b <- open_widget(w)
     ev <- function(js) b$Runtime$evaluate(js)$result$value
     # the panel's box at the full view, which axis zoom keeps
-    r <- panel_box(b)
+    r <- panel_rect(b, 1)
     w1 <- ink_w(b, r)
     v <- as.numeric(strsplit(
       ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),

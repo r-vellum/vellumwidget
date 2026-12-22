@@ -146,10 +146,24 @@ wait_until <- function(b, js, timeout = 60) {
   }
 }
 
+# The client rect (left, top, width, height) of the widget's `i`th panel.
+# In vector mode that is the panel group's own rect. In raster mode the panel
+# group holds the plot's image, which spans the whole widget, axis labels
+# included, so the panel's box in the payload (`x$panels`, scene px) is mapped
+# through the svg's viewBox instead.
 panel_rect <- function(b, i = 1) {
   js <- sprintf(
-    "(function(){var r=document.querySelectorAll('[data-vellum-panel] > [data-vellum-pan]')[%d]
-      .parentNode.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()",
+    "(function(){
+      var i=%d,g=document.querySelectorAll('[data-vellum-panel] > [data-vellum-pan]')[i].parentNode,
+        d=JSON.parse(document.querySelector('script[type=\"application/json\"][data-for]').textContent).x,
+        p=d.panels&&d.panels[i];
+      if(d.options&&d.options.raster&&p){
+        var s=g.ownerSVGElement,r=s.getBoundingClientRect(),vb=s.viewBox.baseVal,
+          k=Math.min(r.width/vb.width,r.height/vb.height),
+          ox=r.left+(r.width-vb.width*k)/2,oy=r.top+(r.height-vb.height*k)/2;
+        return [ox+(p.px0-vb.x)*k,oy+(p.py0-vb.y)*k,(p.px1-p.px0)*k,(p.py1-p.py0)*k].join(',');
+      }
+      var r=g.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()",
     i - 1
   )
   as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]])
