@@ -1,6 +1,10 @@
 <!-- NEWS.md is maintained by https://fledge.cynkra.com, contributors should not edit this file -->
 
-# vellumwidget (development version)
+# vellumwidget 0.22.1
+
+## Bug fixes
+
+- Hover picks a turned box or a rotated label by its own outline, not its upright bounding box (#179).
 
 # vellumwidget 0.22.0
 
