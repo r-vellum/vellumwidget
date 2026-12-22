@@ -900,6 +900,34 @@ test_that("marks whose bbox already describes them ship no geometry", {
   expect_null(as_widget(scene)$x$geometry)
 })
 
+test_that("turned boxes ship their outline as a polygon, upright ones nothing", {
+  skip_if_not("rot" %in% names(formals(vellum::roundrect_grob)))
+  scene <- vellum::vl_scene(3, 3, dpi = 100) |>
+    vellum::draw(vellum::roundrect_grob(
+      x = c(0.3, 0.7),
+      y = 0.7,
+      width = 0.3,
+      height = 0.1,
+      rot = c(30, 0),
+      key = c("turned", "upright")
+    )) |>
+    vellum::draw(vellum::text_grob(
+      c("turned label", "upright label"),
+      x = c(0.3, 0.7),
+      y = 0.3,
+      rot = c(45, 0),
+      key = c("tlab", "ulab")
+    ))
+  g <- as_widget(scene)$x$geometry
+  expect_setequal(g$key, c("turned", "tlab"))
+  expect_true(all(g$kind == "polygon"))
+  expect_gt(g$n[g$key == "turned"], 4L)
+  expect_equal(g$n[g$key == "tlab"], 4L)
+  # the label's ring is its turned quad, not the upright bbox
+  tl <- seq_len(4L) + sum(g$n[seq_len(which(g$key == "tlab") - 1L)])
+  expect_gt(length(unique(round(g$x[tl], 1))), 2L)
+})
+
 test_that("only the shape-bearing kinds reach the geometry block", {
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
     vellum::draw(vellum::points_grob(0.5, 0.5, key = "p")) |>

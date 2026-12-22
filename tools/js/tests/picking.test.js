@@ -98,6 +98,33 @@ ok(T.distToSegment2(-4, 0, 0, 0, 10, 0) === 16, "distToSegment2: beyond the end 
   ok(tg.nearestKeyAt(22, 22, 10) === "n1", "next to a node, the node wins over the edge it touches");
 }
 
+// --- a turned box: its upright bbox has empty corners -----------------------
+//
+// A roundrect with `rot` (and a rotated label) ships its outline as a
+// `polygon`. The bbox's corner is then not part of the box, its centre is.
+{
+  // A 100x20 box turned 45 degrees about (150, 100).
+  const c = Math.SQRT1_2;
+  const ring = [[-50, -10], [50, -10], [50, 10], [-50, 10]].map(([u, v]) =>
+    [150 + c * (u - v), 100 + c * (u + v)]);
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+  const box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  const payload = {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">' +
+      '<path data-key="tb" d="M' + ring.map((p) => p.join(" ")).join(" L") + 'Z"/>' +
+      "</svg>",
+    elements: [Object.assign({ key: "tb", mark: "roundrect", tooltip: "turned" }, box)],
+    geometry: { key: ["tb"], kind: ["polygon"], n: [4], x: xs, y: ys },
+    options: { tooltip: true, hover: true, select: true, nearest: true, selectMode: "multiple" }
+  };
+  const tt = mount(payload, 300, 200).inst._test;
+  ok(tt.distToKey(150, 100, "tb") === 0, "turned box: its centre is inside it");
+  ok(tt.nearestKeyAt(150, 100, 4) === "tb", "…and hovering there picks it");
+  ok(tt.distToKey(box.x0 + 2, box.y0 + 2, "tb") > 5, "…its bbox's corner is outside it");
+  ok(tt.nearestKeyAt(box.x0 + 2, box.y0 + 2, 4) === null, "…so hovering the corner picks nothing");
+}
+
 // --- a multi-ring path: rings are measured separately ----------------------
 //
 // A `path` ships every ring's vertices concatenated. Read as ONE closed ring it
