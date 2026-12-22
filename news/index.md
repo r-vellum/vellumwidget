@@ -1,6 +1,12 @@
 # Changelog
 
-## vellumwidget (development version)
+## vellumwidget 0.22.1
+
+### Bug fixes
+
+- Hover picks a turned box or a rotated label by its own outline, not
+  its upright bounding box
+  ([\#179](https://github.com/r-vellum/vellumwidget/issues/179)).
 
 ## vellumwidget 0.22.0
 
