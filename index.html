@@ -97,15 +97,24 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
+<p><a href="https://schochastics.r-universe.dev/vellumwidget" class="external-link">r-universe</a> builds the latest version on GitHub. On Windows and macOS this installs a binary, so no Rust toolchain is needed:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"vellumwidget"</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://schochastics.r-universe.dev"</span>, <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"repos"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>On Linux the same call builds from source (see below), unless you point <code>repos</code> at r-universe’s <a href="https://docs.r-universe.dev/install/binaries.html" class="external-link">Ubuntu binaries</a>.</p>
+<p>This also installs the <a href="https://github.com/r-vellum/vellum" class="external-link">vellum</a> backend and <a href="https://github.com/r-vellum/vellumplot" class="external-link">vellumplot</a>, whose plots it works with.</p>
+<div class="section level3">
+<h3 id="building-from-source">Building from source<a class="anchor" aria-label="anchor" href="#building-from-source"></a>
+</h3>
+<p>vellum compiles a Rust crate, so building from source needs a Rust toolchain (<code>cargo</code>, and <code>rustc</code> &gt;= 1.92); pak pulls vellum and vellumplot in automatically:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"r-vellum/vellumwidget"</span><span class="op">)</span></span></code></pre></div>
-<p>vellumwidget builds on the <a href="https://github.com/r-vellum/vellum" class="external-link">vellum</a> backend (and works with <a href="https://github.com/r-vellum/vellumplot" class="external-link">vellumplot</a> plots); pak pulls them in automatically. vellum compiles a Rust crate, so a Rust toolchain (<code>cargo</code>/<code>rustc</code>) is needed to build it.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-vellum.github.io/vellumplot/" class="external-link">vellumplot</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-vellum.github.io/vellumwidget/">vellumwidget</a></span><span class="op">)</span></span>
 <span></span>
@@ -121,7 +130,7 @@
 </h2>
 <p>Beyond the built-in defaults, interaction that is <em>part of the plot</em> is declared in <code>vellumplot</code> and travels with the spec — portable, composable across views, and surviving a save/print/round-trip. A <strong>selection</strong> is a named set of elements defined by a gesture; <code><a href="https://r-vellum.github.io/vellumplot/reference/condition.html" class="external-link">condition()</a></code> styles by membership and <code><a href="https://r-vellum.github.io/vellumplot/reference/filter_by.html" class="external-link">filter_by()</a></code> shows only members. No <code><a href="reference/as_widget.html">as_widget()</a></code> arguments are involved.</p>
 <p><strong>Highlight on hover</strong> — colour by group, dimming everything but the hovered point’s group:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-vellum.github.io/vellumplot/" class="external-link">vellumplot</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-vellum.github.io/vellumwidget/">vellumwidget</a></span><span class="op">)</span></span>
 <span></span>
@@ -135,7 +144,7 @@
 <span>  <span class="fu"><a href="https://r-vellum.github.io/vellumplot/reference/select_point.html" class="external-link">select_point</a></span><span class="op">(</span><span class="st">"hi"</span>, on <span class="op">=</span> <span class="st">"hover"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/as_widget.html">as_widget</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><strong>Cross-filter</strong> — brush one view and a linked view narrows to those rows, while the source stays fully visible:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sel</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">select_interval</a></span><span class="op">(</span><span class="st">"brush"</span>, on <span class="op">=</span> <span class="st">"xy"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://r-vellum.github.io/vellumplot/reference/concat.html" class="external-link">vconcat</a></span><span class="op">(</span></span>
@@ -169,7 +178,7 @@
 </h2>
 <p>Selection can be <strong>linked across views</strong> by data key — select or brush in one plot and the same data highlight everywhere.</p>
 <p><strong>Own bus (vellumwidget ↔︎ vellumwidget, no dependency).</strong> Give the widgets a shared <code>group</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span></span>
 <span><span class="va">df</span><span class="op">$</span><span class="va">hp</span> <span class="op">&lt;-</span> <span class="va">mtcars</span><span class="op">$</span><span class="va">hp</span></span>
 <span></span>
@@ -178,7 +187,7 @@
 <span><span class="co"># in an HTML doc, selecting a point in p1 highlights the same car in p2</span></span></code></pre></div>
 <p>Selection <strong>projects by field</strong>: if the marks declare <code>hover_group</code>, clicking one element selects the whole series (select one cylinder count → all its cars).</p>
 <p><strong>crosstalk (interop with plotly, leaflet, DT, and <code>filter_*</code> inputs).</strong> Wrap the data in a <a href="https://rstudio.github.io/crosstalk/" class="external-link">crosstalk</a> <code>SharedData</code> (its key must match your <code>data_id</code>) and pass it to <code><a href="reference/as_widget.html">as_widget()</a></code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://rstudio.github.io/crosstalk/" class="external-link">crosstalk</a></span><span class="op">)</span></span>
 <span><span class="va">sd</span> <span class="op">&lt;-</span> <span class="va"><a href="https://rdrr.io/pkg/crosstalk/man/SharedData.html" class="external-link">SharedData</a></span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="va">df</span>, key <span class="op">=</span> <span class="op">~</span><span class="va">model</span>, group <span class="op">=</span> <span class="st">"cars"</span><span class="op">)</span></span>
 <span></span>
@@ -193,7 +202,7 @@
 <h2 id="legend-interaction">Legend interaction<a class="anchor" aria-label="anchor" href="#legend-interaction"></a>
 </h2>
 <p>When a plot maps a <strong>discrete</strong> <code>color</code> or <code>shape</code> scale and declares any interactivity (e.g. a <code>data_id</code>), each legend swatch becomes a handle for its whole data series — <strong>no extra arguments needed</strong>:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  wt <span class="op">=</span> <span class="va">mtcars</span><span class="op">$</span><span class="va">wt</span>, mpg <span class="op">=</span> <span class="va">mtcars</span><span class="op">$</span><span class="va">mpg</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">mtcars</span><span class="op">)</span>, cyl <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">mtcars</span><span class="op">$</span><span class="va">cyl</span><span class="op">)</span></span>
@@ -208,17 +217,17 @@
 <div class="section level2">
 <h2 id="how-it-depends">How it depends<a class="anchor" aria-label="anchor" href="#how-it-depends"></a>
 </h2>
-<div class="sourceCode" id="cb8"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>vellumwidget ──depends──▶ vellum ◀──depends── vellumplot</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>vellumwidget ──depends──▶ vellum ◀──depends── vellumplot</span></code></pre></div>
 <p><code>vellumwidget</code> reads a built scene through seven read-only <code>vellum</code> entry points — <code>as_vellum_scene()</code>, <code>scene_model()</code>, <code>element_geometry()</code>, <code>scene_svg()</code>, <code>scene_png()</code>, <code>scene_display_list()</code> and <code>vl_convert()</code> — and never calls back into the engine after the build, so every gesture is answered locally. That contract is all it needs, so it wraps <em>any</em> vellum scene, whoever produced it. <code>vellumplot</code> is a Suggests (for the examples/tests).</p>
 </div>
 <div class="section level2">
 <h2 id="development">Development<a class="anchor" aria-label="anchor" href="#development"></a>
 </h2>
 <p>The JS runtime is TypeScript in <code>tools/js/srcts/</code>, bundled by esbuild into the committed <code>inst/htmlwidgets/vellumwidget.js</code> (so the R package installs with no Node). The JS project lives in <code>tools/js/</code>:</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="bu">cd</span> tools/js</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="ex">npm</span> install            <span class="co"># esbuild + typescript (+ jsdom for tests)</span></span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="ex">npm</span> run build          <span class="co"># srcts/index.ts -&gt; inst/htmlwidgets/vellumwidget.js</span></span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="ex">npm</span> test               <span class="co"># headless DOM suites (tests/*.test.js)</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="bu">cd</span> tools/js</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="ex">npm</span> install            <span class="co"># esbuild + typescript (+ jsdom for tests)</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="ex">npm</span> run build          <span class="co"># srcts/index.ts -&gt; inst/htmlwidgets/vellumwidget.js</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="ex">npm</span> test               <span class="co"># headless DOM suites (tests/*.test.js)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-vellum-ecosystem">The vellum ecosystem<a class="anchor" aria-label="anchor" href="#the-vellum-ecosystem"></a>
