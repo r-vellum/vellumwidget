@@ -68,15 +68,31 @@ draggable range strip under a long series, and the grouped `tooltip_options()`,
 
 ## Installation
 
+[r-universe](https://schochastics.r-universe.dev/vellumwidget) builds the latest version on
+GitHub. On Windows and macOS this installs a binary, so no Rust toolchain is
+needed:
+
+```r
+install.packages("vellumwidget", repos = c("https://schochastics.r-universe.dev", getOption("repos")))
+```
+
+On Linux the same call builds from source (see below), unless you point
+`repos` at r-universe's
+[Ubuntu binaries](https://docs.r-universe.dev/install/binaries.html).
+
+This also installs the [vellum](https://github.com/r-vellum/vellum) backend and
+[vellumplot](https://github.com/r-vellum/vellumplot), whose plots it works with.
+
+### Building from source
+
+vellum compiles a Rust crate, so building from source needs a Rust toolchain
+(`cargo`, and `rustc` >= 1.92); pak pulls vellum and vellumplot in
+automatically:
+
 ```r
 # install.packages("pak")
 pak::pak("r-vellum/vellumwidget")
 ```
-
-vellumwidget builds on the [vellum](https://github.com/r-vellum/vellum) backend
-(and works with [vellumplot](https://github.com/r-vellum/vellumplot) plots); pak pulls
-them in automatically. vellum compiles a Rust crate, so a Rust toolchain
-(`cargo`/`rustc`) is needed to build it.
 
 ## Usage
 
