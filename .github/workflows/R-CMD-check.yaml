@@ -81,7 +81,12 @@ jobs:
           fi
           if [ -z "$why" ]; then
             cat > "$RUNNER_TEMP/universe-deps.R" <<'EOF'
-          universe <- Sys.getenv("UNIVERSE")
+          # r-universe's Linux binaries live in a repository per distribution,
+          # architecture and R version; its main URL serves source on Linux.
+          os <- readLines("/etc/os-release")
+          codename <- sub("^VERSION_CODENAME=", "", grep("^VERSION_CODENAME=", os, value = TRUE))
+          rver <- paste(unclass(getRversion())[[1]][1:2], collapse = ".")
+          universe <- sprintf("%s/bin/linux/%s-%s/%s", Sys.getenv("UNIVERSE"), codename, R.version$arch, rver)
           fields <- colnames(read.dcf("DESCRIPTION"))
           d <- read.dcf("DESCRIPTION", keep.white = fields)
           remotes <- trimws(strsplit(d[, "Remotes"], ",")[[1]])
@@ -94,7 +99,7 @@ jobs:
             floor <- if (length(m) == 2) m[2] else "0"
             have <- if (!is.null(avail) && p %in% rownames(avail)) avail[p, "Version"] else NA
             if (is.na(have)) {
-              why <- c(why, sprintf("r-universe does not list %s", p))
+              why <- c(why, sprintf("r-universe has no %s binary for %s", p, basename(dirname(universe))))
             } else if (package_version(have) < package_version(floor)) {
               why <- c(why, sprintf("DESCRIPTION needs %s >= %s and r-universe has %s", p, floor, have))
             }
@@ -109,13 +114,14 @@ jobs:
             }
             write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
             writeLines(paste(ours, avail[ours, "Version"]), file.path(Sys.getenv("RUNNER_TEMP"), "universe.txt"))
+            writeLines(universe, file.path(Sys.getenv("RUNNER_TEMP"), "universe-repo.txt"))
           }
           cat(paste(why, collapse = "; "))
           EOF
             why=$(Rscript "$RUNNER_TEMP/universe-deps.R")
           fi
           if [ -z "$why" ]; then
-            echo "options(repos = c(getOption(\"repos\"), vellum = \"$UNIVERSE\"))" >> ~/.Rprofile
+            echo "options(repos = c(getOption(\"repos\"), vellum = \"$(cat "$RUNNER_TEMP/universe-repo.txt")\"))" >> ~/.Rprofile
             echo "source=false" >> "$GITHUB_OUTPUT"
             Rscript -e 'cat("repos:", getOption("repos"), "\n")'
             echo "::notice::r-vellum dependencies from r-universe binaries: $(paste -sd ',' "$RUNNER_TEMP/universe.txt")"
