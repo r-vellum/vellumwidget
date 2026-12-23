@@ -254,8 +254,8 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
   jsdom suites (`tests/run.js` builds it first) and the browser suites
   (`open_widget()` swaps it into each page) run against the test bundle;
   `tests/shipped.test.js` checks the shipped one. `tools/js/` ships in
-  the package tarball (less `node_modules` and the test bundle) as the
-  minified bundle’s source.
+  the package tarball (less `node_modules` and `tests/`) as the minified
+  bundle’s source.
 - **Always commit the rebuilt bundle with the source change.** The
   `js-runtime` CI job rebuilds it and fails if the committed copy is
   stale. It also runs `npx tsc --noEmit` and the jsdom suites
