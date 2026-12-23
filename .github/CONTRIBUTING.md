@@ -14,8 +14,10 @@ rebuilds it and fails when the committed copy is stale. Before a PR, run
 
 ## A PR that needs an unmerged vellum or vellumplot change
 
-vellumwidget's CI installs `vellum` and `vellumplot` from their GitHub `main`
-(the `Remotes:` field in `DESCRIPTION`). A widget PR that builds on a vellum
+vellumwidget's CI installs `vellum` and `vellumplot` as they are on `main`:
+on pushes and PRs as r-universe binaries (r-universe builds each `main`), and
+from GitHub source (the `Remotes:` field in `DESCRIPTION`) on the nightly run,
+or when r-universe's version is below the floor in `DESCRIPTION`. A widget PR that builds on a vellum
 PR that has not been merged yet would therefore run against the old vellum,
 and the tests that feature-detect the new vellum would skip.
 
@@ -28,8 +30,8 @@ vellum-ref: my-feature-branch
 
 `vellumplot-ref:` works the same way for vellumplot. The value is a branch,
 tag or full commit SHA on `r-vellum/vellum` (`r-vellum/vellumplot`). The
-R-CMD-check workflow reads the description when it runs, installs the
-dependencies from `main` as usual, then builds and installs that ref over
+R-CMD-check workflow reads the description when it runs, builds the
+dependencies from `main` on GitHub (a ref line turns the binaries off), then builds and installs that ref over
 them, in the CI job only: nothing is committed, so there is nothing to undo
 when the PR merges. The job log shows a notice naming the ref and commit it
 built against.
@@ -40,4 +42,5 @@ built against.
   widget PR's check, so it passes against vellum's `main` before you merge it.
   (If the branch was deleted with the merge, the job warns and falls back to
   `main` anyway.)
-- Pushes to `main` and the nightly run always use `main`.
+- Pushes to `main` and the nightly run always use `main` (pushes as
+  r-universe binaries, the nightly from source).

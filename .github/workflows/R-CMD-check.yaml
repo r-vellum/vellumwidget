@@ -1,8 +1,10 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
-# `vellumwidget` builds on `vellum`, whose backend is Rust (extendr). The extra
-# `setup-rust-toolchain` step provides the compiler that building `vellum` from
-# source (via the `Remotes:` entry in DESCRIPTION) needs; everything else is the
-# standard r-lib R-CMD-check flow.
+# `vellumwidget` builds on `vellum`, whose backend is Rust (extendr). Pushes
+# and pull requests install `vellum` and `vellumplot` as binaries from
+# r-universe when those are recent enough; the nightly builds them from source
+# (via the `Remotes:` entries in DESCRIPTION), which is what the
+# `setup-rust-toolchain` step is for. Everything else is the standard r-lib
+# R-CMD-check flow.
 on:
   push:
     branches: [main]
@@ -42,15 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
-          # from-source build: a new stable-rustc warning would fail CI. Its
-          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
-          rustflags: ""
-          cache: false
-
       - uses: r-lib/actions/setup-pandoc@v2
 
       - uses: r-lib/actions/setup-r@v2
@@ -58,6 +51,88 @@ jobs:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
+
+      # On pushes and pull requests the r-vellum packages in `Remotes:` come
+      # as binaries from r-universe, which builds each repo's main branch, so
+      # the job compiles no Rust. That needs r-universe's version to meet the
+      # floor in DESCRIPTION. When it does not (main needs a change r-universe
+      # has not built yet), when the PR description names a `<pkg>-ref:`, and
+      # on the nightly and manual runs, the job builds them from GitHub as
+      # `Remotes:` says. For the binaries this step drops those `Remotes:`
+      # entries from the job's copy of DESCRIPTION and adds r-universe to the
+      # repositories.
+      - name: Binary or source r-vellum dependencies
+        id: deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UNIVERSE: https://schochastics.r-universe.dev
+        run: |
+          case "$EVENT" in
+            push|pull_request) why="" ;;
+            *) why="a $EVENT run builds against the main branches on GitHub" ;;
+          esac
+          if [ -z "$why" ] && [ "$EVENT" = pull_request ]; then
+            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+            if printf '%s\n' "$body" | grep -Eq '^[[:space:]]*[a-z]+-ref:[[:space:]]*[^[:space:]]'; then
+              why="the PR description names a dependency ref"
+            fi
+          fi
+          if [ -z "$why" ]; then
+            cat > "$RUNNER_TEMP/universe-deps.R" <<'EOF'
+          universe <- Sys.getenv("UNIVERSE")
+          fields <- colnames(read.dcf("DESCRIPTION"))
+          d <- read.dcf("DESCRIPTION", keep.white = fields)
+          remotes <- trimws(strsplit(d[, "Remotes"], ",")[[1]])
+          ours <- sub("^r-vellum/", "", grep("^r-vellum/[A-Za-z0-9.]+$", remotes, value = TRUE))
+          deps <- paste(d[, intersect(c("Depends", "Imports", "Suggests"), fields)], collapse = ",")
+          avail <- tryCatch(available.packages(repos = universe), error = function(e) NULL)
+          why <- character()
+          for (p in ours) {
+            m <- regmatches(deps, regexec(paste0("\\b", p, "\\s*\\(\\s*>=\\s*([0-9.-]+)\\s*\\)"), deps))[[1]]
+            floor <- if (length(m) == 2) m[2] else "0"
+            have <- if (!is.null(avail) && p %in% rownames(avail)) avail[p, "Version"] else NA
+            if (is.na(have)) {
+              why <- c(why, sprintf("r-universe does not list %s", p))
+            } else if (package_version(have) < package_version(floor)) {
+              why <- c(why, sprintf("DESCRIPTION needs %s >= %s and r-universe has %s", p, floor, have))
+            }
+          }
+          if (length(why) == 0) {
+            rest <- setdiff(remotes, paste0("r-vellum/", ours))
+            rest <- rest[nzchar(rest)]
+            if (length(rest)) {
+              d[, "Remotes"] <- paste0("\n    ", paste(rest, collapse = ",\n    "))
+            } else {
+              d <- d[, setdiff(fields, "Remotes"), drop = FALSE]
+            }
+            write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
+            writeLines(paste(ours, avail[ours, "Version"]), file.path(Sys.getenv("RUNNER_TEMP"), "universe.txt"))
+          }
+          cat(paste(why, collapse = "; "))
+          EOF
+            why=$(Rscript "$RUNNER_TEMP/universe-deps.R")
+          fi
+          if [ -z "$why" ]; then
+            echo "options(repos = c(getOption(\"repos\"), vellum = \"$UNIVERSE\"))" >> ~/.Rprofile
+            echo "source=false" >> "$GITHUB_OUTPUT"
+            Rscript -e 'cat("repos:", getOption("repos"), "\n")'
+            echo "::notice::r-vellum dependencies from r-universe binaries: $(paste -sd ',' "$RUNNER_TEMP/universe.txt")"
+          else
+            echo "source=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::r-vellum dependencies built from GitHub: $why"
+          fi
+
+      # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.deps.outputs.source == 'true'
+        with:
+          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
+          # from-source build: a new stable-rustc warning would fail CI. Its
+          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
+          rustflags: ""
+          cache: false
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
