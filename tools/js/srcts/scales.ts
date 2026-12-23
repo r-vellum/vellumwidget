@@ -14,8 +14,7 @@ export const INVERTIBLE: Record<string, boolean> = { identity: true, log10: true
 // Glyph marks whose pixel size is decorative, so under axis-aware zoom they keep a
 // constant size (position re-maps, size does not) — the "real chart" behaviour.
 // Positional marks (rect/segment/line/path/polygon) instead scale with the data;
-// only their stroke width is held constant (non-scaling-stroke). See
-// `_docs/CONSTANT-SIZE-MARKS-DESIGN.md`.
+// only their stroke width is held constant (non-scaling-stroke).
 export const GLYPH_MARKS: Record<string, boolean> = { point: true, circle: true, hexagon: true, sector: true };
 export function canInvert(ax: AxisScale | undefined): ax is AxisScale {
   return !!ax && INVERTIBLE[ax.transform] === true;
