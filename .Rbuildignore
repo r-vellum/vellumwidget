@@ -1,6 +1,9 @@
 ^node_modules$
+# tools/js ships as the source of the minified inst/htmlwidgets/vellumwidget.js, as CRAN asks:
+# srcts and the build files esbuild.js, package.json, package-lock.json and tsconfig.json.
+# Its node_modules and its jsdom test suites, test bundle included, are not that source.
 ^tools/js/node_modules$
-^tools/js/tests/bundle$
+^tools/js/tests$
 ^\.github$
 ^_docs$
 ^CLAUDE\.md$
