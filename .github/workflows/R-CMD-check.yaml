@@ -1,8 +1,10 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
-# `vellumwidget` builds on `vellum`, whose backend is Rust (extendr). The extra
-# `setup-rust-toolchain` step provides the compiler that building `vellum` from
-# source (via the `Remotes:` entry in DESCRIPTION) needs; everything else is the
-# standard r-lib R-CMD-check flow.
+# `vellumwidget` builds on `vellum`, whose backend is Rust (extendr). Pushes
+# and pull requests install `vellum` and `vellumplot` as binaries from
+# r-universe when those are recent enough; the nightly builds them from source
+# (via the `Remotes:` entries in DESCRIPTION), which is what the
+# `setup-rust-toolchain` step is for. Everything else is the standard r-lib
+# R-CMD-check flow.
 on:
   push:
     branches: [main]
@@ -42,15 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
-          # from-source build: a new stable-rustc warning would fail CI. Its
-          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
-          rustflags: ""
-          cache: false
-
       - uses: r-lib/actions/setup-pandoc@v2
 
       - uses: r-lib/actions/setup-r@v2
@@ -58,6 +51,124 @@ jobs:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
+
+      # On pushes and pull requests the r-vellum packages in `Remotes:` come
+      # as binaries from r-universe, which builds each repo's main branch, so
+      # the job compiles no Rust. That needs r-universe's Linux binary to be
+      # built from the commit at the head of that package's main and to meet
+      # the floor in DESCRIPTION. Otherwise the job builds them from GitHub
+      # as `Remotes:` says: when r-universe has not caught up with main, for
+      # a ref pinned in `Remotes:`, for a `<pkg>-ref:` line in the PR
+      # description (see the ref step below), when the check itself
+      # fails, and on the nightly and manual runs. For the binaries this step
+      # drops those `Remotes:` entries from the job's copy of DESCRIPTION and
+      # adds r-universe's binary repository to the repositories.
+      - name: Binary or source r-vellum dependencies
+        id: deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UNIVERSE: https://schochastics.r-universe.dev
+        run: |
+          case "$EVENT" in
+            push|pull_request) why="" ;;
+            *) why="a $EVENT run builds against the main branches on GitHub" ;;
+          esac
+          if [ -z "$why" ] && [ "$EVENT" = pull_request ]; then
+            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+            # The same lines the ref step below acts on, so the placeholder in
+            # the PR template does not count.
+            if printf '%s\n' "$body" | grep -Eq '^[[:space:]]*(vellum|vellumplot)-ref:[[:space:]]*[^[:space:]]+[[:space:]]*$'; then
+              why="the PR description names a dependency ref"
+            fi
+          fi
+          # r-universe's Linux binaries live in a repository per distribution,
+          # architecture and R version; its main URL serves source on Linux.
+          codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+          arch=$(uname -m)
+          rver=$(Rscript -e 'cat(paste(unclass(getRversion())[[1]][1:2], collapse = "."))')
+          export REPO="$UNIVERSE/bin/linux/$codename-$arch/$rver"
+          cat > "$RUNNER_TEMP/universe-deps.R" <<'EOF'
+          # check: print why the binaries cannot be used (nothing if they can)
+          # and list the packages; strip: drop them from `Remotes:`.
+          mode <- commandArgs(TRUE)[1]
+          tmp <- Sys.getenv("RUNNER_TEMP")
+          fields <- colnames(read.dcf("DESCRIPTION"))
+          d <- read.dcf("DESCRIPTION", keep.white = fields)
+          remotes <- trimws(strsplit(d[, "Remotes"], ",")[[1]])
+          remotes <- remotes[nzchar(remotes)]
+          vellum <- grep("^r-vellum/", remotes, value = TRUE)
+          ours <- sub("^r-vellum/", "", grep("^r-vellum/[A-Za-z0-9.]+$", vellum, value = TRUE))
+          if (mode == "strip") {
+            rest <- setdiff(remotes, vellum)
+            if (length(rest)) {
+              d[, "Remotes"] <- paste0("\n    ", paste(rest, collapse = ",\n    "))
+            } else {
+              d <- d[, setdiff(fields, "Remotes"), drop = FALSE]
+            }
+            write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
+            quit(save = "no")
+          }
+          why <- character()
+          pinned <- setdiff(vellum, paste0("r-vellum/", ours))
+          if (length(pinned)) {
+            why <- sprintf("Remotes pins %s", paste(pinned, collapse = ", "))
+          }
+          deps <- paste(d[, intersect(c("Depends", "Imports", "Suggests"), fields)], collapse = ",")
+          avail <- tryCatch(available.packages(repos = Sys.getenv("REPO")), error = function(e) NULL)
+          for (p in ours) {
+            m <- regmatches(deps, regexec(paste0("\\b", p, "\\s*\\(\\s*>=\\s*([0-9.-]+)\\s*\\)"), deps))[[1]]
+            floor <- if (length(m) == 2) m[2] else "0"
+            have <- if (!is.null(avail) && p %in% rownames(avail)) avail[p, "Version"] else NA
+            if (is.na(have)) {
+              why <- c(why, sprintf("r-universe has no %s binary in %s", p, Sys.getenv("REPO")))
+            } else if (package_version(have) < package_version(floor)) {
+              why <- c(why, sprintf("DESCRIPTION needs %s >= %s and r-universe has %s", p, floor, have))
+            }
+          }
+          if (length(why) == 0) {
+            writeLines(paste(ours, avail[ours, "Version"]), file.path(tmp, "universe.txt"))
+          }
+          cat(paste(why, collapse = "; "))
+          EOF
+          : > "$RUNNER_TEMP/universe.txt"
+          if [ -z "$why" ]; then
+            why=$(Rscript "$RUNNER_TEMP/universe-deps.R" check) || why="the r-universe check failed"
+          fi
+          # A binary built from an older commit of main can carry the same
+          # dev version, so the floor alone does not prove it is current.
+          if [ -z "$why" ]; then
+            while read -r p version; do
+              head=$(git ls-remote "https://github.com/r-vellum/$p" HEAD | cut -f1) || head=""
+              built=$(curl -fsSL "$UNIVERSE/api/packages/$p" | jq -r --arg d "$codename" --arg a "$arch" --arg r "$rver." \
+                '[._binaries[] | select(.os == "linux" and .distro == $d and (.arch == $a or .arch == null) and (.r | startswith($r)))][0].commit // ""') || built=""
+              if [ -z "$head" ] || [ "$head" != "$built" ]; then
+                why="r-universe's $p binary is from ${built:0:7}, main is at ${head:0:7}"
+                break
+              fi
+            done < "$RUNNER_TEMP/universe.txt"
+          fi
+          if [ -z "$why" ]; then
+            Rscript "$RUNNER_TEMP/universe-deps.R" strip
+            echo "options(repos = c(getOption(\"repos\"), vellum = \"$REPO\"))" >> ~/.Rprofile
+            echo "source=false" >> "$GITHUB_OUTPUT"
+            Rscript -e 'cat("repos:", getOption("repos"), "\n")'
+            echo "::notice::r-vellum dependencies from r-universe binaries of main: $(paste -sd ',' "$RUNNER_TEMP/universe.txt")"
+          else
+            echo "source=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::r-vellum dependencies built from GitHub: $why"
+          fi
+
+      # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.deps.outputs.source == 'true'
+        with:
+          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
+          # from-source build: a new stable-rustc warning would fail CI. Its
+          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
+          rustflags: ""
+          cache: false
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
