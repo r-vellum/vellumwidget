@@ -37,7 +37,7 @@ Suggests:
     png,
     scales,
     shiny,
-    vellumplot (>= 0.22.0),
+    vellumplot (>= 0.31.0.9001),
     testthat (>= 3.0.0),
     withr
 Remotes:
