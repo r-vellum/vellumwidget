@@ -31,6 +31,8 @@ export const VELLUMWIDGET_CSS = `
    the label (or, for a tip-less one, the mark beneath it). */
 .vellumwidget-root [data-vellum-id^="layer-"][data-vellum-id*="-label-g"] text:not([data-key]) { pointer-events: none; }
 [data-key].vellumwidget-filtered { display: none; }
+/* A mark with an href: clicking it opens the link. */
+[data-key].vellumwidget-link { cursor: pointer; }
 /* Legend click-to-hide / -mute (independent of the crosstalk cross-filter above,
    so the two never clobber each other). hidden removes the series' marks; muted
    keeps them but fades them right back; legend-off dims the toggled-off swatch
@@ -160,6 +162,7 @@ export const VELLUMWIDGET_CSS = `
 .vellumwidget-tip.vellumwidget-show { opacity: 1; }
 /* Sticky tooltip: accepts pointer events so links/buttons inside it are usable. */
 .vellumwidget-tip.vellumwidget-tip-sticky { pointer-events: auto; }
+.vellumwidget-tip a { color: inherit; text-decoration: underline; }
 .vellumwidget-brush {
   position: absolute; pointer-events: none; z-index: 15;
   border: 1px solid #2563eb; background: rgba(37,99,235,0.12); display: none;

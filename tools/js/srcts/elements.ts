@@ -374,6 +374,7 @@ export function normalizeElements(raw: ColumnElements | [] | null | undefined): 
   const hoverGroup = col<string>("hover_group");
   const hoverColor = col<string>("hover_color");
   const selectedColor = col<string>("selected_color");
+  const href = col<string>("href");
   const legendFor = col<string>("legend_for");
   const legend = col<string[] | string>("legend");
   const filterValue = col<number>("filter_value");
@@ -411,6 +412,7 @@ export function normalizeElements(raw: ColumnElements | [] | null | undefined): 
     if (hoverGroup && hoverGroup[i] != null) e.hover_group = String(hoverGroup[i]);
     if (hoverColor && hoverColor[i] != null) e.hover_color = String(hoverColor[i]);
     if (selectedColor && selectedColor[i] != null) e.selected_color = String(selectedColor[i]);
+    if (href && href[i] != null) e.href = String(href[i]);
     if (legendFor && legendFor[i] != null) e.legend_for = String(legendFor[i]);
     if (legend) {
       const v = legend[i];

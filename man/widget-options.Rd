@@ -36,9 +36,10 @@ tooltip waits. A short delay (e.g. \code{250}) calms a dense scatter.}
 \code{FALSE} it anchors above the hovered mark's centre.}
 
 \item{sticky}{When \code{TRUE}, the tooltip accepts pointer events and lingers
-briefly when you leave the mark, so you can move into it --- for tooltips
-that contain links or buttons (build the HTML via \verb{tooltip =} in the plot).
-Default \code{FALSE}.}
+briefly when you leave the mark, so you can move into it and click a link
+in it (build the HTML via \verb{tooltip =} in the plot). A tooltip link is
+\verb{<a href="...">} with an \verb{http://}, \verb{https://} or relative URL and no other
+attribute; it opens in a new tab. Default \code{FALSE}.}
 
 \item{style}{Optional named list styling the tooltip box: \code{background} /
 \code{color} (any R or CSS colour), \code{fontsize}, and \code{max_width} (any CSS length;

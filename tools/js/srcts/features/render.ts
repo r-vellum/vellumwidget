@@ -187,7 +187,7 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
     // Per-element overrides + legend-swatch tagging.
     for (let i = 0; i < ws.elements.length; i++) {
       const e = ws.elements[i];
-      if (e.hover_color == null && e.selected_color == null && e.legend_for == null) continue;
+      if (e.hover_color == null && e.selected_color == null && e.legend_for == null && e.href == null) continue;
       const nodes = ws.fx.elementsForKey(e.key);
       for (let j = 0; j < nodes.length; j++) {
         const n = nodes[j] as unknown as HTMLElement;
@@ -201,6 +201,8 @@ export function renderFeature(ws: WidgetState): Pick<WidgetFns, "renderValue" | 
         // A legend swatch stays fully visible during hover (not dimmed with the
         // rest), so the legend remains readable while a series is emphasised.
         if (e.legend_for != null) n.classList.add("vellumwidget-legend");
+        // A mark with a link shows the link cursor.
+        if (e.href != null) n.classList.add("vellumwidget-link");
       }
     }
   }
