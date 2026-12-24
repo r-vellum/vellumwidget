@@ -133,6 +133,10 @@ export interface RenderState {
   legendIndex: Record<string, string[]>; // series key -> member element keys
   legendSwatch: Record<string, string[]>; // series key -> its legend swatch element keys
   legendOff: Record<string, boolean>; // series toggled off via a legend-click (hide/mute)
+  // How a series turned off by vw_legend_hide()/vw_legend_mute() shows,
+  // overriding the widget's legend_click policy for that series.
+  legendMode: Record<string, "hide" | "mute">;
+  legendReported: string | null; // the last `_legend` value sent (JSON), to send only changes
   // A swatch's single click waits out the double-click window before
   // toggling, so a double-click isolates without first hiding the series.
   legendClickTimer: ReturnType<typeof setTimeout> | null; // the pending single-click toggle
@@ -402,6 +406,8 @@ export interface WidgetFns {
   legendIsolate: (series: string) => void;
   legendPolicy: () => "select" | "hide" | "mute";
   legendToggle: (series: string) => void;
+  legendOffMode: (series: string) => "hide" | "mute" | null;
+  legendSet: (series: string[] | null, state: "hidden" | "muted" | "shown") => void;
   legendClick: (series: string) => void;
   legendDblClick: (series: string) => void;
   linkedKeys: (k: string) => string[];
@@ -508,6 +514,8 @@ export function createRenderState(opts: Options): RenderState {
     legendIndex: {},
     legendSwatch: {},
     legendOff: {},
+    legendMode: {},
+    legendReported: null,
     legendClickTimer: null,
     legendClickSeries: null,
     legendBeforeClick: null,

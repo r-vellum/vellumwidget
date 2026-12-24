@@ -8,6 +8,16 @@
 \alias{vw_clear_filter}
 \alias{vw_zoom}
 \alias{vw_reset_zoom}
+\alias{vw_zoom_range}
+\alias{vw_brush}
+\alias{vw_clear_brush}
+\alias{vw_legend_hide}
+\alias{vw_legend_mute}
+\alias{vw_legend_show}
+\alias{vw_color_range}
+\alias{vw_anim_play}
+\alias{vw_anim_pause}
+\alias{vw_anim_seek}
 \title{Proxy verbs: drive a rendered widget from the server}
 \usage{
 vw_select(proxy, keys)
@@ -21,6 +31,26 @@ vw_clear_filter(proxy)
 vw_zoom(proxy, keys)
 
 vw_reset_zoom(proxy)
+
+vw_zoom_range(proxy, x = NULL, y = NULL, panel = NULL)
+
+vw_brush(proxy, x = NULL, y = NULL, panel = NULL)
+
+vw_clear_brush(proxy)
+
+vw_legend_hide(proxy, series)
+
+vw_legend_mute(proxy, series)
+
+vw_legend_show(proxy, series = NULL)
+
+vw_color_range(proxy, range)
+
+vw_anim_play(proxy)
+
+vw_anim_pause(proxy)
+
+vw_anim_seek(proxy, frame)
 }
 \arguments{
 \item{proxy}{A \code{\link[=vellumwidget_proxy]{vellumwidget_proxy()}}.}
@@ -32,6 +62,31 @@ meaningful (select nothing / hide everything); use \code{\link[=vw_clear_selecti
 vector resets to the full view. \code{\link[=vw_select]{vw_select()}} and \code{\link[=vw_zoom]{vw_zoom()}} read keys
 the same way: in a composition a \code{data_id} stands for its mark in every
 cell, and a row's key for the line, path or polygon that draws it.}
+
+\item{x, y}{Ranges in data units on the plot's \code{x} and \code{y} aesthetics (an
+aesthetic left \code{NULL} spans the whole panel): a length-2 numeric, \code{Date}
+or \code{POSIXct} \code{c(lo, hi)} on a continuous, date or date-time axis, or the
+levels to cover (a character vector or factor, any length) on a discrete
+one. Discrete levels are matched as text: give them as character (a
+numeric vector is read as a continuous range, so \code{c(4, 6)} on a factor
+axis of \code{cyl} does nothing; use \code{c("4", "6")}). Under \code{coord_flip()} \code{x} is still the \code{x} aesthetic, drawn
+vertically. Give at least one.}
+
+\item{panel}{The panel the ranges apply to, by its id as
+\verb{input$<id>_zoom$panels} and \verb{input$<id>_brush$panel} name it
+(\code{"panel-1-1"}, \code{"cell-2-panel-1-1"}, ...). \code{NULL} (default) takes the
+first panel the ranges map onto.}
+
+\item{series}{Legend series: \code{"<aesthetic>:<value>"} (\code{"colour:4"} is
+written \code{"color:4"}), or a bare value, which stands for that value in
+every legend. For \code{\link[=vw_legend_show]{vw_legend_show()}} \code{NULL} (default) shows every series.}
+
+\item{range}{A length-2 numeric \code{c(lo, hi)} in the colour scale's data
+units, clamped to the colourbar; \code{NULL} resets the filter to the whole
+bar.}
+
+\item{frame}{The animation frame to show, counting from 1 (clamped to the
+frames there are). Seeking pauses playback.}
 }
 \value{
 The \code{proxy}, invisibly (for piping).
@@ -40,6 +95,29 @@ The \code{proxy}, invisibly (for piping).
 Pipe a \code{\link[=vellumwidget_proxy]{vellumwidget_proxy()}} handle through these to change what an
 already-rendered widget shows, without re-rendering it. Each sends one message
 to the browser and returns the proxy invisibly, so they chain.
+}
+\details{
+\code{\link[=vw_brush]{vw_brush()}} brushes as a drag over that range would: when the plot
+declares a \code{vellumplot::select_interval()} the selection takes the range by
+data value (and drives its conditions, filters and binds); otherwise the
+marks inside the range are selected. \verb{input$<id>_selected} follows, but
+\verb{input$<id>_brush} reports only the user's own brushes, so an observer of
+it can call \code{\link[=vw_brush]{vw_brush()}} without looping. \code{\link[=vw_clear_brush]{vw_clear_brush()}} clears the
+brush and the selection, as a click on empty space does.
+
+\code{\link[=vw_zoom_range]{vw_zoom_range()}} shows exactly the given range (an aesthetic without one
+keeps its full extent), within \code{render_options(max_zoom =)}.
+
+The legend verbs work under every \code{legend_click} policy of \code{\link[=as_widget]{as_widget()}}:
+a hidden series' marks are removed, a muted one's faded, and its swatch is
+dimmed. A user's click on the swatch then toggles it under the widget's
+policy. \verb{input$<id>_legend} reports the state per legend (see
+\link{vellumwidget-shiny}).
+
+\code{\link[=vw_color_range]{vw_color_range()}} needs the interactive colourbar of an SVG-mode widget
+with a continuous colour legend; it updates \verb{input$<id>_colorfilter}. The
+animation verbs act on an animated widget (\code{vellumplot::animate()}) and do
+nothing on any other.
 }
 \seealso{
 \code{\link[=vellumwidget_proxy]{vellumwidget_proxy()}}

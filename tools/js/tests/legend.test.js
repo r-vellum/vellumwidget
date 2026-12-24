@@ -363,4 +363,83 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   }));
 }
 
+// ===================== legend state from the server, and input$<id>_legend =====================
+{
+  const calls = [];
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
+  HTMLWidgets.shinyMode = true;
+  function mountLegend(id, policy) {
+    return mount({
+      svg:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">' +
+        '<path data-key="p1" d="M1 1h5v5z"/><path data-key="q1" d="M20 1h5v5z"/><path data-key="r1" d="M40 1h5v5z"/>' +
+        '<path data-key="legend:color:s" d="M70 1h5v5z"/><path data-key="legend:color:t" d="M70 12h5v5z"/>' +
+        '<path data-key="legend:shape:s" d="M80 1h5v5z"/></svg>',
+      elements: [
+        { key: "p1", legend: ["color:s", "shape:s"], x0: 1, y0: 1, x1: 6, y1: 6 },
+        { key: "q1", legend: ["color:t"], x0: 20, y0: 1, x1: 25, y1: 6 },
+        { key: "r1", x0: 40, y0: 1, x1: 45, y1: 6 },
+        { key: "legend:color:s", legend_for: "color:s", x0: 70, y0: 1, x1: 75, y1: 6 },
+        { key: "legend:color:t", legend_for: "color:t", x0: 70, y0: 12, x1: 75, y1: 17 },
+        { key: "legend:shape:s", legend_for: "shape:s", x0: 80, y0: 1, x1: 85, y1: 6 }
+      ],
+      options: Object.assign({ hover: true, select: true, nearest: false, selectMode: "multiple", legendDblclickMs: 0 },
+        policy ? { legendClick: policy } : {})
+    }, 90, 30, id);
+  }
+  const last = (id) => calls.filter((c) => c.id === id + "_legend").pop();
+  const W = mountLegend("lgsel"); // legend_click = "select": no pointer toggles
+  const q = (k) => W.el.querySelector('[data-key="' + k + '"]');
+  ok(JSON.stringify(last("lgsel").v) === '{"color":{"hidden":[],"muted":[]},"shape":{"hidden":[],"muted":[]}}',
+    "legend input: a render reports every legend with nothing hidden or muted");
+
+  W.inst._call("legend", { series: ["color:t"], state: "hidden" });
+  ok(q("q1").classList.contains("vellumwidget-legend-hidden") && q("legend:color:t").classList.contains("vellumwidget-legend-off"),
+    "proxy legend: hides a series' marks and dims its swatch, even under the select policy");
+  ok(W.inst._test.inert("q1"), "proxy legend: a hidden series' marks take no hover or brush");
+  ok(JSON.stringify(last("lgsel").v.color) === '{"hidden":["t"],"muted":[]}', "legend input: reports the hidden value");
+
+  calls.length = 0;
+  W.inst._call("legend", { series: "s", state: "muted" }); // a bare value: every legend's "s"
+  ok(q("p1").classList.contains("vellumwidget-legend-muted") && !q("p1").classList.contains("vellumwidget-legend-hidden"),
+    "proxy legend: mutes a series, faded but kept");
+  const v = last("lgsel").v;
+  ok(JSON.stringify(v.color.muted) === '["s"]' && JSON.stringify(v.shape.muted) === '["s"]',
+    "proxy legend: a bare value stands for that value in every legend");
+
+  calls.length = 0;
+  W.inst._call("legend", { series: ["color:t"], state: "hidden" }); // no change
+  ok(!last("lgsel"), "legend input: an unchanged state is not sent again");
+
+  W.inst._call("legend", { state: "shown" });
+  ok(!W.el.querySelector(".vellumwidget-legend-hidden, .vellumwidget-legend-muted, .vellumwidget-legend-off"),
+    "proxy legend: show with no series shows every series");
+  ok(JSON.stringify(last("lgsel").v.color) === '{"hidden":[],"muted":[]}', "legend input: reports the series shown again");
+  W.inst._call("legend", { series: ["color:s"], state: "bogus" });
+  ok(!W.el.querySelector(".vellumwidget-legend-off"), "proxy legend: an unknown state changes nothing");
+
+  // a user's swatch click reports too, and returns the series to the policy
+  const H = mountLegend("lghide", "mute");
+  H.inst._call("legend", { series: ["color:t"], state: "hidden" });
+  const qh = (k) => H.el.querySelector('[data-key="' + k + '"]');
+  fireOn(H.el.querySelector("svg"), "click", qh("legend:color:s"));
+  ok(qh("p1").classList.contains("vellumwidget-legend-muted"), "legend click: toggles under the widget's policy (mute)");
+  ok(JSON.stringify(last("lghide").v.color) === '{"hidden":["t"],"muted":["s"]}',
+    "legend input: reports a user's click beside the server's state");
+  fireOn(H.el.querySelector("svg"), "click", qh("legend:color:t"));
+  ok(!qh("q1").classList.contains("vellumwidget-legend-hidden") && JSON.stringify(last("lghide").v.color.hidden) === "[]",
+    "legend click: a series the server hid toggles back on");
+
+  // no legend series: NULL
+  const N = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path data-key="k" d="M1 1h2v2z"/></svg>',
+    elements: [{ key: "k", x0: 1, y0: 1, x1: 3, y1: 3 }],
+    options: { hover: true, select: true }
+  }, 10, 10, "lgnone");
+  ok(last("lgnone") && last("lgnone").v === null, "legend input: NULL for a plot without legend series");
+
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
 finish();

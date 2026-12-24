@@ -82,6 +82,12 @@
 #'   \item{`input$plot_colorfilter`}{A length-2 numeric `c(lo, hi)` — the value
 #'     range selected on a continuous colorbar (see the interactive colorbar
 #'     filter); `NULL` when the full range is shown. State input.}
+#'   \item{`input$plot_legend`}{The legend state: one entry per legend, named
+#'     by its aesthetic (`color`, `shape`, ...), each `list(hidden =, muted =)`
+#'     holding the values of the series that are hidden or muted, by a legend
+#'     click (see `legend_click` in [as_widget()]) or by [vw_legend_hide()] and
+#'     friends. `NULL` for a plot without legend series. Sent on each change
+#'     and on every render. State input.}
 #'   \item{`input$plot_zoom`}{A list `list(x=, y=, w=, h=, zoomed=)` — the current
 #'     view (the SVG `viewBox` in device-pixel coordinates) plus a `zoomed` flag
 #'     (is the view narrower/shorter than the full extent). A cartesian plot

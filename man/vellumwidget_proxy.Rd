@@ -51,7 +51,15 @@ A line, path or polygon series stays while any of its rows is in
 and pickable.}
 \item{\code{\link[=vw_clear_filter]{vw_clear_filter()}}}{Remove the filter (show everything).}
 \item{\code{\link[=vw_zoom]{vw_zoom()}}}{Zoom/pan the view to frame the elements in \code{keys}.}
+\item{\code{\link[=vw_zoom_range]{vw_zoom_range()}}}{Zoom to a range in data units.}
 \item{\code{\link[=vw_reset_zoom]{vw_reset_zoom()}}}{Restore the original (full) view.}
+\item{\code{\link[=vw_brush]{vw_brush()}}, \code{\link[=vw_clear_brush]{vw_clear_brush()}}}{Brush a range in data units, as a
+drag would, or clear it.}
+\item{\code{\link[=vw_legend_hide]{vw_legend_hide()}}, \code{\link[=vw_legend_mute]{vw_legend_mute()}}, \code{\link[=vw_legend_show]{vw_legend_show()}}}{Hide,
+mute or show legend series; \verb{input$<id>_legend} reports the result.}
+\item{\code{\link[=vw_color_range]{vw_color_range()}}}{Set the continuous colourbar filter's range.}
+\item{\code{\link[=vw_anim_play]{vw_anim_play()}}, \code{\link[=vw_anim_pause]{vw_anim_pause()}}, \code{\link[=vw_anim_seek]{vw_anim_seek()}}}{Drive an
+animated widget.}
 }
 
 All keys are the element \strong{data keys} --- the \code{data_id} a \code{vellumplot} mark

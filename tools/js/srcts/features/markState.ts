@@ -167,14 +167,12 @@ export function markStateFeature(
     };
     hide(ws.filteredKeySet);
     hide(ws.hiddenKeySet);
-    if (ws.fx.legendPolicy() === "mute") {
-      for (const s in ws.legendOff) {
-        if (!ws.legendOff[s]) continue;
-        const members = ws.legendIndex[s] || [];
-        for (let i = 0; i < members.length; i++) {
-          const id = keyIdx.get(members[i]);
-          if (id != null) { flags[id] |= MS_MUTED; active = true; }
-        }
+    for (const s in ws.legendOff) {
+      if (ws.fx.legendOffMode(s) !== "mute") continue;
+      const members = ws.legendIndex[s] || [];
+      for (let i = 0; i < members.length; i++) {
+        const id = keyIdx.get(members[i]);
+        if (id != null) { flags[id] |= MS_MUTED; active = true; }
       }
     }
     ws.msActive = active;

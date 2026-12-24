@@ -107,6 +107,12 @@ input.}
 \item{\code{input$plot_colorfilter}}{A length-2 numeric \code{c(lo, hi)} — the value
 range selected on a continuous colorbar (see the interactive colorbar
 filter); \code{NULL} when the full range is shown. State input.}
+\item{\code{input$plot_legend}}{The legend state: one entry per legend, named
+by its aesthetic (\code{color}, \code{shape}, ...), each \code{list(hidden =, muted =)}
+holding the values of the series that are hidden or muted, by a legend
+click (see \code{legend_click} in \code{\link[=as_widget]{as_widget()}}) or by \code{\link[=vw_legend_hide]{vw_legend_hide()}} and
+friends. \code{NULL} for a plot without legend series. Sent on each change
+and on every render. State input.}
 \item{\code{input$plot_zoom}}{A list \code{list(x=, y=, w=, h=, zoomed=)} — the current
 view (the SVG \code{viewBox} in device-pixel coordinates) plus a \code{zoomed} flag
 (is the view narrower/shorter than the full extent). A cartesian plot
