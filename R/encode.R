@@ -6,7 +6,7 @@
 # tooltip / hover-group / styling and its device-px bounding box (in the SVG's
 # viewBox coordinate space, so brush/nearest hit-testing needs no rescaling).
 # Elements without a key (panel background, gridlines, legend glyphs) are dropped
-# -- they are not interactive. Not deduplicated: `scene_model()` already yields one
+# -- they are not interactive. Not deduplicated: `vl_scene_model()` already yields one
 # row per datum, and the brush needs every element's geometry.
 #
 # The result is a **columnar** structure -- a named list of equal-length vectors
@@ -30,7 +30,7 @@
   if (!any(keep)) {
     return(list())
   }
-  # `scene_model(meta = "columns")`: `meta` is a data frame, one column per
+  # `vl_scene_model(meta = "columns")`: `meta` is a data frame, one column per
   # field, `NA` (or a `NULL` list entry) where an element lacks the field.
   meta <- el$meta
   if (!is.data.frame(meta)) {
@@ -56,7 +56,7 @@
     # The mark kind (point/circle/rect/segment/...), forwarded so the runtime can
     # keep glyph marks a constant pixel size under axis-aware zoom while positional
     # marks (bars, segments, lines) scale with the data. Already computed by
-    # `scene_model()`; NULL only if the column is somehow absent.
+    # `vl_scene_model()`; NULL only if the column is somehow absent.
     mark = if (!is.null(el$mark)) as.character(el$mark) else NULL,
     x0 = as.numeric(el$x0),
     y0 = as.numeric(el$y0),
@@ -707,7 +707,7 @@
   list(db = .uint_column(dz, pack = TRUE), dx = which(exc) - 1L, dv = d[exc])
 }
 
-# Per-element meta fields, read from `scene_model(meta = "columns")`.
+# Per-element meta fields, read from `vl_scene_model(meta = "columns")`.
 # Each takes one meta column -- a plain vector (`NA` where absent) or a list
 # (`NULL` where absent) -- or NULL when no element has the field. vellumplot
 # writes the meta as columns and vellum hands them on, so a big plot never
@@ -1010,10 +1010,10 @@
 
 # The true geometry of every keyed element, for exact client-side hit-testing.
 #
-# `scene_model()` reports bounding boxes, which are right for a rectangular brush
+# `vl_scene_model()` reports bounding boxes, which are right for a rectangular brush
 # and misleading for anything diagonal or thin: a rising line's box is the whole
 # rectangle its endpoints span, so a box-distance "what is nearest" matches it
-# from anywhere in that rectangle. `vellum::element_geometry()` returns the shape
+# from anywhere in that rectangle. `vellum::vl_element_geometry()` returns the shape
 # the box was standing in for -- vertices in device px, y down, the same space as
 # the boxes and the SVG -- once, at build time. The runtime keeps the R-tree over
 # boxes to shortlist candidates and then ranks them by true distance.
@@ -1069,7 +1069,7 @@
 .GEOMETRY_MAX_VERTICES <- 500000L
 
 .vellumwidget_geometry <- function(scene) {
-  g <- vellum::element_geometry(scene)
+  g <- vellum::vl_element_geometry(scene)
   if (is.null(g) || !nrow(g)) {
     return(NULL)
   }
@@ -1088,7 +1088,7 @@
     )
     return(NULL)
   }
-  # `element_geometry()` is one row per vertex with `vertex` restarting at 1 for
+  # `vl_element_geometry()` is one row per vertex with `vertex` restarting at 1 for
   # each element, so the starts are exactly where it is 1. A key may own several
   # elements (the same datum drawn as a fill and a stroke; a series' line and its
   # end label) -- they stay separate here and the runtime takes the minimum.
@@ -1122,7 +1122,7 @@
   ))
 }
 
-# `element_geometry()` rows with each turned box's kind set to `polygon`: a
+# `vl_element_geometry()` rows with each turned box's kind set to `polygon`: a
 # `roundrect` reported by more than two vertices (its outline ring, which vellum
 # gives only for a turned box) and a `text` quad whose edges are not
 # horizontal and vertical (a rotated label). Upright boxes keep their kind.
@@ -1210,7 +1210,7 @@
 # --- enough to invert px -> native -> data --- plus the static `breaks` (native
 # positions) and their `labels`, which axis-aware zoom re-positions on discrete /
 # binned axes and reads to match a date axis's label format. Both stay arrays
-# (`I()`) so a one-break axis isn't unboxed to a scalar. `scene_model()$panels` is specified in
+# (`I()`) so a one-break axis isn't unboxed to a scalar. `vl_scene_model()$panels` is specified in
 # vellum's "The scene contract" vignette.
 .vellumwidget_panels <- function(model) {
   p <- model$panels

@@ -1,4 +1,4 @@
-# Per-element meta arrives as columns (`scene_model(meta =
+# Per-element meta arrives as columns (`vl_scene_model(meta =
 # "columns")`) and is read by `.meta_chr()` and friends. These pin the result to
 # the obvious per-element `m[[field]]` reading of the same records.
 
@@ -66,14 +66,14 @@
 # The records' columns, as vellum hands them to the widget.
 .columns_of <- function(meta) {
   n <- length(meta)
-  g <- vellum::points_grob(
+  g <- vellum::vl_points_grob(
     seq(0.1, 0.9, length.out = n),
     0.5,
     key = paste0("k", seq_len(n)),
     meta = meta
   )
-  vellum::scene_model(
-    vellum::vl_scene(2, 2) |> vellum::draw(g),
+  vellum::vl_scene_model(
+    vellum::vl_scene(2, 2) |> vellum::vl_draw(g),
     meta = "columns"
   )$elements$meta
 }
@@ -131,14 +131,17 @@ test_that("non-list records read like lists", {
 test_that("the element table needs the columnar scene model", {
   els <- getFromNamespace(".vellumwidget_elements", "vellumwidget")
   sc <- vellum::vl_scene(2, 2) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       0.5,
       0.5,
       key = "a",
       meta = list(list(tooltip = "t"))
     ))
-  expect_identical(els(vellum::scene_model(sc, meta = "columns"))$tooltip, "t")
-  expect_error(els(vellum::scene_model(sc)), "columns")
+  expect_identical(
+    els(vellum::vl_scene_model(sc, meta = "columns"))$tooltip,
+    "t"
+  )
+  expect_error(els(vellum::vl_scene_model(sc)), "columns")
 })
 
 # Keys, tooltips and legend membership reach the widget
@@ -160,13 +163,13 @@ test_that("records and columnar meta give the same widget elements", {
   )
   scene <- function(meta) {
     vellum::vl_scene(3, 2, dpi = 72) |>
-      vellum::draw(vellum::points_grob(
+      vellum::vl_draw(vellum::vl_points_grob(
         seq(0.05, 0.95, length.out = n),
         0.5,
         key = paste0("k", seq_len(n)),
         meta = meta
       )) |>
-      vellum::draw(vellum::points_grob(
+      vellum::vl_draw(vellum::vl_points_grob(
         0.02,
         0.02,
         key = "swatch",
@@ -193,14 +196,14 @@ test_that("raster mode builds single-valued ragged columns flat", {
   # cond, filt) arrive as list-columns or are built flat.
   model_of <- function(meta) {
     n <- length(meta)
-    g <- vellum::points_grob(
+    g <- vellum::vl_points_grob(
       seq(0.1, 0.9, length.out = n),
       0.5,
       key = paste0("k", seq_len(n)),
       meta = meta
     )
-    vellum::scene_model(
-      vellum::vl_scene(2, 2) |> vellum::draw(g),
+    vellum::vl_scene_model(
+      vellum::vl_scene(2, 2) |> vellum::vl_draw(g),
       meta = "columns"
     )
   }
@@ -376,7 +379,7 @@ test_that("a line series ships the keys of the rows it draws", {
     color = g,
     data_id = id
   )
-  model <- vellum::scene_model(vellum::as_vellum_scene(p), meta = "columns")
+  model <- vellum::vl_scene_model(vellum::as_vellum_scene(p), meta = "columns")
   skip_if(
     !"row_keys" %in% names(model$elements$meta),
     "vellumplot without row_keys"
@@ -717,7 +720,7 @@ test_that("SVG mode ships the element index in the compact encoding", {
   expect_false(w$x$options$raster)
   scene <- vellum::as_vellum_scene(p)
   plain <- .vellumwidget_elements(
-    vellum::scene_model(scene, meta = "columns"),
+    vellum::vl_scene_model(scene, meta = "columns"),
     flat_ragged = TRUE
   )
   # decodes to the same columns, the boxes on the 1/100 px grid rounded outward
@@ -742,13 +745,23 @@ test_that("SVG mode ships the element index in the compact encoding", {
 
 test_that("the payload carries each keyed element's true geometry", {
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::segments_grob(0.1, 0.1, 0.9, 0.9, key = "diag")) |>
-    vellum::draw(vellum::lines_grob(
+    vellum::vl_draw(vellum::vl_segments_grob(
+      0.1,
+      0.1,
+      0.9,
+      0.9,
+      key = "diag"
+    )) |>
+    vellum::vl_draw(vellum::vl_lines_grob(
       c(.1, .5, .9),
       c(.2, .8, .2),
       key = "ln"
     )) |>
-    vellum::draw(vellum::polygon_grob(c(.2, .4, .3), c(.2, .2, .5), key = "pg"))
+    vellum::vl_draw(vellum::vl_polygon_grob(
+      c(.2, .4, .3),
+      c(.2, .2, .5),
+      key = "pg"
+    ))
   g <- as_widget(scene)$x$geometry
   expect_setequal(g$key, c("diag", "ln", "pg"))
   expect_equal(g$kind[match("diag", g$key)], "segment")
@@ -762,7 +775,7 @@ test_that("a multi-ring path ships its ring boundaries", {
   # Concatenated ring vertices are lossy on their own: read as one closed ring
   # they invent a phantom edge from each ring's end to the next ring's start.
   scene <- vellum::vl_scene(4, 3, dpi = 100) |>
-    vellum::draw(vellum::path_grob(
+    vellum::vl_draw(vellum::vl_path_grob(
       x = c(0.1, 0.9, 0.9, 0.1, 0.4, 0.6, 0.6, 0.4),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
       id = rep(1:2, each = 4),
@@ -781,10 +794,10 @@ test_that("an even-odd fill ships its rule so the runtime finds the hole", {
   # Picking follows the fill rule (as vellum's `pick_table` does): the runtime
   # needs to know which elements are even-odd to treat a hole as a hole.
   skip_if_not(
-    "rule" %in% names(vellum::element_geometry(vellum::vl_scene(1, 1)))
+    "rule" %in% names(vellum::vl_element_geometry(vellum::vl_scene(1, 1)))
   )
   ring <- function(rule) {
-    vellum::path_grob(
+    vellum::vl_path_grob(
       x = c(0.1, 0.9, 0.9, 0.1, 0.4, 0.6, 0.6, 0.4),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
       id = rep(1:2, each = 4),
@@ -794,9 +807,9 @@ test_that("an even-odd fill ships its rule so the runtime finds the hole", {
     )
   }
   scene <- vellum::vl_scene(4, 3, dpi = 100) |>
-    vellum::draw(ring("evenodd")) |>
-    vellum::draw(ring("winding")) |>
-    vellum::draw(vellum::lines_grob(c(.1, .5), c(.9, .9), key = "ln"))
+    vellum::vl_draw(ring("evenodd")) |>
+    vellum::vl_draw(ring("winding")) |>
+    vellum::vl_draw(vellum::vl_lines_grob(c(.1, .5), c(.9, .9), key = "ln"))
   g <- as_widget(scene)$x$geometry
   expect_equal(length(g$eo), length(g$key))
   expect_equal(g$eo[match("evenodd", g$key)], 1L)
@@ -808,7 +821,7 @@ test_that("a scene with no even-odd fill ships no rule column", {
   # Absent means nonzero, the engine's default, so the common payload is
   # unchanged.
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::polygon_grob(
+    vellum::vl_draw(vellum::vl_polygon_grob(
       c(.2, .8, .5),
       c(.2, .2, .8),
       key = "tri"
@@ -821,12 +834,16 @@ test_that("a single-ring scene ships no ring columns at all", {
   # feature it does not use, and an older runtime must keep working -- absent
   # `nr`/`rl` means one ring per element, which the vertex run already says.
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::polygon_grob(
+    vellum::vl_draw(vellum::vl_polygon_grob(
       c(.2, .8, .5),
       c(.2, .2, .8),
       key = "tri"
     )) |>
-    vellum::draw(vellum::lines_grob(c(.1, .5, .9), c(.2, .8, .2), key = "ln"))
+    vellum::vl_draw(vellum::vl_lines_grob(
+      c(.1, .5, .9),
+      c(.2, .8, .2),
+      key = "ln"
+    ))
   g <- as_widget(scene)$x$geometry
   expect_null(g$nr)
   expect_null(g$rl)
@@ -836,19 +853,19 @@ test_that("ring boundaries survive several elements in one payload", {
   # The flat `rl` run has to stay aligned with `nr` across a mix of single- and
   # multi-ring elements, which is where an off-by-one would hide.
   scene <- vellum::vl_scene(4, 3, dpi = 100) |>
-    vellum::draw(vellum::polygon_grob(
+    vellum::vl_draw(vellum::vl_polygon_grob(
       c(.1, .3, .2),
       c(.1, .1, .3),
       key = "a"
     )) |>
-    vellum::draw(vellum::path_grob(
+    vellum::vl_draw(vellum::vl_path_grob(
       x = c(0.4, 0.9, 0.9, 0.4, 0.55, 0.75, 0.75, 0.55),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
       id = rep(1:2, each = 4),
       rule = "evenodd",
       key = "b"
     )) |>
-    vellum::draw(vellum::lines_grob(c(.1, .5), c(.9, .9), key = "c"))
+    vellum::vl_draw(vellum::vl_lines_grob(c(.1, .5), c(.9, .9), key = "c"))
   g <- as_widget(scene)$x$geometry
   expect_equal(length(g$nr), length(g$key))
   expect_equal(sum(g$nr), length(g$rl))
@@ -862,13 +879,13 @@ test_that("the geometry is in the same device-px space as the bboxes", {
   # An off-origin panel is the case that matters: at the page origin a
   # viewport-local coordinate and a device one coincide and any mismatch hides.
   scene <- vellum::vl_scene(4, 3, dpi = 100) |>
-    vellum::push(vellum::vl_viewport(
+    vellum::vl_push(vellum::vl_viewport(
       x = 0.7,
       y = 0.7,
       width = 0.4,
       height = 0.4
     )) |>
-    vellum::draw(vellum::segments_grob(0.1, 0.1, 0.9, 0.9, key = "diag"))
+    vellum::vl_draw(vellum::vl_segments_grob(0.1, 0.1, 0.9, 0.9, key = "diag"))
   w <- as_widget(scene)
   g <- w$x$geometry
   el <- .decode_elements_r(w$x$elements)
@@ -884,26 +901,26 @@ test_that("marks whose bbox already describes them ship no geometry", {
   # would duplicate a column the payload already carries. This is what keeps the
   # block near-free for a dense scatter, where it would otherwise cost the most.
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.25, 0.75),
       0.5,
       size = vellum::vl_unit(4, "mm"),
       key = c("a", "b")
     )) |>
-    vellum::draw(vellum::rect_grob(
+    vellum::vl_draw(vellum::vl_rect_grob(
       x = .5,
       width = .2,
       height = .2,
       key = "r"
     )) |>
-    vellum::draw(vellum::text_grob("hi", x = .5, y = .9, key = "t"))
+    vellum::vl_draw(vellum::vl_text_grob("hi", x = .5, y = .9, key = "t"))
   expect_null(as_widget(scene)$x$geometry)
 })
 
 test_that("turned boxes ship their outline as a polygon, upright ones nothing", {
-  skip_if_not("rot" %in% names(formals(vellum::roundrect_grob)))
+  skip_if_not("rot" %in% names(formals(vellum::vl_roundrect_grob)))
   scene <- vellum::vl_scene(3, 3, dpi = 100) |>
-    vellum::draw(vellum::roundrect_grob(
+    vellum::vl_draw(vellum::vl_roundrect_grob(
       x = c(0.3, 0.7),
       y = 0.7,
       width = 0.3,
@@ -911,7 +928,7 @@ test_that("turned boxes ship their outline as a polygon, upright ones nothing", 
       rot = c(30, 0),
       key = c("turned", "upright")
     )) |>
-    vellum::draw(vellum::text_grob(
+    vellum::vl_draw(vellum::vl_text_grob(
       c("turned label", "upright label"),
       x = c(0.3, 0.7),
       y = 0.3,
@@ -930,8 +947,12 @@ test_that("turned boxes ship their outline as a polygon, upright ones nothing", 
 
 test_that("only the shape-bearing kinds reach the geometry block", {
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "p")) |>
-    vellum::draw(vellum::lines_grob(c(.1, .5, .9), c(.2, .8, .2), key = "ln"))
+    vellum::vl_draw(vellum::vl_points_grob(0.5, 0.5, key = "p")) |>
+    vellum::vl_draw(vellum::vl_lines_grob(
+      c(.1, .5, .9),
+      c(.2, .8, .2),
+      key = "ln"
+    ))
   g <- as_widget(scene)$x$geometry
   expect_equal(g$key, "ln")
   expect_equal(g$kind, "line")
@@ -939,13 +960,17 @@ test_that("only the shape-bearing kinds reach the geometry block", {
 
 test_that("an unkeyed scene carries no geometry", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::lines_grob(c(.1, .9), c(.2, .8)))
+    vellum::vl_draw(vellum::vl_lines_grob(c(.1, .9), c(.2, .8)))
   expect_null(as_widget(scene)$x$geometry)
 })
 
 test_that("geometry is dropped, with a message, above the vertex limit", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::lines_grob(c(.1, .5, .9), c(.2, .8, .2), key = "ln"))
+    vellum::vl_draw(vellum::vl_lines_grob(
+      c(.1, .5, .9),
+      c(.2, .8, .2),
+      key = "ln"
+    ))
   # The limit is a payload-size backstop, not a behaviour switch: past it the
   # runtime falls back to bboxes, and it says so rather than silently shrinking.
   local_mocked_bindings(.GEOMETRY_MAX_VERTICES = 1L)

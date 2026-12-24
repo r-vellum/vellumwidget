@@ -12,7 +12,7 @@
 # widget's payload.
 turned_box_json <- function() {
   scene <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::roundrect_grob(
+    vellum::vl_draw(vellum::vl_roundrect_grob(
       x = 0.3,
       y = 0.5,
       width = vellum::vl_unit(100, "pt"),
@@ -21,7 +21,7 @@ turned_box_json <- function() {
       key = "tb",
       gp = vellum::vl_gpar(fill = "grey80")
     )) |>
-    vellum::draw(vellum::text_grob(
+    vellum::vl_draw(vellum::vl_text_grob(
       "a rotated label",
       x = 0.75,
       y = 0.5,

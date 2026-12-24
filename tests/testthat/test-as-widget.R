@@ -26,7 +26,7 @@ test_that("as_widget() on a vellumplot plot builds a vellumwidget htmlwidget wit
 
 test_that("as_widget() works on a raw vellum scene (no vellumplot)", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.3, 0.7),
       0.5,
       gp = vellum::vl_gpar(fill = "red"),
@@ -162,7 +162,7 @@ test_that("crosstalk = <group> without the crosstalk package is an error", {
 
 test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.25, 0.75),
       0.5,
       size = vellum::vl_unit(4, "mm"),
@@ -180,7 +180,7 @@ test_that("elements carry a device-px bbox for brush/nearest hit-testing", {
 
 test_that("a widget sized from its scene follows the plot's height", {
   scene <- vellum::vl_scene(2, 1, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       0.5,
       0.5,
       gp = vellum::vl_gpar(fill = "red"),
@@ -194,7 +194,7 @@ test_that("a widget sized from its scene follows the plot's height", {
 
 test_that("elements carry the mark kind (for constant-size glyphs under zoom)", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.25, 0.75),
       0.5,
       gp = vellum::vl_gpar(fill = "red"),
@@ -392,7 +392,7 @@ test_that("a plot with no continuous colour scale emits no colorbar", {
 
 test_that("a raw vellum scene (no scales meta) yields no panels payload", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       0.5,
       0.5,
       gp = vellum::vl_gpar(fill = "red"),
@@ -404,7 +404,7 @@ test_that("a raw vellum scene (no scales meta) yields no panels payload", {
 
 test_that("hover_group is carried into the element table", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.3, 0.7),
       0.5,
       gp = vellum::vl_gpar(fill = "red"),
@@ -492,7 +492,7 @@ test_that("discrete legend swatches + series membership flow into the payload", 
 
 test_that("text = 'native' (default) emits selectable <text>; 'outline' emits glyph paths", {
   scene <- vellum::vl_scene(3, 2, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::text_grob(
+    vellum::vl_draw(vellum::vl_text_grob(
       "Hello widget",
       x = 0.5,
       y = 0.5,

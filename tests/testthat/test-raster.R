@@ -3,7 +3,7 @@
 
 test_that("mode = 'raster' ships the marks as an image with the element index (no per-element SVG)", {
   scene <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.25, 0.75),
       0.5,
       size = vellum::vl_unit(4, "mm"),
@@ -115,7 +115,7 @@ test_that("the raster mark image is encoded in memory (no temp file)", {
   scene <- two_point_scene()
   before <- list.files(tempdir())
   w <- as_widget(scene, render = render_options(mode = "raster"))
-  # `scene_png()` hands over the bytes, so nothing lands in tempdir() -- and
+  # `vl_scene_png()` hands over the bytes, so nothing lands in tempdir() -- and
   # nothing is left behind for a later `unlink()` to have to clean up either.
   expect_setequal(list.files(tempdir()), before)
   expect_match(w$x$marks$href, "^data:image/png;base64,")
@@ -139,7 +139,7 @@ test_that("the raster shell is the same size as the SVG mode's, at any page size
   # frame and the bbox space the hit-testing uses.
   for (wi in c(2, 3.005, 4.997, 5.333)) {
     scene <- vellum::vl_scene(wi, 2.331, dpi = 97) |>
-      vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
+      vellum::vl_draw(vellum::vl_points_grob(0.5, 0.5, key = "a"))
     expect_equal(
       as_widget(scene, render = render_options(mode = "raster"))$width,
       as_widget(scene, render = render_options(mode = "svg"))$width,
@@ -269,7 +269,7 @@ test_that("a plot with no keyed mark still places its mark layer in the panels",
   expect_length(wf$x$marks$panels, 3L)
   # a raw scene with no keys and no panels is laid over the whole scene
   sc <- vellum::vl_scene(2, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5))
+    vellum::vl_draw(vellum::vl_points_grob(c(0.25, 0.75), 0.5))
   expect_null(
     as_widget(sc, render = render_options(mode = "raster"))$x$marks$panels
   )
@@ -676,7 +676,7 @@ test_that("raster mode ships display list v2", {
       x = g,
       y = v,
       data_id = id,
-      fill = vellumplot::linear_gradient(c("red", "blue"))
+      fill = vellumplot::vl_linear_gradient(c("red", "blue"))
     )
   w <- as_widget(p, render = render_options(mode = "raster"))
   dl <- w$x$displayList
@@ -691,16 +691,20 @@ test_that("raster mode ships display list v2", {
 # keyed label after them (flagged): two runs.
 .flagged_scene <- function() {
   vellum::vl_scene(3, 2, dpi = 72, bg = "white") |>
-    vellum::draw(vellum::points_grob(c(0.2, 0.4), 0.5, key = c("a1", "a2"))) |>
-    vellum::push(vellum::vl_viewport(
-      mask = vellum::as_mask(vellum::rect_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
+      c(0.2, 0.4),
+      0.5,
+      key = c("a1", "a2")
+    )) |>
+    vellum::vl_push(vellum::vl_viewport(
+      mask = vellum::vl_as_mask(vellum::vl_rect_grob(
         gp = vellum::vl_gpar(fill = "black")
       ))
     )) |>
-    vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
-    vellum::pop() |>
-    vellum::draw(vellum::points_grob(0.6, 0.5, key = "b")) |>
-    vellum::draw(vellum::text_grob("lab", x = 0.8, y = 0.8, key = "t"))
+    vellum::vl_draw(vellum::vl_circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
+    vellum::vl_pop() |>
+    vellum::vl_draw(vellum::vl_points_grob(0.6, 0.5, key = "b")) |>
+    vellum::vl_draw(vellum::vl_text_grob("lab", x = 0.8, y = 0.8, key = "t"))
 }
 
 test_that("raster mode ships one PNG per flagged run", {
@@ -724,7 +728,7 @@ test_that("raster mode ships one PNG per flagged run", {
   )
   # no flagged mark: no layer
   plain <- vellum::vl_scene(2, 2, dpi = 72) |>
-    vellum::draw(vellum::points_grob(0.5, 0.5, key = "a"))
+    vellum::vl_draw(vellum::vl_points_grob(0.5, 0.5, key = "a"))
   expect_null(
     as_widget(plain, render = render_options(mode = "raster"))$x$flagged
   )
@@ -782,10 +786,10 @@ test_that("the flagged layer falls back to the PNG path when it can't be used", 
 
 test_that("a blend-mode mark ships its run with the run's blend mode", {
   blend <- vellum::vl_scene(2, 2, dpi = 72) |>
-    vellum::draw(vellum::points_grob(0.3, 0.5, key = "a")) |>
-    vellum::push(vellum::vl_viewport(blend = "multiply")) |>
-    vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
-    vellum::pop()
+    vellum::vl_draw(vellum::vl_points_grob(0.3, 0.5, key = "a")) |>
+    vellum::vl_push(vellum::vl_viewport(blend = "multiply")) |>
+    vellum::vl_draw(vellum::vl_circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
+    vellum::vl_pop()
   w <- as_widget(blend, render = render_options(mode = "raster"))
   expect_identical(w$x$displayList$run_blend, "multiply")
   expect_length(w$x$flagged$runs, 1L)
@@ -812,10 +816,10 @@ test_that("a blend root inside a plain group gets the mixed tier", {
     .package = "vellum"
   )
   blend <- vellum::vl_scene(2, 2, dpi = 72) |>
-    vellum::draw(vellum::points_grob(0.3, 0.5, key = "a")) |>
-    vellum::push(vellum::vl_viewport(blend = "multiply")) |>
-    vellum::draw(vellum::circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
-    vellum::pop()
+    vellum::vl_draw(vellum::vl_points_grob(0.3, 0.5, key = "a")) |>
+    vellum::vl_push(vellum::vl_viewport(blend = "multiply")) |>
+    vellum::vl_draw(vellum::vl_circle_grob(0.5, 0.5, r = 0.2, key = "m")) |>
+    vellum::vl_pop()
   w <- as_widget(blend, render = render_options(mode = "raster"))
   expect_identical(w$x$displayList$run_blend, "multiply")
   expect_length(w$x$flagged$runs, 1L)
@@ -864,7 +868,7 @@ test_that("render_options() validates max_marks", {
 
 test_that(".png_dims reads the IHDR of the encoded bytes", {
   scene <- bare_point_scene()
-  png <- vellum::scene_png(scene)
+  png <- vellum::vl_scene_png(scene)
   expect_equal(.png_dims(png), list(width = 200, height = 200))
   expect_null(.png_dims(png[1:10]))
 })
@@ -898,7 +902,11 @@ test_that("raster mode's SVG carries the scene title/description for accessibili
     title = "My cloud",
     desc = "A big scatter."
   ) |>
-    vellum::draw(vellum::points_grob(c(0.25, 0.75), 0.5, key = c("a", "b")))
+    vellum::vl_draw(vellum::vl_points_grob(
+      c(0.25, 0.75),
+      0.5,
+      key = c("a", "b")
+    ))
   svg <- as_widget(scene, render = render_options(mode = "raster"))$x$svg
   expect_match(svg, "<title id=\"[^\"]+\">My cloud</title>")
   expect_match(svg, "<desc id=\"[^\"]+\">A big scatter.</desc>")
@@ -925,7 +933,7 @@ test_that("the display list indexes the element table's keys", {
   expect_length(dl$keys, 0L)
   new_keys <- .dl_key_table(dl, ek)[.dl_col(dl$record$key) + 1]
   # The same per-record keys as a list with its own key table.
-  dl_old <- vellum::scene_display_list(
+  dl_old <- vellum::vl_scene_display_list(
     vellum::as_vellum_scene(p),
     what = "keyed",
     panels = as.character(dl$panels),

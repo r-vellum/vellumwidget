@@ -4,7 +4,7 @@
 // typed arrays) into flat typed arrays, derives each record's device-px bbox,
 // and traces a record's exact shape onto a 2D context. No widget state.
 //
-// Version 2 (vellum's `scene_display_list(version = 2)`) adds three
+// Version 2 (vellum's `vl_scene_display_list(version = 2)`) adds three
 // tables, feature-detected here: gradient fills (`gradients`, referred to by
 // `paints$fill_gradient`), clip paths (`clip_paths`, by `clips$path_start` /
 // `path_n`) and opacity groups (`groups`, by `record$group`). A version-1

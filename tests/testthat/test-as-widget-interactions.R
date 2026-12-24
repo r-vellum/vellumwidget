@@ -401,7 +401,7 @@ test_that("each composition cell's panel carries its gridline flags", {
     vellumplot::theme_minimal()
   b <- a |>
     vellumplot::theme(panel.grid = vellumplot::element_blank())
-  model <- vellum::scene_model(
+  model <- vellum::vl_scene_model(
     vellum::as_vellum_scene(vellumplot::vconcat(a, b)),
     meta = "columns"
   )
@@ -417,7 +417,7 @@ test_that("a date axis carries the minor breaks and interval of its date_minor_b
   df <- data.frame(d = as.Date("2020-01-01") + c(0, 20, 40, 60), v = 1:4)
   p <- vellumplot::vplot(df) |> vellumplot::mark_point(x = d, y = v)
   panels <- function(p) {
-    vellumwidget:::.vellumwidget_panels(vellum::scene_model(
+    vellumwidget:::.vellumwidget_panels(vellum::vl_scene_model(
       vellum::as_vellum_scene(p),
       meta = "columns"
     ))

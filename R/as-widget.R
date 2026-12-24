@@ -2,7 +2,7 @@
 #'
 #' `as_widget()` is the terminal verb of the interactivity pipeline: it compiles
 #' its input to a `vellum` scene, emits the SVG (with per-element `data-key`s) and
-#' the [`vellum::scene_model()`] element table, and bundles them with the `vellumwidget`
+#' the [`vellum::vl_scene_model()`] element table, and bundles them with the `vellumwidget`
 #' JavaScript runtime into a self-contained [htmlwidgets::createWidget()] widget.
 #' The result does hover tooltips, hover highlighting, and click selection
 #' entirely client-side --- no Shiny, no server round-trip. Pan/zoom, brush, and
@@ -22,7 +22,7 @@
 #' spotlights its two endpoints. The adjacency is reconstructed from the endpoint
 #' identity each edge carries --- no extra configuration.
 #'
-#' The scene metadata `vellumwidget` reads --- the [`vellum::scene_model()`] element
+#' The scene metadata `vellumwidget` reads --- the [`vellum::vl_scene_model()`] element
 #' table and the SVG `data-key` / `data-vellum-*` attributes --- is specified in
 #' vellum's "The scene contract" vignette
 #' (`vignette("scene-contract", package = "vellum")`).
@@ -300,7 +300,7 @@ as_widget <- function(
   }
   scene <- vellum::as_vellum_scene(x)
   # Meta as columns: one vector per field, never a record per element.
-  model <- vellum::scene_model(scene, meta = "columns")
+  model <- vellum::vl_scene_model(scene, meta = "columns")
   ct_group <- .crosstalk_group(crosstalk)
 
   # Above `raster_threshold` keyed elements a per-element SVG (one DOM node each)
@@ -336,13 +336,13 @@ as_widget <- function(
     # Paint-order split: what was drawn after the marks (a reference line or
     # an annotation added after the points, the title) ships as its own SVG
     # that the runtime stacks above the marks; the rest stays below them.
-    svg <- vellum::scene_svg(
+    svg <- vellum::vl_scene_svg(
       scene,
       text = render$text,
       layer = "unkeyed_below",
       panels = panel_names
     )
-    above <- .svg_drawn_or_null(vellum::scene_svg(
+    above <- .svg_drawn_or_null(vellum::vl_scene_svg(
       scene,
       text = render$text,
       layer = "unkeyed_above",
@@ -375,7 +375,7 @@ as_widget <- function(
     # run in paint order, so the runtime draws the rest exactly around them.
     flagged <- .raster_flagged(scene, panel_names, dlist, marks, render$text)
   } else {
-    svg <- vellum::scene_svg(scene, text = render$text)
+    svg <- vellum::vl_scene_svg(scene, text = render$text)
     dims <- .svg_dims(svg)
   }
 

@@ -28,7 +28,7 @@ Imports:
     cli (>= 3.4.0),
     grDevices,
     htmlwidgets,
-    vellum (>= 0.20.0)
+    vellum (>= 0.23.0.9001)
 Suggests:
     chromote,
     crosstalk,
@@ -37,7 +37,7 @@ Suggests:
     png,
     scales,
     shiny,
-    vellumplot (>= 0.22.0),
+    vellumplot (>= 0.31.0.9001),
     testthat (>= 3.0.0),
     withr
 Remotes:

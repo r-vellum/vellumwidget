@@ -2,7 +2,7 @@
 
 `vellumwidget` turns a compiled `vellumplot` scene into an interactive
 htmlwidget. It is a **host adapter**: it consumes an already-compiled, *static*
-`vellum` scene (SVG with `data-key`s + the `scene_model()` element table) and
+`vellum` scene (SVG with `data-key`s + the `vl_scene_model()` element table) and
 layers interaction on top in the browser. It does **not** compile the grammar.
 
 ## Interactivity: prefer the spec over new `as_widget()` flags
@@ -121,7 +121,7 @@ while any is active the canvas also replaces the mark PNG at the overview zoom
 
 The mixed tier (VW-30): marks the display list still flags (masks, effects,
 hatches, patterns, repeating gradients, gradient strokes, text) arrive with a
-vellum that has `scene_png(layer = "keyed_flagged", run = )` as one PNG per
+vellum that has `vl_scene_png(layer = "keyed_flagged", run = )` as one PNG per
 *run* (`payload$flagged`, `.raster_flagged()`): a run is a stretch of flagged
 marks in paint order (`record$run`). Once the images load (`attachRuns()`), the
 list counts as exact: `paintList` draws each run's image where it starts, and

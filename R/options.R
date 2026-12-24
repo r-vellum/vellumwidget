@@ -180,7 +180,7 @@ navigator_options <- function(height = 56) {
 #'   their gridlines; past it they drift (a few pixels at 1000x) and show only
 #'   the rounding. A number from 1 (no zoom in) to `10000`: past about 16,000x
 #'   a 32-bit float can no longer place a mark at all.
-#' @param text How text is written into the SVG, passed to [vellum::scene_svg()]:
+#' @param text How text is written into the SVG, passed to [vellum::vl_scene_svg()]:
 #'   `"native"` (default) emits selectable `<text>` referencing system fonts ---
 #'   smaller when the page has the font, post-processable, and better for
 #'   accessibility and LLMs; `"outline"` emits glyph outlines that are
