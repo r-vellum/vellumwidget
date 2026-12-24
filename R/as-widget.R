@@ -24,8 +24,7 @@
 #'
 #' The scene metadata `vellumwidget` reads --- the [`vellum::vl_scene_model()`] element
 #' table and the SVG `data-key` / `data-vellum-*` attributes --- is specified in
-#' vellum's "The scene contract" vignette
-#' (`vignette("scene-contract", package = "vellum")`).
+#' vellum's [scene contract article](https://r-vellum.github.io/vellum/articles/scene-contract.html).
 #'
 #' @param x A `vellumplot` plot (a `PlotSpec` / `PlotComposition`) or a `vellum`
 #'   scene --- anything [vellum::as_vellum_scene()] accepts. Also a keyframe
