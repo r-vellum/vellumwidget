@@ -473,7 +473,7 @@ test_that("secondary-axis ticks keep each re-tick on its own edge", {
     ) |>
     vellumplot::scale_x_continuous(sec.axis = vellumplot::dup_axis())
   # (a vellumplot that draws secondary ticks: four tick groups in the panel)
-  svg <- vellum::scene_svg(vellum::as_vellum_scene(p))
+  svg <- vellum::vl_scene_svg(vellum::as_vellum_scene(p))
   sec <- lengths(regmatches(
     svg,
     gregexpr('<g role="presentation"><path', svg, fixed = TRUE)

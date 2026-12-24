@@ -5,7 +5,7 @@
 # Read a PNG's pixel dimensions from its IHDR chunk (bytes 17-24, big-endian),
 # dependency-free — the ground truth for the mark layer's frame so the element
 # bboxes (in the same device-px space) line up with the image. Takes the encoded
-# bytes, since `scene_png()` hands them over without touching disk.
+# bytes, since `vl_scene_png()` hands them over without touching disk.
 .png_dims <- function(bytes) {
   if (length(bytes) < 24L) {
     return(NULL)
@@ -14,7 +14,7 @@
   list(width = be(bytes[17:20]), height = be(bytes[21:24]))
 }
 
-# Resolution multiplier for the raster base image. `scene_png(scale=)` multiplies
+# Resolution multiplier for the raster base image. `vl_scene_png(scale=)` multiplies
 # dpi while holding physical size, so the image carries this many pixels per
 # device pixel -- the retina idiom. A widget is *always* viewed at screen
 # resolution, and often on a HiDPI screen, where a 1x base is visibly soft.
@@ -131,7 +131,7 @@
   hrefs <- vapply(
     seq_len(runs),
     function(k) {
-      png <- vellum::scene_png(
+      png <- vellum::vl_scene_png(
         scene,
         scale = .RASTER_SCALE,
         layer = "keyed_flagged",
@@ -145,7 +145,7 @@
   svgs <- vapply(
     seq_len(runs),
     function(k) {
-      vellum::scene_svg(
+      vellum::vl_scene_svg(
         scene,
         text = text,
         layer = "keyed_flagged",
@@ -248,7 +248,7 @@
     ))
     return(NULL)
   }
-  vellum::scene_display_list(
+  vellum::vl_scene_display_list(
     scene,
     what = "keyed",
     panels = panels,
@@ -293,7 +293,7 @@
   if (sum(keyed) <= max_marks) {
     return(NULL)
   }
-  dl <- vellum::scene_display_list(
+  dl <- vellum::vl_scene_display_list(
     scene,
     what = "keyed",
     panels = panels,
@@ -492,7 +492,7 @@
 # `.RASTER_SCALE`, as a data URI plus the scene's device-px size (the frame the
 # runtime places it in).
 .raster_marks <- function(scene, panels) {
-  png <- vellum::scene_png(
+  png <- vellum::vl_scene_png(
     scene,
     scale = .RASTER_SCALE,
     layer = "keyed",

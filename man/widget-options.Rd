@@ -91,7 +91,7 @@ tier (the widget says so with a message). The same holds without the list
 \item{raster_threshold}{Keyed-element count above which \code{mode = "auto"}
 switches to the raster image (default \code{20000}).}
 
-\item{text}{How text is written into the SVG, passed to \code{\link[vellum:scene_svg]{vellum::scene_svg()}}:
+\item{text}{How text is written into the SVG, passed to \code{\link[vellum:vl_scene_svg]{vellum::vl_scene_svg()}}:
 \code{"native"} (default) emits selectable \verb{<text>} referencing system fonts ---
 smaller when the page has the font, post-processable, and better for
 accessibility and LLMs; \code{"outline"} emits glyph outlines that are

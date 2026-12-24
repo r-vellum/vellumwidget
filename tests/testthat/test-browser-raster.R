@@ -19,7 +19,7 @@ test_that("a raster widget decodes the compact index (click selects a point)", {
   # the right-most data point (not a legend swatch): isolated, so a click on
   # its centre picks it alone (positions from the scene: with a display list
   # the payload carries no bbox for it)
-  el <- vellum::scene_model(vellum::as_vellum_scene(p))$elements
+  el <- vellum::vl_scene_model(vellum::as_vellum_scene(p))$elements
   el <- el[!is.na(el$key), ]
   i <- which.max(ifelse(startsWith(el$key, "legend:"), -Inf, el$x1))
   cx <- (el$x0[i] + el$x1[i]) / 2
@@ -584,7 +584,7 @@ test_that("gradient bars (display list v2) reach the detail tier", {
       x = g,
       y = v,
       data_id = id,
-      fill = vellumplot::linear_gradient(c("gold", "purple"), x2 = 0, y2 = 1)
+      fill = vellumplot::vl_linear_gradient(c("gold", "purple"), x2 = 0, y2 = 1)
     )
   w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster"))
   expect_identical(w$x$displayList$version, 2L)
@@ -607,27 +607,27 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
   skip_browser()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.35,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "blue", col = NA),
       key = "a"
     )) |>
-    vellum::push(vellum::vl_viewport(
-      mask = vellum::as_mask(vellum::rect_grob(
+    vellum::vl_push(vellum::vl_viewport(
+      mask = vellum::vl_as_mask(vellum::vl_rect_grob(
         gp = vellum::vl_gpar(fill = "black")
       ))
     )) |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.5,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "gold", col = NA),
       key = "m"
     )) |>
-    vellum::pop() |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_pop() |>
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.65,
       0.5,
       r = 0.2,
@@ -706,27 +706,27 @@ test_that("a filter hides a flagged mark in the mid and detail tiers and the exp
   skip_browser()
   # an exact blue disc, a masked gold disc over it (flagged), an exact red disc over that
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.35,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "blue", col = NA),
       key = "a"
     )) |>
-    vellum::push(vellum::vl_viewport(
-      mask = vellum::as_mask(vellum::rect_grob(
+    vellum::vl_push(vellum::vl_viewport(
+      mask = vellum::vl_as_mask(vellum::vl_rect_grob(
         gp = vellum::vl_gpar(fill = "black")
       ))
     )) |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.5,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "gold", col = NA),
       key = "m"
     )) |>
-    vellum::pop() |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_pop() |>
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.65,
       0.5,
       r = 0.2,
@@ -777,25 +777,25 @@ test_that("a blend-mode run blends with the furniture and marks beneath it", {
   skip_browser()
   # unkeyed grey ground (furniture), an exact blue disc, a multiplied yellow disc
   s <- vellum::vl_scene(4, 3, dpi = 96, bg = "white") |>
-    vellum::draw(vellum::rect_grob(
+    vellum::vl_draw(vellum::vl_rect_grob(
       gp = vellum::vl_gpar(fill = "#808080", col = NA)
     )) |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.35,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "blue", col = NA),
       key = "a"
     )) |>
-    vellum::push(vellum::vl_viewport(blend = "multiply")) |>
-    vellum::draw(vellum::circle_grob(
+    vellum::vl_push(vellum::vl_viewport(blend = "multiply")) |>
+    vellum::vl_draw(vellum::vl_circle_grob(
       0.6,
       0.5,
       r = 0.2,
       gp = vellum::vl_gpar(fill = "yellow", col = NA),
       key = "m"
     )) |>
-    vellum::pop()
+    vellum::vl_pop()
   w0 <- as_widget(s, render = render_options(mode = "raster"))
   skip_if(is.null(w0$x$displayList$run_blend), "vellum without run_blend")
   for (dm in c(0L, 1L, 100L)) {
@@ -856,7 +856,7 @@ test_that("a raster widget's hover tooltip is the plot's tooltip, byte for byte"
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id, tooltip = tip)
   w <- as_widget(p, render = render_options(mode = "raster"))
   expect_false(is.null(w$x$elements$tooltip$tpl)) # the template form
-  el <- vellum::scene_model(vellum::as_vellum_scene(p))$elements
+  el <- vellum::vl_scene_model(vellum::as_vellum_scene(p))$elements
   el <- el[!is.na(el$key), ]
   i <- which.max(ifelse(startsWith(el$key, "legend:"), -Inf, el$x1))
   b <- open_widget(w)
@@ -1319,7 +1319,7 @@ test_that("raster hover snaps past a hidden mark to a visible one beside it", {
     legend_click = "hide"
   )
   expect_true(w$x$options$raster)
-  el <- vellum::scene_model(vellum::as_vellum_scene(p))$elements
+  el <- vellum::vl_scene_model(vellum::as_vellum_scene(p))$elements
   el <- el[!is.na(el$key), ]
   to_client <- function(x, y) {
     xy <- b$Runtime$evaluate(sprintf(

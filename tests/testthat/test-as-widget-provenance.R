@@ -20,7 +20,7 @@ test_that("inspect_source() attaches a click-to-source payload keyed by grob id"
   expect_gte(length(prov$byId), 1L)
   # every id is a real scene grob id (the SVG's data-vellum-id join key)
   sc <- vellum::as_vellum_scene(p)
-  ids <- unique(stats::na.omit(vellum::scene_model(sc)$elements$id))
+  ids <- unique(stats::na.omit(vellum::vl_scene_model(sc)$elements$id))
   expect_true(all(names(prov$byId) %in% ids))
   expect_type(prov$byId[[1]], "integer")
   expect_null(prov$values) # values off by default
@@ -251,7 +251,7 @@ test_that("a grouped smooth ships its group's rows though it is unkeyed", {
 # The keys of the widget's element table, in its order: the scene model's
 # keyed elements.
 table_keys <- function(p) {
-  k <- vellum::scene_model(vellum::as_vellum_scene(p))$elements$key
+  k <- vellum::vl_scene_model(vellum::as_vellum_scene(p))$elements$key
   k[!is.na(k)]
 }
 

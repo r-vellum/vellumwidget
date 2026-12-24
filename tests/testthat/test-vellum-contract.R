@@ -1,4 +1,4 @@
-# Cross-layer contract: vellumwidget reads vellum's `scene_model()` element table (via
+# Cross-layer contract: vellumwidget reads vellum's `vl_scene_model()` element table (via
 # `vellumwidget_elements()`) and the SVG `data-key` attributes. These tests assert the
 # columns and meta keys vellumwidget depends on, so a schema change in vellum (caught by
 # the nightly run against vellum's `main`) fails loudly here. The contract is
@@ -11,7 +11,7 @@ vellumwidget_elements <- getFromNamespace(
 
 keyed_scene <- function() {
   vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       x = c(0.25, 0.75),
       y = c(0.5, 0.5),
       size = vellum::vl_unit(6, "mm"),
@@ -24,13 +24,13 @@ keyed_scene <- function() {
     ))
 }
 
-test_that("scene_model() exposes the element columns vellumwidget reads", {
-  m <- vellum::scene_model(keyed_scene())
+test_that("vl_scene_model() exposes the element columns vellumwidget reads", {
+  m <- vellum::vl_scene_model(keyed_scene())
   el <- m$elements
   expect_true(all(c("key", "x0", "y0", "x1", "y1") %in% names(el)))
   expect_type(el$meta, "list")
   # the columnar meta vellumwidget asks for
-  cm <- vellum::scene_model(keyed_scene(), meta = "columns")$elements$meta
+  cm <- vellum::vl_scene_model(keyed_scene(), meta = "columns")$elements$meta
   expect_s3_class(cm, "data.frame")
   expect_identical(cm$tooltip, c("Alpha", "Beta"))
   expect_type(el$key, "character")
@@ -38,7 +38,7 @@ test_that("scene_model() exposes the element columns vellumwidget reads", {
 })
 
 test_that("vellumwidget_elements() turns the contract into a columnar interaction table", {
-  m <- vellum::scene_model(keyed_scene(), meta = "columns")
+  m <- vellum::vl_scene_model(keyed_scene(), meta = "columns")
   els <- vellumwidget_elements(m)
 
   # columnar: a named list of equal-length vectors, one entry per keyed element
@@ -55,13 +55,13 @@ test_that("vellumwidget_elements() turns the contract into a columnar interactio
 
 test_that("an unkeyed scene yields no interaction records (contract additivity)", {
   plain <- vellum::vl_scene(3, 2, dpi = 100) |>
-    vellum::draw(vellum::points_grob(
+    vellum::vl_draw(vellum::vl_points_grob(
       c(0.25, 0.75),
       0.5,
       gp = vellum::vl_gpar(fill = "steelblue", col = NA)
     ))
   expect_length(
-    vellumwidget_elements(vellum::scene_model(plain, meta = "columns")),
+    vellumwidget_elements(vellum::vl_scene_model(plain, meta = "columns")),
     0L
   )
 })

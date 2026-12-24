@@ -180,7 +180,7 @@ An htmlwidget of class \code{"vellumwidget"}.
 \description{
 \code{as_widget()} is the terminal verb of the interactivity pipeline: it compiles
 its input to a \code{vellum} scene, emits the SVG (with per-element \code{data-key}s) and
-the \code{\link[vellum:scene_model]{vellum::scene_model()}} element table, and bundles them with the \code{vellumwidget}
+the \code{\link[vellum:vl_scene_model]{vellum::vl_scene_model()}} element table, and bundles them with the \code{vellumwidget}
 JavaScript runtime into a self-contained \code{\link[htmlwidgets:createWidget]{htmlwidgets::createWidget()}} widget.
 The result does hover tooltips, hover highlighting, and click selection
 entirely client-side --- no Shiny, no server round-trip. Pan/zoom, brush, and
@@ -201,7 +201,7 @@ incident edges, and its adjacent nodes) and dims the rest, and hovering an edge
 spotlights its two endpoints. The adjacency is reconstructed from the endpoint
 identity each edge carries --- no extra configuration.
 
-The scene metadata \code{vellumwidget} reads --- the \code{\link[vellum:scene_model]{vellum::scene_model()}} element
+The scene metadata \code{vellumwidget} reads --- the \code{\link[vellum:vl_scene_model]{vellum::vl_scene_model()}} element
 table and the SVG \code{data-key} / \verb{data-vellum-*} attributes --- is specified in
 vellum's "The scene contract" vignette
 (\code{vignette("scene-contract", package = "vellum")}).
