@@ -8,7 +8,7 @@ export function legendFeature(
 ): Pick<
   WidgetFns,
   "legendPolicy" | "swatchSeries" | "applyLegend" | "legendToggle" | "legendIsolate"
-  | "legendClick" | "legendDblClick"
+  | "legendClick" | "legendDblClick" | "legendOffMode" | "legendSet"
 > & FeatureHooks {
   // --- legend click-to-hide / -isolate ---
   function legendPolicy(): "select" | "hide" | "mute" {
@@ -22,31 +22,111 @@ export function legendFeature(
     return m && m.legend_for != null ? m.legend_for : null;
   }
 
+  // How an off series shows: as the server set it (vw_legend_hide() /
+  // vw_legend_mute()), else by the legend_click policy, where "select" (no
+  // pointer toggles) hides. Null for a series that is on.
+  function legendOffMode(s: string): "hide" | "mute" | null {
+    if (!ws.legendOff[s]) return null;
+    return ws.legendMode[s] || (legendPolicy() === "mute" ? "mute" : "hide");
+  }
+
   // Reflect `legendOff` in the DOM: hide (or mute) each toggled-off series' marks
   // and dim its swatch. Rebuilds `hiddenKeySet` (the marks the hover path skips so
-  // a hidden point isn't silently hovered). A no-op under the "select" policy.
+  // a hidden point isn't silently hovered). Then reports the state as
+  // `input$<id>_legend`.
   function applyLegend(): void {
     ws.calib = null; // the set of measurable (non-inert) marks changed
     ws.fx.clearClass("vellumwidget-legend-hidden");
     ws.fx.clearClass("vellumwidget-legend-muted");
     ws.fx.clearClass("vellumwidget-legend-off");
     ws.hiddenKeySet = {};
-    const pol = legendPolicy();
-    if (pol === "select") { if (ws.rasterMode) ws.fx.updateMarkStates(); return; }
-    const cls = pol === "mute" ? "vellumwidget-legend-muted" : "vellumwidget-legend-hidden";
     for (const s in ws.legendOff) {
-      if (!ws.legendOff[s]) continue;
+      const mode = legendOffMode(s);
+      if (!mode) continue;
       const members = ws.legendIndex[s] || [];
-      ws.fx.addClassForKeys(members, cls);
-      if (pol === "hide") for (let i = 0; i < members.length; i++) ws.hiddenKeySet[members[i]] = true;
+      ws.fx.addClassForKeys(members, mode === "mute" ? "vellumwidget-legend-muted" : "vellumwidget-legend-hidden");
+      if (mode === "hide") for (let i = 0; i < members.length; i++) ws.hiddenKeySet[members[i]] = true;
       ws.fx.addClassForKeys(ws.legendSwatch[s] || [], "vellumwidget-legend-off");
     }
     if (ws.rasterMode) ws.fx.updateMarkStates(); // hide / mute on the canvas tiers
+    reportLegend();
   }
 
-  // Single click: toggle one series on/off.
+  // `input$<id>_legend`: per legend (its aesthetic), the values of the series
+  // that are hidden and muted, sent when that changes. NULL for a plot with
+  // no legend series.
+  function reportLegend(): void {
+    const all = legendSeries();
+    let value: Record<string, { hidden: string[]; muted: string[] }> | null = null;
+    if (all.length) {
+      value = {};
+      for (let i = 0; i < all.length; i++) {
+        const s = all[i];
+        const cut = s.indexOf(":");
+        const aes = cut >= 0 ? s.slice(0, cut) : s;
+        const val = cut >= 0 ? s.slice(cut + 1) : s;
+        const g = value[aes] || (value[aes] = { hidden: [], muted: [] });
+        const mode = legendOffMode(s);
+        if (mode === "hide") g.hidden.push(val);
+        else if (mode === "mute") g.muted.push(val);
+      }
+    }
+    const json = JSON.stringify(value);
+    if (json === ws.legendReported) return;
+    ws.legendReported = json;
+    ws.fx.shinyInput("legend", value);
+  }
+
+  // Every series a legend shows, marks' or swatches', in first-seen order.
+  function legendSeries(): string[] {
+    const seen: Record<string, boolean> = {};
+    const out: string[] = [];
+    for (const src of [ws.legendSwatch, ws.legendIndex]) {
+      for (const s in src) if (!seen[s]) { seen[s] = true; out.push(s); }
+    }
+    return out;
+  }
+
+  // The series `names` stand for: a series id ("<aesthetic>:<value>") as is,
+  // else every legend's series with that value. Null names every series.
+  function resolveSeries(names: string[] | null): string[] {
+    const all = legendSeries();
+    if (names == null) return all;
+    const out: string[] = [];
+    for (let i = 0; i < names.length; i++) {
+      const n = String(names[i]);
+      if (all.indexOf(n) >= 0) { if (out.indexOf(n) < 0) out.push(n); continue; }
+      for (let j = 0; j < all.length; j++) {
+        const s = all[j];
+        if (s.slice(s.indexOf(":") + 1) === n && out.indexOf(s) < 0) out.push(s);
+      }
+    }
+    return out;
+  }
+
+  // The server sets series hidden, muted or shown (vw_legend_hide() and
+  // friends), whatever the legend_click policy.
+  function legendSet(names: string[] | null, state: "hidden" | "muted" | "shown"): void {
+    cancelLegendClick();
+    const series = resolveSeries(names);
+    for (let i = 0; i < series.length; i++) {
+      const s = series[i];
+      if (state === "shown") {
+        delete ws.legendOff[s];
+        delete ws.legendMode[s];
+      } else {
+        ws.legendOff[s] = true;
+        ws.legendMode[s] = state === "muted" ? "mute" : "hide";
+      }
+    }
+    applyLegend();
+  }
+
+  // Single click: toggle one series on/off. The series then follows the
+  // legend_click policy again.
   function legendToggle(series: string): void {
     ws.legendOff[series] = !ws.legendOff[series];
+    delete ws.legendMode[series];
     applyLegend();
   }
 
@@ -58,6 +138,7 @@ export function legendFeature(
     const others = all.filter((s) => s !== series);
     const isolated = others.length > 0 && !ws.legendOff[series] && others.every((s) => ws.legendOff[s]);
     ws.legendOff = {};
+    ws.legendMode = {};
     if (!isolated) for (let i = 0; i < others.length; i++) ws.legendOff[others[i]] = true;
     applyLegend();
   }
@@ -105,5 +186,5 @@ export function legendFeature(
 
   return {
     legendPolicy, swatchSeries, applyLegend, legendToggle, legendIsolate,
-    legendClick, legendDblClick, reset: cancelLegendClick, teardown: cancelLegendClick };
+    legendClick, legendDblClick, legendOffMode, legendSet, reset: cancelLegendClick, teardown: cancelLegendClick };
 }

@@ -289,4 +289,21 @@ function animPayload(n, still) {
   }));
 }
 
+// --- the proxy plays, pauses and seeks ---
+{
+  reduce = false;
+  const w = mount(animPayload(10, 0), 200, 100);
+  w.inst._call("animPlay", false);
+  ok(!w.inst._test.animState().playing, "proxy animPlay(false): pauses");
+  w.inst._call("animSeek", 4);
+  ok(w.inst._test.animState().frame === 4 && !w.inst._test.animState().playing, "proxy animSeek: shows the frame, paused");
+  w.inst._call("animSeek", 99);
+  ok(w.inst._test.animState().frame === 9, "proxy animSeek: clamps to the last frame");
+  w.inst._call("animSeek", "x");
+  ok(w.inst._test.animState().frame === 9, "proxy animSeek: a non-number changes nothing");
+  w.inst._call("animPlay", true);
+  ok(w.inst._test.animState().playing, "proxy animPlay(true): plays");
+  w.inst._call("animPlay", false);
+}
+
 finish();

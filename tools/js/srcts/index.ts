@@ -41,7 +41,7 @@ import { elementSourceRows, sourceFeature } from "./features/source";
 import { toolbarFeature } from "./features/toolbar";
 import { viewportFeature } from "./features/viewport";
 import { distToBbox, distToGeom, distToSegment2, rectsIntersect, unionBbox } from "./geometry";
-import { boundPan, channelToNative } from "./binds";
+import { boundPan, channelToNative, dataRect } from "./binds";
 import { axisForEncoding, inInterval, intervalKeys, intervalRangeOf, nativeToData, pxToDataX, pxToDataY, selEncodings } from "./scales";
 import { cssEscape, cssEscapePolyfill, dispatchProxyCall, findWidgetById, idSelector, registerProxyHandler } from "./shiny";
 import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
@@ -344,6 +344,7 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   unionBbox,
   sanitizeTip,
   dispatchProxyCall,
+  dataRect,
   cssEscape,
   cssEscapePolyfill,
   idSelector,

@@ -32,7 +32,15 @@
 #'     and pickable.}
 #'   \item{[vw_clear_filter()]}{Remove the filter (show everything).}
 #'   \item{[vw_zoom()]}{Zoom/pan the view to frame the elements in `keys`.}
+#'   \item{[vw_zoom_range()]}{Zoom to a range in data units.}
 #'   \item{[vw_reset_zoom()]}{Restore the original (full) view.}
+#'   \item{[vw_brush()], [vw_clear_brush()]}{Brush a range in data units, as a
+#'     drag would, or clear it.}
+#'   \item{[vw_legend_hide()], [vw_legend_mute()], [vw_legend_show()]}{Hide,
+#'     mute or show legend series; `input$<id>_legend` reports the result.}
+#'   \item{[vw_color_range()]}{Set the continuous colourbar filter's range.}
+#'   \item{[vw_anim_play()], [vw_anim_pause()], [vw_anim_seek()]}{Drive an
+#'     animated widget.}
 #' }
 #'
 #' All keys are the element **data keys** --- the `data_id` a `vellumplot` mark
@@ -140,7 +148,47 @@ vellumwidget_proxy <- function(outputId, session = NULL) {
 #'   vector resets to the full view. [vw_select()] and [vw_zoom()] read keys
 #'   the same way: in a composition a `data_id` stands for its mark in every
 #'   cell, and a row's key for the line, path or polygon that draws it.
+#' @param x,y Ranges in data units on the plot's `x` and `y` aesthetics (an
+#'   aesthetic left `NULL` spans the whole panel): a length-2 numeric, `Date`
+#'   or `POSIXct` `c(lo, hi)` on a continuous, date or date-time axis, or the
+#'   levels to cover (a character vector or factor, any length) on a discrete
+#'   one. Under `coord_flip()` `x` is still the `x` aesthetic, drawn
+#'   vertically. Give at least one.
+#' @param panel The panel the ranges apply to, by its id as
+#'   `input$<id>_zoom$panels` and `input$<id>_brush$panel` name it
+#'   (`"panel-1-1"`, `"cell-2-panel-1-1"`, ...). `NULL` (default) takes the
+#'   first panel the ranges map onto.
+#' @param series Legend series: `"<aesthetic>:<value>"` (`"colour:4"` is
+#'   written `"color:4"`), or a bare value, which stands for that value in
+#'   every legend. For [vw_legend_show()] `NULL` (default) shows every series.
+#' @param range A length-2 numeric `c(lo, hi)` in the colour scale's data
+#'   units, clamped to the colourbar; `NULL` resets the filter to the whole
+#'   bar.
+#' @param frame The animation frame to show, counting from 1 (clamped to the
+#'   frames there are). Seeking pauses playback.
 #' @return The `proxy`, invisibly (for piping).
+#' @details
+#' [vw_brush()] brushes as a drag over that range would: when the plot
+#' declares a `vellumplot::select_interval()` the selection takes the range by
+#' data value (and drives its conditions, filters and binds); otherwise the
+#' marks inside the range are selected. `input$<id>_selected` follows, but
+#' `input$<id>_brush` reports only the user's own brushes, so an observer of
+#' it can call [vw_brush()] without looping. [vw_clear_brush()] clears the
+#' brush and the selection, as a click on empty space does.
+#'
+#' [vw_zoom_range()] shows exactly the given range (an aesthetic without one
+#' keeps its full extent), within `render_options(max_zoom =)`.
+#'
+#' The legend verbs work under every `legend_click` policy of [as_widget()]:
+#' a hidden series' marks are removed, a muted one's faded, and its swatch is
+#' dimmed. A user's click on the swatch then toggles it under the widget's
+#' policy. `input$<id>_legend` reports the state per legend (see
+#' [vellumwidget-shiny]).
+#'
+#' [vw_color_range()] needs the interactive colourbar of an SVG-mode widget
+#' with a continuous colour legend; it updates `input$<id>_colorfilter`. The
+#' animation verbs act on an animated widget (`vellumplot::animate()`) and do
+#' nothing on any other.
 #' @seealso [vellumwidget_proxy()]
 #' @name vellumwidget-proxy-verbs
 NULL
@@ -179,4 +227,146 @@ vw_zoom <- function(proxy, keys) {
 #' @export
 vw_reset_zoom <- function(proxy) {
   .vw_proxy_call(proxy, "resetZoom")
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_zoom_range <- function(proxy, x = NULL, y = NULL, panel = NULL) {
+  .vw_proxy_call(proxy, "zoomRange", .vw_range_args(x, y, panel))
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_brush <- function(proxy, x = NULL, y = NULL, panel = NULL) {
+  .vw_proxy_call(proxy, "brush", .vw_range_args(x, y, panel))
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_clear_brush <- function(proxy) {
+  .vw_proxy_call(proxy, "clearBrush")
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_legend_hide <- function(proxy, series) {
+  .vw_proxy_call(proxy, "legend", .vw_legend_args(series, "hidden"))
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_legend_mute <- function(proxy, series) {
+  .vw_proxy_call(proxy, "legend", .vw_legend_args(series, "muted"))
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_legend_show <- function(proxy, series = NULL) {
+  .vw_proxy_call(proxy, "legend", .vw_legend_args(series, "shown", TRUE))
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_color_range <- function(proxy, range) {
+  if (!is.null(range)) {
+    if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range))) {
+      stop(
+        "`range` must be a finite length-2 numeric `c(lo, hi)`, or NULL.",
+        call. = FALSE
+      )
+    }
+    range <- sort(as.numeric(range))
+  }
+  # NULL sends no `args`, which resets the range.
+  .vw_proxy_call(proxy, "colorRange", range)
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_anim_play <- function(proxy) {
+  .vw_proxy_call(proxy, "animPlay", TRUE)
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_anim_pause <- function(proxy) {
+  .vw_proxy_call(proxy, "animPlay", FALSE)
+}
+
+#' @rdname vellumwidget-proxy-verbs
+#' @export
+vw_anim_seek <- function(proxy, frame) {
+  frame <- .check_number(frame, "frame", min = 1)
+  # The runtime counts frames from 0.
+  .vw_proxy_call(proxy, "animSeek", as.numeric(round(frame)) - 1)
+}
+
+# One aesthetic's range as the runtime reads it: `list(lo, hi)` (with the
+# epoch `unit` of a Date or POSIXct), or `list(levels)` for a discrete axis.
+.vw_range <- function(r, arg) {
+  if (is.null(r)) {
+    return(NULL)
+  }
+  if (is.factor(r) || is.character(r)) {
+    if (!length(r) || anyNA(r)) {
+      stop(
+        sprintf("`%s` must name at least one level, with no NA.", arg),
+        call. = FALSE
+      )
+    }
+    # I(): a single level stays an array in the JSON.
+    return(list(levels = I(as.character(r))))
+  }
+  unit <- if (inherits(r, "Date")) {
+    "day"
+  } else if (inherits(r, "POSIXt")) {
+    "second"
+  }
+  if (
+    !(is.numeric(r) || !is.null(unit)) ||
+      length(r) != 2L ||
+      !all(is.finite(as.numeric(r)))
+  ) {
+    stop(
+      sprintf(
+        "`%s` must be a finite length-2 `c(lo, hi)` (numeric, Date or POSIXct) or discrete levels.",
+        arg
+      ),
+      call. = FALSE
+    )
+  }
+  v <- sort(as.numeric(r))
+  out <- list(lo = v[[1L]], hi = v[[2L]])
+  if (!is.null(unit)) {
+    out$unit <- unit
+  }
+  out
+}
+
+.vw_range_args <- function(x, y, panel) {
+  if (is.null(x) && is.null(y)) {
+    stop("Give a range in `x`, `y` or both.", call. = FALSE)
+  }
+  out <- list(x = .vw_range(x, "x"), y = .vw_range(y, "y"))
+  if (!is.null(panel)) {
+    out$panel <- .check_string(panel, "panel")
+  }
+  out[!vapply(out, is.null, logical(1))]
+}
+
+.vw_legend_args <- function(series, state, allow_null = FALSE) {
+  if (is.null(series) && allow_null) {
+    return(list(state = state))
+  }
+  if (
+    is.null(series) ||
+      !(is.character(series) || is.factor(series) || is.numeric(series)) ||
+      anyNA(series)
+  ) {
+    stop(
+      "`series` must be a vector of legend series (\"color:4\" or a value).",
+      call. = FALSE
+    )
+  }
+  list(series = I(as.character(series)), state = state)
 }

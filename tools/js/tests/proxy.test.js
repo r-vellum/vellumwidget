@@ -1,7 +1,7 @@
 // Server -> client calls through vellumwidget_proxy()
 // (srcts/features/proxy.ts).
 "use strict";
-const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, svg2paths, finish } = require("./harness");
 
 // ===================== server -> client proxy (vellumwidget_proxy) =====================
 // The instance exposes `_call(method, args)`, the seam vellumwidget_proxy() drives via
@@ -243,6 +243,112 @@ const { ok, window, document, HTMLWidgets, widgetDef, T, mount, svg2paths, finis
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
   delete window.jQuery;
+}
+
+// ===================== data ranges -> panel px (vw_brush(), vw_zoom_range()) =====================
+{
+  // panel px 100..500 x 10..410; x data 0..100, y data 0..50 (y up)
+  const panel = {
+    name: "panel-1-1", px0: 100, py0: 10, px1: 500, py1: 410,
+    x: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 100, native_lo: 0, native_hi: 100, aes: "x" },
+    y: { type: "continuous", transform: "identity", data_lo: 0, data_hi: 50, native_lo: 0, native_hi: 50, aes: "y" }
+  };
+  const r = T.dataRect(panel, { x: { lo: 25, hi: 50 } });
+  ok(r && r.x0 === 200 && r.x1 === 300 && r.y0 === 10 && r.y1 === 410,
+    "dataRect: an x range maps through the panel's scale and spans the full height");
+  const ry = T.dataRect(panel, { y: { lo: 10, hi: 20 } });
+  ok(ry && ry.y0 === 250 && ry.y1 === 330 && ry.x0 === 100 && ry.x1 === 500,
+    "dataRect: a y range maps top-down (high data at the top)");
+  ok(T.dataRect(panel, {}) === null, "dataRect: no range, no rect");
+  const flipped = Object.assign({}, panel, { x: Object.assign({}, panel.y, { aes: "y" }), y: Object.assign({}, panel.x, { aes: "x" }) });
+  const rf = T.dataRect(flipped, { x: { lo: 0, hi: 50 } });
+  ok(rf && rf.y0 === 210 && rf.y1 === 410 && rf.x0 === 100, "dataRect: under coord_flip the x aesthetic maps to the vertical axis");
+  const log = Object.assign({}, panel, { x: { type: "log10", transform: "log10", data_lo: 1, data_hi: 100, native_lo: 0, native_hi: 2, aes: "x" } });
+  const rl = T.dataRect(log, { x: { lo: 1, hi: 10 } });
+  ok(rl && rl.x0 === 100 && rl.x1 === 300, "dataRect: a log10 axis maps data through its transform");
+  const cat = Object.assign({}, panel, { x: { type: "discrete", transform: "identity", data_lo: 1, data_hi: 4, native_lo: 0.5, native_hi: 4.5, aes: "x", levels: ["a", "b", "c", "d"] } });
+  const rc = T.dataRect(cat, { x: { levels: ["b", "c"] } });
+  ok(rc && rc.x0 === 200 && rc.x1 === 400, "dataRect: discrete levels cover their bands");
+  ok(T.dataRect(cat, { x: { levels: "z" } }) === null, "dataRect: a level the axis lacks maps to nothing");
+  ok(T.dataRect(cat, { x: { lo: 1, hi: 2 } }) === null, "dataRect: a numeric range does not place a discrete axis");
+  const dt = Object.assign({}, panel, { x: { type: "datetime", transform: "identity", data_lo: 0, data_hi: 86400 * 4, native_lo: 0, native_hi: 86400 * 4, time_unit: "second", aes: "x" } });
+  const rd = T.dataRect(dt, { x: { lo: 1, hi: 2, unit: "day" } });
+  ok(rd && rd.x0 === 200 && rd.x1 === 300, "dataRect: a Date range is converted to a date-time axis's seconds");
+}
+
+// ===================== proxy brush, zoom to a range, colour range =====================
+{
+  const ax = { type: "continuous", transform: "identity", data_lo: 0, data_hi: 100, native_lo: 0, native_hi: 100, aes: "x" };
+  const ay = { type: "continuous", transform: "identity", data_lo: 0, data_hi: 100, native_lo: 0, native_hi: 100, aes: "y" };
+  const panels = [{ name: "panel-1-1", px0: 0, py0: 0, px1: 200, py1: 200, x: ax, y: ay }];
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g data-vellum-panel="panel-1-1">' +
+    '<path data-key="a" d="M18 178h4v4z"/><path data-key="b" d="M98 98h4v4z"/><path data-key="c" d="M178 18h4v4z"/></g></svg>';
+  const elements = [
+    { key: "a", x0: 18, y0: 178, x1: 22, y1: 182, ix: 10 },
+    { key: "b", x0: 98, y0: 98, x1: 102, y1: 102, ix: 50 },
+    { key: "c", x0: 178, y0: 18, x1: 182, y1: 22, ix: 90 }
+  ];
+  const opts = { hover: true, select: true, brush: true, zoom: true, selectMode: "multiple" };
+  const calls = [];
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
+  HTMLWidgets.shinyMode = true;
+
+  // no select_interval(): the marks in the range are selected
+  const P = mount({ svg: svg, elements: elements, panels: panels, options: opts }, 200, 200, "pxplot");
+  const sel = () => P.inst._test.selectedKeys().slice().sort().join();
+  P.inst._call("brush", { x: { lo: 40, hi: 100 } });
+  ok(sel() === "b,c", "proxy brush: selects the marks inside an x range (full height)");
+  ok(!calls.some((c) => c.id === "pxplot_brush" && c.v != null), "proxy brush: input$<id>_brush reports only user brushes");
+  ok(calls.filter((c) => c.id === "pxplot_selected").pop().v.join() === "b,c", "proxy brush: input$<id>_selected follows");
+  P.inst._call("brush", { x: { lo: 0, hi: 60 }, y: { lo: 40, hi: 60 } });
+  ok(sel() === "b", "proxy brush: an x and y range selects the marks inside both");
+  P.inst._call("brush", { x: { lo: 0, hi: 100 }, panel: "panel-9-9" });
+  ok(sel() === "b", "proxy brush: a panel the plot lacks changes nothing");
+  P.inst._call("clearBrush");
+  ok(sel() === "", "proxy clearBrush: clears the selection the brush made");
+
+  // zoom to a data range: the view frames exactly that range
+  P.inst._call("zoomRange", { x: { lo: 25, hi: 75 } });
+  const vb = P.inst._test.getView();
+  ok(vb && Math.abs(vb.x - 50) < 1e-6 && Math.abs(vb.w - 100) < 1e-6 && Math.abs(vb.h - 200) < 1e-6,
+    "proxy zoomRange: frames x 25..75 (px 50..150) at the full height");
+  P.inst._call("zoomRange", { x: { levels: ["q"] } });
+  const vb2 = P.inst._test.getView();
+  ok(vb2.x === vb.x && vb2.w === vb.w, "proxy zoomRange: a range that maps to nothing leaves the view alone");
+  P.inst._call("resetZoom");
+
+  // with a select_interval(): the range is taken by data value
+  const I = mount({
+    svg: svg, elements: elements, panels: panels, options: opts,
+    interactions: { selections: [{ name: "br", type: "interval", kind: "interval", on: "x", region: "rect", empty: true, encodings: "x" }] }
+  }, 200, 200, "pxint");
+  I.inst._call("brush", { x: { lo: 40, hi: 60 } });
+  const iv = I.inst._test.intervals().br;
+  ok(iv && JSON.stringify(iv.keys) === '["b"]' && iv.range.x.lo === 40 && iv.range.x.hi === 60,
+    "proxy brush: fills a declared interval selection with the data range");
+  ok(I.inst._test.intervalBand() !== null, "proxy brush: draws the interval band");
+  I.inst._call("clearBrush");
+  ok(Object.keys(I.inst._test.intervals()).length === 0, "proxy clearBrush: empties the interval selection");
+
+  // colour range: the colourbar filter, reset by no args
+  const C = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="100" viewBox="0 0 120 100">' +
+      '<path data-key="m1" d="M10 10h4v4z"/><path data-key="m2" d="M20 10h4v4z"/><path data-key="m3" d="M30 10h4v4z"/></svg>',
+    elements: { key: ["m1", "m2", "m3"], x0: [10, 20, 30], y0: [10, 10, 10], x1: [14, 24, 34], y1: [14, 14, 14], filter_value: [10, 20, 30] },
+    colorbar: { x0: 100, y0: 10, x1: 112, y1: 90, lo: 0, hi: 50, orientation: "v", reverse: false },
+    options: { hover: true, select: true, selectMode: "multiple" }
+  }, 120, 100, "pxcb");
+  C.inst._call("colorRange", [15, 25]);
+  ok(C.inst._test.colorHidden().sort().join() === "m1,m3", "proxy colorRange: filters the marks outside the range");
+  ok(JSON.stringify(calls.filter((c) => c.id === "pxcb_colorfilter").pop().v) === "[15,25]",
+    "proxy colorRange: input$<id>_colorfilter follows");
+  C.inst._call("colorRange", ["a", 2]);
+  ok(C.inst._test.colorHidden().length === 2, "proxy colorRange: a malformed range changes nothing");
+  C.inst._call("colorRange");
+  ok(C.inst._test.colorHidden().length === 0, "proxy colorRange: no range resets the filter");
+
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
 }
 
 finish();

@@ -3,9 +3,10 @@
 // and that domain into the panel's pan transform. No widget state.
 
 import { asColumn } from "./elements";
+import { axisForEncoding } from "./scales";
 import type { IntervalChannel } from "./scales";
 import { dataToNative } from "./ticks";
-import type { AxisScale, PanelInfo } from "./types";
+import type { AxisScale, Bbox, PanelInfo } from "./types";
 import type { PanTransform } from "./viewbox";
 
 // A panel's bound visible domain, per screen axis, in its own native units:
@@ -94,4 +95,49 @@ export function sameBounds(a: Record<string, BoundDomain>, b: Record<string, Bou
     if (!q || !eq(p.h, q.h) || !eq(p.v, q.v)) return false;
   }
   return true;
+}
+
+// A range in data units on one position aesthetic, as a proxy call sends it
+// (vw_brush(), vw_zoom_range()): `lo`/`hi` on a continuous, date or date-time
+// axis (`unit` "day" or "second" for a date or date-time), or the `levels`
+// it spans on a discrete one.
+export interface DataRange { lo?: number; hi?: number; levels?: string[] | string; unit?: string; }
+
+// The device-px rect (in the panel's unzoomed frame, where the marks' boxes
+// are) that ranges on `x` and/or `y` cover in panel `p`. An aesthetic without
+// a range spans the whole panel. Null when no range is given, or one does not
+// map onto the panel (no such axis, a discrete range on a continuous axis, no
+// shared level, an empty or non-finite range).
+export function dataRect(p: PanelInfo, ranges: { x?: DataRange | null; y?: DataRange | null }): Bbox | null {
+  const out: Bbox = {
+    x0: Math.min(p.px0, p.px1), x1: Math.max(p.px0, p.px1),
+    y0: Math.min(p.py0, p.py1), y1: Math.max(p.py0, p.py1)
+  };
+  let any = false;
+  for (const enc of ["x", "y"] as const) {
+    const r = ranges[enc];
+    if (!r) continue;
+    any = true;
+    const hit = axisForEncoding(p, enc);
+    if (!hit) return null;
+    const ch: IntervalChannel = r.levels != null
+      ? { lo: NaN, hi: NaN, levels: asColumn<string>(r.levels).map(String) }
+      : { lo: Number(r.lo), hi: Number(r.hi) };
+    const src = r.unit ? ({ time_unit: r.unit } as AxisScale) : undefined;
+    const dom = channelToNative(ch, src, hit.ax);
+    if (!dom) return null;
+    const ax = hit.ax;
+    const span = ax.native_hi - ax.native_lo;
+    if (!span) return null;
+    if (hit.horizontal) {
+      const a = p.px0 + ((dom[0] - ax.native_lo) / span) * (p.px1 - p.px0);
+      const b = p.px0 + ((dom[1] - ax.native_lo) / span) * (p.px1 - p.px0);
+      out.x0 = Math.min(a, b); out.x1 = Math.max(a, b);
+    } else {
+      const a = p.py0 + ((ax.native_hi - dom[0]) / span) * (p.py1 - p.py0);
+      const b = p.py0 + ((ax.native_hi - dom[1]) / span) * (p.py1 - p.py0);
+      out.y0 = Math.min(a, b); out.y1 = Math.max(a, b);
+    }
+  }
+  return any ? out : null;
 }
