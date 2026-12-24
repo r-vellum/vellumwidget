@@ -82,9 +82,35 @@ the output's first render) waits for that render and applies after it.
 
   Zoom/pan the view to frame the elements in `keys`.
 
+- [`vw_zoom_range()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
+
+  Zoom to a range in data units.
+
 - [`vw_reset_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
 
   Restore the original (full) view.
+
+- [`vw_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_clear_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
+
+  Brush a range in data units, as a drag would, or clear it.
+
+- [`vw_legend_hide()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_legend_mute()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_legend_show()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
+
+  Hide, mute or show legend series; `input$<id>_legend` reports the
+  result.
+
+- [`vw_color_range()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
+
+  Set the continuous colourbar filter's range.
+
+- [`vw_anim_play()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_anim_pause()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md),
+  [`vw_anim_seek()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
+
+  Drive an animated widget.
 
 All keys are the element **data keys** — the `data_id` a `vellumplot`
 mark declares — the same identifiers you receive back through

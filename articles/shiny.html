@@ -200,6 +200,14 @@ coordinates; facets zoom per panel); a single-panel plot also keeps
 colorbar; <code>NULL</code> at the full range</td>
 <td>state</td>
 </tr>
+<tr class="odd">
+<td><code>input$plot_legend</code></td>
+<td>one entry per legend, named by its aesthetic, each
+<code>list(hidden=, muted=)</code>: the values of the series hidden or
+muted by a legend click or a proxy verb; <code>NULL</code> for a plot
+without legend series</td>
+<td>state</td>
+</tr>
 </tbody>
 </table>
 <p>Data-space fields (<code>x0d</code>/…, <code>zoom$data</code> and
@@ -315,6 +323,35 @@ filter</td>
 </td>
 <td>frame <code>keys</code> / restore the full view</td>
 </tr>
+<tr class="even">
+<td><code>vw_zoom_range(x, y)</code></td>
+<td>zoom to a range in data units</td>
+</tr>
+<tr class="odd">
+<td>
+<code>vw_brush(x, y)</code> / <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_clear_brush()</a></code>
+</td>
+<td>brush a range in data units, as a drag would / clear it</td>
+</tr>
+<tr class="even">
+<td>
+<code>vw_legend_hide(series)</code> /
+<code>vw_legend_mute(series)</code> /
+<code>vw_legend_show(series)</code>
+</td>
+<td>hide, mute or show legend series</td>
+</tr>
+<tr class="odd">
+<td><code>vw_color_range(range)</code></td>
+<td>set the colourbar filter’s range (<code>NULL</code> resets it)</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="../reference/vellumwidget-proxy-verbs.html">vw_anim_play()</a></code> / <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_anim_pause()</a></code> /
+<code>vw_anim_seek(frame)</code>
+</td>
+<td>drive an animated widget</td>
+</tr>
 </tbody>
 </table>
 <p>All <code>keys</code> are the element <code>data_id</code>s — the
@@ -355,7 +392,27 @@ to any linked / crosstalk widgets, and updates
 <code>input$plot_selected</code>. If you also <em>observe</em>
 <code>input$plot_selected</code> and call <code><a href="../reference/vellumwidget-proxy-verbs.html">vw_select()</a></code> from
 there, guard against the echo (e.g. only act when the value actually
-differs) to avoid a feedback loop — the usual Shiny proxy caution.</p>
+differs) to avoid a feedback loop — the usual Shiny proxy caution.
+<code><a href="../reference/vellumwidget-proxy-verbs.html">vw_brush()</a></code> updates <code>input$plot_selected</code> too,
+but not <code>input$plot_brush</code>, which reports only the user’s own
+brushes.</p>
+<p>Ranges are in the plot’s data units:
+<code>vw_zoom_range(x = c(2, 4))</code> shows <code>wt</code> from 2 to
+4 at the full <code>mpg</code> range, a <code>Date</code> or
+<code>POSIXct</code> pair works on a date axis, and a vector of levels
+covers those levels on a discrete axis. Legend series are
+<code>"&lt;aesthetic&gt;:&lt;value&gt;"</code>, or a bare value for that
+value in every legend, so the state <code>input$plot_legend</code>
+reports goes straight back:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/observeEvent.html" class="external-link">observeEvent</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">only_four</span>, <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/vellumwidget_proxy.html">vellumwidget_proxy</a></span><span class="op">(</span><span class="st">"plot"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>    <span class="fu"><a href="../reference/vellumwidget-proxy-verbs.html">vw_legend_show</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>    <span class="fu"><a href="../reference/vellumwidget-proxy-verbs.html">vw_legend_hide</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"6"</span>, <span class="st">"8"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/observe.html" class="external-link">observe</a></span><span class="op">(</span><span class="op">{</span></span>
+<span>  <span class="va">hidden</span> <span class="op">&lt;-</span> <span class="va">input</span><span class="op">$</span><span class="va">plot_legend</span><span class="op">$</span><span class="va">color</span><span class="op">$</span><span class="va">hidden</span> <span class="co"># e.g. c("6", "8")</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="notes">Notes<a class="anchor" aria-label="anchor" href="#notes"></a>

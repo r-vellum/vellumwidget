@@ -71,7 +71,27 @@ to the browser and returns the proxy invisibly, so they chain.</p>
 <span></span>
 <span><span class="fu">vw_zoom</span><span class="op">(</span><span class="va">proxy</span>, <span class="va">keys</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">vw_reset_zoom</span><span class="op">(</span><span class="va">proxy</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">vw_reset_zoom</span><span class="op">(</span><span class="va">proxy</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_zoom_range</span><span class="op">(</span><span class="va">proxy</span>, x <span class="op">=</span> <span class="cn">NULL</span>, y <span class="op">=</span> <span class="cn">NULL</span>, panel <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_brush</span><span class="op">(</span><span class="va">proxy</span>, x <span class="op">=</span> <span class="cn">NULL</span>, y <span class="op">=</span> <span class="cn">NULL</span>, panel <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_clear_brush</span><span class="op">(</span><span class="va">proxy</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_legend_hide</span><span class="op">(</span><span class="va">proxy</span>, <span class="va">series</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_legend_mute</span><span class="op">(</span><span class="va">proxy</span>, <span class="va">series</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_legend_show</span><span class="op">(</span><span class="va">proxy</span>, series <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_color_range</span><span class="op">(</span><span class="va">proxy</span>, <span class="va">range</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_anim_play</span><span class="op">(</span><span class="va">proxy</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_anim_pause</span><span class="op">(</span><span class="va">proxy</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">vw_anim_seek</span><span class="op">(</span><span class="va">proxy</span>, <span class="va">frame</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -91,10 +111,66 @@ vector resets to the full view. <code>vw_select()</code> and <code>vw_zoom()</co
 the same way: in a composition a <code>data_id</code> stands for its mark in every
 cell, and a row's key for the line, path or polygon that draws it.</p></dd>
 
+
+<dt id="arg-x-y">x, y<a class="anchor" aria-label="anchor" href="#arg-x-y"></a></dt>
+<dd><p>Ranges in data units on the plot's <code>x</code> and <code>y</code> aesthetics (an
+aesthetic left <code>NULL</code> spans the whole panel): a length-2 numeric, <code>Date</code>
+or <code>POSIXct</code> <code>c(lo, hi)</code> on a continuous, date or date-time axis, or the
+levels to cover (a character vector or factor, any length) on a discrete
+one. Discrete levels are matched as text: give them as character (a
+numeric vector is read as a continuous range, so <code>c(4, 6)</code> on a factor
+axis of <code>cyl</code> does nothing; use <code>c("4", "6")</code>). Under <code><a href="https://r-vellum.github.io/vellumplot/reference/coord_cartesian.html" class="external-link">coord_flip()</a></code> <code>x</code> is still the <code>x</code> aesthetic, drawn
+vertically. Give at least one.</p></dd>
+
+
+<dt id="arg-panel">panel<a class="anchor" aria-label="anchor" href="#arg-panel"></a></dt>
+<dd><p>The panel the ranges apply to, by its id as
+<code>input$&lt;id&gt;_zoom$panels</code> and <code>input$&lt;id&gt;_brush$panel</code> name it
+(<code>"panel-1-1"</code>, <code>"cell-2-panel-1-1"</code>, ...). <code>NULL</code> (default) takes the
+first panel the ranges map onto.</p></dd>
+
+
+<dt id="arg-series">series<a class="anchor" aria-label="anchor" href="#arg-series"></a></dt>
+<dd><p>Legend series: <code>"&lt;aesthetic&gt;:&lt;value&gt;"</code> (<code>"colour:4"</code> is
+written <code>"color:4"</code>), or a bare value, which stands for that value in
+every legend. For <code>vw_legend_show()</code> <code>NULL</code> (default) shows every series.</p></dd>
+
+
+<dt id="arg-range">range<a class="anchor" aria-label="anchor" href="#arg-range"></a></dt>
+<dd><p>A length-2 numeric <code>c(lo, hi)</code> in the colour scale's data
+units, clamped to the colourbar; <code>NULL</code> resets the filter to the whole
+bar.</p></dd>
+
+
+<dt id="arg-frame">frame<a class="anchor" aria-label="anchor" href="#arg-frame"></a></dt>
+<dd><p>The animation frame to show, counting from 1 (clamped to the
+frames there are). Seeking pauses playback.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>The <code>proxy</code>, invisibly (for piping).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code>vw_brush()</code> brushes as a drag over that range would: when the plot
+declares a <code><a href="https://r-vellum.github.io/vellumplot/reference/select_interval.html" class="external-link">vellumplot::select_interval()</a></code> the selection takes the range by
+data value (and drives its conditions, filters and binds); otherwise the
+marks inside the range are selected. <code>input$&lt;id&gt;_selected</code> follows, but
+<code>input$&lt;id&gt;_brush</code> reports only the user's own brushes, so an observer of
+it can call <code>vw_brush()</code> without looping. <code>vw_clear_brush()</code> clears the
+brush and the selection, as a click on empty space does.</p>
+<p><code>vw_zoom_range()</code> shows exactly the given range (an aesthetic without one
+keeps its full extent), within <code>render_options(max_zoom =)</code>.</p>
+<p>The legend verbs work under every <code>legend_click</code> policy of <code><a href="as_widget.html">as_widget()</a></code>:
+a hidden series' marks are removed, a muted one's faded, and its swatch is
+dimmed. A user's click on the swatch then toggles it under the widget's
+policy. <code>input$&lt;id&gt;_legend</code> reports the state per legend (see
+<a href="vellumwidget-shiny.html">vellumwidget-shiny</a>).</p>
+<p><code>vw_color_range()</code> needs the interactive colourbar of an SVG-mode widget
+with a continuous colour legend; it updates <code>input$&lt;id&gt;_colorfilter</code>. The
+animation verbs act on an animated widget (<code><a href="https://r-vellum.github.io/vellumplot/reference/animate.html" class="external-link">vellumplot::animate()</a></code>) and do
+nothing on any other.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

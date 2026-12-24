@@ -59,6 +59,7 @@ by that key.
 | `input$plot_brush` | `list(keys=, x0=, y0=, x1=, y1=)` — keys + region rectangle (device px); a lasso adds `lasso=TRUE`; a cartesian plot adds `panels`, one `list(panel=, x0d=, y0d=, x1d=, y1d=)` per panel the region covers (the data-space bounds of its part in that panel), and the same `panel` + `x0d,y0d,x1d,y1d` at the top level when the region belongs to one panel | event |
 | `input$plot_zoom` | `list(x=, y=, w=, h=, zoomed=)` — the current view (viewBox, device px) + a zoomed flag; a cartesian plot adds `panels`, keyed by panel id, each `list(x=, y=, panel=)` (that panel’s visible range in data coordinates; facets zoom per panel); a single-panel plot also keeps `data`, the same range | state |
 | `input$plot_colorfilter` | `c(lo, hi)` — value range selected on a continuous colorbar; `NULL` at the full range | state |
+| `input$plot_legend` | one entry per legend, named by its aesthetic, each `list(hidden=, muted=)`: the values of the series hidden or muted by a legend click or a proxy verb; `NULL` for a plot without legend series | state |
 
 Data-space fields (`x0d`/…, `zoom$data` and `zoom$panels`) appear only
 when the plot carries a cartesian scale (any `vellumplot` plot); a raw
@@ -167,6 +168,11 @@ then pipe the handle through the verbs:
 | `vw_select(keys)` / [`vw_clear_selection()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) | set / clear the selection |
 | `vw_filter(keys)` / [`vw_clear_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) | cross-filter to `keys` (dim the rest) / remove the filter |
 | `vw_zoom(keys)` / [`vw_reset_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) | frame `keys` / restore the full view |
+| `vw_zoom_range(x, y)` | zoom to a range in data units |
+| `vw_brush(x, y)` / [`vw_clear_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) | brush a range in data units, as a drag would / clear it |
+| `vw_legend_hide(series)` / `vw_legend_mute(series)` / `vw_legend_show(series)` | hide, mute or show legend series |
+| `vw_color_range(range)` | set the colourbar filter’s range (`NULL` resets it) |
+| [`vw_anim_play()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) / [`vw_anim_pause()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md) / `vw_anim_seek(frame)` | drive an animated widget |
 
 All `keys` are the element `data_id`s — the very same identifiers you
 get back through `input$plot_selected`. For example, a `selectInput`
@@ -212,6 +218,28 @@ call
 from there, guard against the echo (e.g. only act when the value
 actually differs) to avoid a feedback loop — the usual Shiny proxy
 caution.
+[`vw_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+updates `input$plot_selected` too, but not `input$plot_brush`, which
+reports only the user’s own brushes.
+
+Ranges are in the plot’s data units: `vw_zoom_range(x = c(2, 4))` shows
+`wt` from 2 to 4 at the full `mpg` range, a `Date` or `POSIXct` pair
+works on a date axis, and a vector of levels covers those levels on a
+discrete axis. Legend series are `"<aesthetic>:<value>"`, or a bare
+value for that value in every legend, so the state `input$plot_legend`
+reports goes straight back:
+
+``` r
+
+observeEvent(input$only_four, {
+  vellumwidget_proxy("plot") |>
+    vw_legend_show() |>
+    vw_legend_hide(c("6", "8"))
+})
+observe({
+  hidden <- input$plot_legend$color$hidden # e.g. c("6", "8")
+})
+```
 
 ## Notes
 

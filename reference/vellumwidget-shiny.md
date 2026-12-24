@@ -141,6 +141,18 @@ named lists.
   continuous colorbar (see the interactive colorbar filter); `NULL` when
   the full range is shown. State input.
 
+- `input$plot_legend`:
+
+  The legend state: one entry per legend, named by its aesthetic
+  (`color`, `shape`, ...), each `list(hidden =, muted =)` holding the
+  values of the series that are hidden or muted, by a legend click (see
+  `legend_click` in
+  [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md))
+  or by
+  [`vw_legend_hide()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  and friends. `NULL` for a plot without legend series. Sent on each
+  change and on every render. State input.
+
 - `input$plot_zoom`:
 
   A list `list(x=, y=, w=, h=, zoomed=)` — the current view (the SVG

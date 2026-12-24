@@ -366,6 +366,16 @@ Shiny app, plus a proxy for driving a rendered widget from the server.
   [`vw_clear_filter()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
   [`vw_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
   [`vw_reset_zoom()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_zoom_range()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_clear_brush()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_legend_hide()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_legend_mute()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_legend_show()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_color_range()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_anim_play()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_anim_pause()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
+  [`vw_anim_seek()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md)
   : Proxy verbs: drive a rendered widget from the server
 
 ## Package
