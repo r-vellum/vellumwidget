@@ -121,3 +121,34 @@
     call = call
   )
 }
+
+# A finite length-2 range `c(lo, hi)`: numeric, or (with `dates = TRUE`) a
+# `Date` or `POSIXct`. Returns it as given; the caller orders it.
+.check_range <- function(x, arg, dates = FALSE, call = parent.frame()) {
+  ok_type <- is.numeric(x) || (dates && inherits(x, c("Date", "POSIXt")))
+  if (!ok_type || length(x) != 2L || !all(is.finite(as.numeric(x)))) {
+    what <- if (dates) "numeric, {.cls Date} or {.cls POSIXct}" else "numeric"
+    cli::cli_abort(
+      paste0(
+        "{.arg {arg}} must be a finite length-2 ",
+        what,
+        " {.code c(lo, hi)}, not {.obj_type_friendly {x}}."
+      ),
+      call = call
+    )
+  }
+  x
+}
+
+# One or more values without `NA` (character, factor or, with
+# `numeric = TRUE`, numbers), returned as a character vector.
+.check_values <- function(x, arg, numeric = FALSE, call = parent.frame()) {
+  ok_type <- is.character(x) || is.factor(x) || (numeric && is.numeric(x))
+  if (!ok_type || !length(x) || anyNA(x)) {
+    cli::cli_abort(
+      "{.arg {arg}} must be one or more values with no {.code NA}, not {.obj_type_friendly {x}}.",
+      call = call
+    )
+  }
+  as.character(x)
+}

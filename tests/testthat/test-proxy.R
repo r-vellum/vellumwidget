@@ -136,11 +136,16 @@ test_that("a date, date-time or discrete range carries its unit or levels", {
 
 test_that("the range verbs refuse a missing or malformed range", {
   p <- vellumwidget_proxy("plot", session = fake_session())
-  expect_error(vw_brush(p), "range")
+  expect_error(vw_brush(p), "range in")
   expect_error(vw_zoom_range(p, x = 1), "length-2")
   expect_error(vw_zoom_range(p, x = c(1, NA)), "length-2")
-  expect_error(vw_brush(p, x = character(0)), "level")
+  expect_error(vw_brush(p, x = character(0)), "one or more values")
   expect_error(vw_brush(p, x = c(1, 2), panel = 1), "panel")
+  # the error names the verb the user called
+  err <- rlang::catch_cnd(vw_zoom_range(p, x = 1), "error")
+  expect_equal(rlang::call_name(err$call), "vw_zoom_range")
+  err <- rlang::catch_cnd(vw_legend_hide(p, NA), "error")
+  expect_equal(rlang::call_name(err$call), "vw_legend_hide")
 })
 
 test_that("vw_clear_brush() sends a bare clearBrush", {

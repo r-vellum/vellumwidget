@@ -152,7 +152,9 @@ vellumwidget_proxy <- function(outputId, session = NULL) {
 #'   aesthetic left `NULL` spans the whole panel): a length-2 numeric, `Date`
 #'   or `POSIXct` `c(lo, hi)` on a continuous, date or date-time axis, or the
 #'   levels to cover (a character vector or factor, any length) on a discrete
-#'   one. Under `coord_flip()` `x` is still the `x` aesthetic, drawn
+#'   one. Discrete levels are matched as text: give them as character (a
+#'   numeric vector is read as a continuous range, so `c(4, 6)` on a factor
+#'   axis of `cyl` does nothing; use `c("4", "6")`). Under `coord_flip()` `x` is still the `x` aesthetic, drawn
 #'   vertically. Give at least one.
 #' @param panel The panel the ranges apply to, by its id as
 #'   `input$<id>_zoom$panels` and `input$<id>_brush$panel` name it
@@ -269,13 +271,7 @@ vw_legend_show <- function(proxy, series = NULL) {
 #' @export
 vw_color_range <- function(proxy, range) {
   if (!is.null(range)) {
-    if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range))) {
-      stop(
-        "`range` must be a finite length-2 numeric `c(lo, hi)`, or NULL.",
-        call. = FALSE
-      )
-    }
-    range <- sort(as.numeric(range))
+    range <- sort(as.numeric(.check_range(range, "range")))
   }
   # NULL sends no `args`, which resets the range.
   .vw_proxy_call(proxy, "colorRange", range)
@@ -303,37 +299,19 @@ vw_anim_seek <- function(proxy, frame) {
 
 # One aesthetic's range as the runtime reads it: `list(lo, hi)` (with the
 # epoch `unit` of a Date or POSIXct), or `list(levels)` for a discrete axis.
-.vw_range <- function(r, arg) {
+.vw_range <- function(r, arg, call = parent.frame()) {
   if (is.null(r)) {
     return(NULL)
   }
   if (is.factor(r) || is.character(r)) {
-    if (!length(r) || anyNA(r)) {
-      stop(
-        sprintf("`%s` must name at least one level, with no NA.", arg),
-        call. = FALSE
-      )
-    }
     # I(): a single level stays an array in the JSON.
-    return(list(levels = I(as.character(r))))
+    return(list(levels = I(.check_values(r, arg, call = call))))
   }
+  r <- .check_range(r, arg, dates = TRUE, call = call)
   unit <- if (inherits(r, "Date")) {
     "day"
   } else if (inherits(r, "POSIXt")) {
     "second"
-  }
-  if (
-    !(is.numeric(r) || !is.null(unit)) ||
-      length(r) != 2L ||
-      !all(is.finite(as.numeric(r)))
-  ) {
-    stop(
-      sprintf(
-        "`%s` must be a finite length-2 `c(lo, hi)` (numeric, Date or POSIXct) or discrete levels.",
-        arg
-      ),
-      call. = FALSE
-    )
   }
   v <- sort(as.numeric(r))
   out <- list(lo = v[[1L]], hi = v[[2L]])
@@ -343,30 +321,29 @@ vw_anim_seek <- function(proxy, frame) {
   out
 }
 
-.vw_range_args <- function(x, y, panel) {
+.vw_range_args <- function(x, y, panel, call = parent.frame()) {
   if (is.null(x) && is.null(y)) {
-    stop("Give a range in `x`, `y` or both.", call. = FALSE)
+    cli::cli_abort("Give a range in {.arg x}, {.arg y} or both.", call = call)
   }
-  out <- list(x = .vw_range(x, "x"), y = .vw_range(y, "y"))
+  out <- list(
+    x = .vw_range(x, "x", call = call),
+    y = .vw_range(y, "y", call = call)
+  )
   if (!is.null(panel)) {
-    out$panel <- .check_string(panel, "panel")
+    out$panel <- .check_string(panel, "panel", call = call)
   }
   out[!vapply(out, is.null, logical(1))]
 }
 
-.vw_legend_args <- function(series, state, allow_null = FALSE) {
+.vw_legend_args <- function(
+  series,
+  state,
+  allow_null = FALSE,
+  call = parent.frame()
+) {
   if (is.null(series) && allow_null) {
     return(list(state = state))
   }
-  if (
-    is.null(series) ||
-      !(is.character(series) || is.factor(series) || is.numeric(series)) ||
-      anyNA(series)
-  ) {
-    stop(
-      "`series` must be a vector of legend series (\"color:4\" or a value).",
-      call. = FALSE
-    )
-  }
-  list(series = I(as.character(series)), state = state)
+  series <- .check_values(series, "series", numeric = TRUE, call = call)
+  list(series = I(series), state = state)
 }

@@ -67,7 +67,9 @@ cell, and a row's key for the line, path or polygon that draws it.}
 aesthetic left \code{NULL} spans the whole panel): a length-2 numeric, \code{Date}
 or \code{POSIXct} \code{c(lo, hi)} on a continuous, date or date-time axis, or the
 levels to cover (a character vector or factor, any length) on a discrete
-one. Under \code{coord_flip()} \code{x} is still the \code{x} aesthetic, drawn
+one. Discrete levels are matched as text: give them as character (a
+numeric vector is read as a continuous range, so \code{c(4, 6)} on a factor
+axis of \code{cyl} does nothing; use \code{c("4", "6")}). Under \code{coord_flip()} \code{x} is still the \code{x} aesthetic, drawn
 vertically. Give at least one.}
 
 \item{panel}{The panel the ranges apply to, by its id as
