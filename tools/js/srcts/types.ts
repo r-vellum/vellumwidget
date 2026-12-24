@@ -36,6 +36,7 @@ export interface ElemMeta extends Partial<Bbox> {
   hover_group?: string;
   hover_color?: string; // per-element hover outline (Option 2; overrides the theme)
   selected_color?: string; // per-element selected outline (Option 2)
+  href?: string; // a link opened on click or Enter (vellumplot's `href =`)
   legend?: string[] | string; // series this mark belongs to ("<aes>:<value>")
   legend_for?: string; // a legend swatch: the series it highlights/selects
   filter_value?: number; // value on a continuous colour scale (for the colorbar filter)
@@ -251,6 +252,7 @@ export interface ColumnElements {
   hover_group?: (string | null)[] | string;
   hover_color?: (string | null)[] | string;
   selected_color?: (string | null)[] | string;
+  href?: (string | null)[] | string;
   legend_for?: (string | null)[] | string;
   legend?: (string[] | string | null)[] | string[] | string;
   filter_value?: (number | null)[] | number;

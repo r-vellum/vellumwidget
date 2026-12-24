@@ -67,6 +67,9 @@
     # Per-element grammar styling (Option 2), normalised to CSS colours.
     hover_color = meta_col("hover_color", .css_color),
     selected_color = meta_col("selected_color", .css_color),
+    # A link the runtime opens when the element is clicked; it checks the URL
+    # itself (http(s) or relative only).
+    href = meta_col("href"),
     # A legend swatch's series it drives.
     legend_for = meta_col("legend_for"),
     # Graph edge endpoints: the two node keys this edge joins, so the runtime can

@@ -50,7 +50,7 @@ import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
 import type { FeatureHooks, WidgetFns } from "./state";
 import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, minorTimeBreaks, niceTicks, parseInterval, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
-import { sanitizeTip } from "./tooltip";
+import { safeUrl, sanitizeTip } from "./tooltip";
 import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
 import type { Bbox, ViewBox, WidgetInstance } from "./types";
@@ -343,6 +343,7 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   fmtViewBox,
   unionBbox,
   sanitizeTip,
+  safeUrl,
   dispatchProxyCall,
   cssEscape,
   cssEscapePolyfill,

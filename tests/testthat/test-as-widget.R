@@ -449,6 +449,32 @@ test_that("hover_group is carried into the element table", {
   expect_equal(.decode_elements_r(w$x$elements)$hover_group, c("g", "g"))
 })
 
+test_that("a mark's href is carried into the element table as given", {
+  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
+    vellum::vl_draw(vellum::vl_points_grob(
+      c(0.3, 0.7),
+      0.5,
+      gp = vellum::vl_gpar(fill = "red"),
+      key = c("a", "b"),
+      meta = list(list(href = "https://example.org/a"), list())
+    ))
+  w <- as_widget(scene)
+  expect_equal(
+    .decode_elements_r(w$x$elements)$href,
+    c("https://example.org/a", NA)
+  )
+})
+
+test_that("a vellumplot href = column reaches the element table", {
+  skip_if_not_installed("vellumplot")
+  skip_if_not("href" %in% vellumplot:::.INTERACT_ARGS)
+  df <- data.frame(x = 1:2, y = 1:2, u = c("https://a.org", "/b"))
+  w <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = x, y = y, href = u) |>
+    as_widget()
+  expect_equal(.decode_elements_r(w$x$elements)$href, c("https://a.org", "/b"))
+})
+
 test_that("per-element grammar colours flow into the payload, normalised", {
   skip_if_not_installed("vellumplot")
   df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)

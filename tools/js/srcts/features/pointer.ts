@@ -4,6 +4,7 @@
 import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf } from "../dom";
 import { SVGNS } from "./constants";
 import { hasBbox } from "../geometry";
+import { openLink } from "../tooltip";
 import { polyBounds } from "../spatial";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import type { Bbox } from "../types";
@@ -493,6 +494,12 @@ export function pointerFeature(
     ws.dragging = "";
   }
 
+  // Open the mark's `href` (vellumplot's `href =`), if it has a safe one.
+  function openHref(k: string): void {
+    const m = ws.meta[k];
+    if (m && m.href != null) openLink(m.href);
+  }
+
   function onClick(ev: MouseEvent): void {
     if (ws.movedDuringDrag) {
       ws.movedDuringDrag = false;
@@ -550,6 +557,9 @@ export function pointerFeature(
     if (ws.provenance && ws.provenance.on === "click") {
       ws.fx.emitSource(target, k, { x: ev.clientX, y: ev.clientY });
     }
+    // A mark with an `href` opens it, once per click (not again on the
+    // second click of a double-click), after the click has gone to Shiny.
+    if (k != null && !(ev.detail && ev.detail >= 2)) openHref(k);
     // A legend swatch under the hide/mute policy toggles its series instead of
     // selecting it, once the double-click window has passed. The
     // second click of a double-click (detail >= 2) is left for onDblClick to
@@ -625,6 +635,8 @@ export function pointerFeature(
           const sk = keyThrough(k);
           if (ws.opts.select) ws.fx.toggleSelect(sk);
           ws.fx.announce(ws.fx.a11yLabel(sk) + (ws.selected[sk] ? ", selected" : ", not selected"));
+          // Enter follows a mark's link, as a click does; Space only selects.
+          if (ev.key === "Enter") openHref(sk);
         }
         ev.preventDefault();
         return;
