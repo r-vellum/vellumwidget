@@ -142,10 +142,10 @@ test_that("the range verbs refuse a missing or malformed range", {
   expect_error(vw_brush(p, x = character(0)), "one or more values")
   expect_error(vw_brush(p, x = c(1, 2), panel = 1), "panel")
   # the error names the verb the user called
-  err <- rlang::catch_cnd(vw_zoom_range(p, x = 1), "error")
-  expect_equal(rlang::call_name(err$call), "vw_zoom_range")
-  err <- rlang::catch_cnd(vw_legend_hide(p, NA), "error")
-  expect_equal(rlang::call_name(err$call), "vw_legend_hide")
+  err <- tryCatch(vw_zoom_range(p, x = 1), error = identity)
+  expect_identical(conditionCall(err)[[1]], quote(vw_zoom_range))
+  err <- tryCatch(vw_legend_hide(p, NA), error = identity)
+  expect_identical(conditionCall(err)[[1]], quote(vw_legend_hide))
 })
 
 test_that("vw_clear_brush() sends a bare clearBrush", {
