@@ -38,6 +38,40 @@ test_that("as_widget() works on a raw vellum scene (no vellumplot)", {
   expect_setequal(.decode_elements_r(w$x$elements)$key, c("x", "y"))
 })
 
+test_that("each widget of a scene in a missing font warns once, in either render mode", {
+  fam <- "VellumwidgetNoSuchFamily"
+  scene <- vellum::vl_scene(2, 2, dpi = 100) |>
+    vellum::vl_draw(vellum::vl_points_grob(
+      c(0.3, 0.7),
+      0.5,
+      gp = vellum::vl_gpar(fill = "red"),
+      key = c("x", "y")
+    )) |>
+    vellum::vl_draw(vellum::vl_text_grob(
+      "label",
+      gp = vellum::vl_gpar(fontfamily = fam)
+    ))
+  n_warnings <- function(expr) {
+    n <- 0L
+    withCallingHandlers(
+      expr,
+      warning = function(w) {
+        expect_match(conditionMessage(w), fam)
+        n <<- n + 1L
+        invokeRestart("muffleWarning")
+      }
+    )
+    n
+  }
+  # the scene is queried, then drawn as one SVG or as SVG and PNG layers
+  for (mode in c("svg", "svg", "raster")) {
+    expect_identical(
+      n_warnings(as_widget(scene, render = render_options(mode = mode))),
+      1L
+    )
+  }
+})
+
 test_that("a plot with no interactivity yields a static widget (no keyed elements)", {
   skip_if_not_installed("vellumplot")
   w <- vellumplot::vplot(mtcars) |>

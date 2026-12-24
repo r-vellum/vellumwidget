@@ -295,88 +295,95 @@ as_widget <- function(
       crosstalk = !is.null(crosstalk),
       select_mode = select_mode != "multiple"
     ))
-    return(.animation_widget(x, width, height, elementId, alt, a11y, render))
-  }
-  scene <- vellum::as_vellum_scene(x)
-  # Meta as columns: one vector per field, never a record per element.
-  model <- vellum::vl_scene_model(scene, meta = "columns")
-  ct_group <- .crosstalk_group(crosstalk)
-
-  # Above `raster_threshold` keyed elements a per-element SVG (one DOM node each)
-  # is too heavy to build, ship, and hover; the raster path draws the scene once as
-  # a single embedded image and drives all interaction from the element index
-  # (bboxes + keys) client-side instead. `mode` forces either path.
-  n_keyed <- if (is.null(model$elements) || !nrow(model$elements)) {
-    0L
-  } else {
-    sum(!is.na(model$elements$key))
-  }
-  use_raster <- switch(
-    render$mode,
-    raster = TRUE,
-    svg = FALSE,
-    auto = n_keyed > render$raster_threshold
-  )
-  marks <- NULL
-  dlist <- NULL
-  mark_colors <- NULL
-  # The compact wire encoding wants single-valued ragged columns (legend,
-  # cond, filt) flat.
-  elements <- .vellumwidget_elements(model, flat_ragged = TRUE)
-  above <- NULL
-  flagged <- NULL
-  if (use_raster) {
-    # Split render: the furniture (axes, gridlines, legend, text) stays real
-    # SVG, so axis zoom can re-tick it, and only the heavy keyed mark layer is
-    # a PNG, which the runtime places inside each panel's pan group.
-    # Restricting the mark layer to the data panels keeps the legend's keyed
-    # swatches in the furniture as real nodes.
-    panel_names <- .scene_panel_names(model)
-    # Paint-order split: what was drawn after the marks (a reference line or
-    # an annotation added after the points, the title) ships as its own SVG
-    # that the runtime stacks above the marks; the rest stays below them.
-    svg <- vellum::vl_scene_svg(
-      scene,
-      text = render$text,
-      layer = "unkeyed_below",
-      panels = panel_names
-    )
-    above <- .svg_drawn_or_null(vellum::vl_scene_svg(
-      scene,
-      text = render$text,
-      layer = "unkeyed_above",
-      panels = panel_names
+    return(vellum::vl_render_scope(
+      .animation_widget(x, width, height, elementId, alt, a11y, render)
     ))
-    dims <- .svg_dims(svg)
-    marks <- .raster_marks(scene, panel_names)
-    # The list's records index the element table's keys, so the
-    # payload carries each key once.
-    dlist <- .raster_display_list(
-      scene,
-      model,
-      panel_names,
-      render$max_marks,
-      keys = elements$key,
-      precision = render$precision
+  }
+  # Compiling the plot, querying its scene and rendering the SVG and PNG
+  # layers are one render: its warnings (a font that is not installed) show
+  # once per widget.
+  vellum::vl_render_scope({
+    scene <- vellum::as_vellum_scene(x)
+    # Meta as columns: one vector per field, never a record per element.
+    model <- vellum::vl_scene_model(scene, meta = "columns")
+    ct_group <- .crosstalk_group(crosstalk)
+
+    # Above `raster_threshold` keyed elements a per-element SVG (one DOM node each)
+    # is too heavy to build, ship, and hover; the raster path draws the scene once as
+    # a single embedded image and drives all interaction from the element index
+    # (bboxes + keys) client-side instead. `mode` forces either path.
+    n_keyed <- if (is.null(model$elements) || !nrow(model$elements)) {
+      0L
+    } else {
+      sum(!is.na(model$elements$key))
+    }
+    use_raster <- switch(
+      render$mode,
+      raster = TRUE,
+      svg = FALSE,
+      auto = n_keyed > render$raster_threshold
     )
-    # Above `max_marks` (no list), the dots the runtime zooms into still take
-    # each mark's own colour.
-    mark_colors <- if (is.null(dlist)) {
-      .fallback_mark_colors(
+    marks <- NULL
+    dlist <- NULL
+    mark_colors <- NULL
+    # The compact wire encoding wants single-valued ragged columns (legend,
+    # cond, filt) flat.
+    elements <- .vellumwidget_elements(model, flat_ragged = TRUE)
+    above <- NULL
+    flagged <- NULL
+    if (use_raster) {
+      # Split render: the furniture (axes, gridlines, legend, text) stays real
+      # SVG, so axis zoom can re-tick it, and only the heavy keyed mark layer is
+      # a PNG, which the runtime places inside each panel's pan group.
+      # Restricting the mark layer to the data panels keeps the legend's keyed
+      # swatches in the furniture as real nodes.
+      panel_names <- .scene_panel_names(model)
+      # Paint-order split: what was drawn after the marks (a reference line or
+      # an annotation added after the points, the title) ships as its own SVG
+      # that the runtime stacks above the marks; the rest stays below them.
+      svg <- vellum::vl_scene_svg(
+        scene,
+        text = render$text,
+        layer = "unkeyed_below",
+        panels = panel_names
+      )
+      above <- .svg_drawn_or_null(vellum::vl_scene_svg(
+        scene,
+        text = render$text,
+        layer = "unkeyed_above",
+        panels = panel_names
+      ))
+      dims <- .svg_dims(svg)
+      marks <- .raster_marks(scene, panel_names)
+      # The list's records index the element table's keys, so the
+      # payload carries each key once.
+      dlist <- .raster_display_list(
         scene,
         model,
         panel_names,
         render$max_marks,
-        keys = elements$key
+        keys = elements$key,
+        precision = render$precision
       )
+      # Above `max_marks` (no list), the dots the runtime zooms into still take
+      # each mark's own colour.
+      mark_colors <- if (is.null(dlist)) {
+        .fallback_mark_colors(
+          scene,
+          model,
+          panel_names,
+          render$max_marks,
+          keys = elements$key
+        )
+      }
+      # The mixed tier: the marks the display list flags, as one PNG per
+      # run in paint order, so the runtime draws the rest exactly around them.
+      flagged <- .raster_flagged(scene, panel_names, dlist, marks, render$text)
+    } else {
+      svg <- vellum::vl_scene_svg(scene, text = render$text)
+      dims <- .svg_dims(svg)
     }
-    # The mixed tier: the marks the display list flags, as one PNG per
-    # run in paint order, so the runtime draws the rest exactly around them.
-    flagged <- .raster_flagged(scene, panel_names, dlist, marks, render$text)
-  } else {
-    svg <- vellum::vl_scene_svg(scene, text = render$text)
-    dims <- .svg_dims(svg)
-  }
+  })
 
   interactions <- .vellumwidget_interactions(x)
   panels <- .vellumwidget_panels(model)
