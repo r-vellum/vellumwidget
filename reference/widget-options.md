@@ -119,7 +119,7 @@ render_options(
 - text:
 
   How text is written into the SVG, passed to
-  [`vellum::scene_svg()`](https://r-vellum.github.io/vellum/reference/scene_svg.html):
+  [`vellum::vl_scene_svg()`](https://r-vellum.github.io/vellum/reference/vl_scene_svg.html):
   `"native"` (default) emits selectable `<text>` referencing system
   fonts — smaller when the page has the font, post-processable, and
   better for accessibility and LLMs; `"outline"` emits glyph outlines

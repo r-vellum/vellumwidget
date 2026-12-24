@@ -7,7 +7,7 @@
   };
 </script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Spectral-0.5.0/font.css" rel="stylesheet"><link href="../deps/JetBrains_Mono-0.5.0/font.css" rel="stylesheet"><link href="../deps/Spectral_SC-0.5.0/font.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Turn a vellum scene (or vellumplot plot) into an interactive widget — as_widget"><meta name="description" content="as_widget() is the terminal verb of the interactivity pipeline: it compiles
 its input to a vellum scene, emits the SVG (with per-element data-keys) and
-the vellum::scene_model() element table, and bundles them with the vellumwidget
+the vellum::vl_scene_model() element table, and bundles them with the vellumwidget
 JavaScript runtime into a self-contained htmlwidgets::createWidget() widget.
 The result does hover tooltips, hover highlighting, and click selection
 entirely client-side — no Shiny, no server round-trip. Pan/zoom, brush, and
@@ -16,7 +16,7 @@ keyboard input: the arrows pan and +/-/0 zoom and reset, except that with
 accessibility on (the default) the arrows move between marks while one is
 focused — see the a11y argument."><meta property="og:description" content="as_widget() is the terminal verb of the interactivity pipeline: it compiles
 its input to a vellum scene, emits the SVG (with per-element data-keys) and
-the vellum::scene_model() element table, and bundles them with the vellumwidget
+the vellum::vl_scene_model() element table, and bundles them with the vellumwidget
 JavaScript runtime into a self-contained htmlwidgets::createWidget() widget.
 The result does hover tooltips, hover highlighting, and click selection
 entirely client-side — no Shiny, no server round-trip. Pan/zoom, brush, and
@@ -70,7 +70,7 @@ focused — see the a11y argument."><meta property="og:image" content="https://r
     <div class="ref-description section level2">
     <p><code>as_widget()</code> is the terminal verb of the interactivity pipeline: it compiles
 its input to a <code>vellum</code> scene, emits the SVG (with per-element <code>data-key</code>s) and
-the <code><a href="https://r-vellum.github.io/vellum/reference/scene_model.html" class="external-link">vellum::scene_model()</a></code> element table, and bundles them with the <code>vellumwidget</code>
+the <code><a href="https://r-vellum.github.io/vellum/reference/vl_scene_model.html" class="external-link">vellum::vl_scene_model()</a></code> element table, and bundles them with the <code>vellumwidget</code>
 JavaScript runtime into a self-contained <code><a href="https://rdrr.io/pkg/htmlwidgets/man/createWidget.html" class="external-link">htmlwidgets::createWidget()</a></code> widget.
 The result does hover tooltips, hover highlighting, and click selection
 entirely client-side — no Shiny, no server round-trip. Pan/zoom, brush, and
@@ -305,10 +305,10 @@ enacted here: hovering a node spotlights its neighbourhood (the node, its
 incident edges, and its adjacent nodes) and dims the rest, and hovering an edge
 spotlights its two endpoints. The adjacency is reconstructed from the endpoint
 identity each edge carries — no extra configuration.</p>
-<p>The scene metadata <code>vellumwidget</code> reads — the <code><a href="https://r-vellum.github.io/vellum/reference/scene_model.html" class="external-link">vellum::scene_model()</a></code> element
+<p>The scene metadata <code>vellumwidget</code> reads — the <code><a href="https://r-vellum.github.io/vellum/reference/vl_scene_model.html" class="external-link">vellum::vl_scene_model()</a></code> element
 table and the SVG <code>data-key</code> / <code>data-vellum-*</code> attributes — is specified in
 vellum's "The scene contract" vignette
-(<code><a href="https://r-vellum.github.io/vellum/articles/scene-contract.html" class="external-link">vignette("scene-contract", package = "vellum")</a></code>).</p>
+(<code>vignette("scene-contract", package = "vellum")</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

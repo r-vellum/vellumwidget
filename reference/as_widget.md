@@ -3,7 +3,7 @@
 `as_widget()` is the terminal verb of the interactivity pipeline: it
 compiles its input to a `vellum` scene, emits the SVG (with per-element
 `data-key`s) and the
-[`vellum::scene_model()`](https://r-vellum.github.io/vellum/reference/scene_model.html)
+[`vellum::vl_scene_model()`](https://r-vellum.github.io/vellum/reference/vl_scene_model.html)
 element table, and bundles them with the `vellumwidget` JavaScript
 runtime into a self-contained
 [`htmlwidgets::createWidget()`](https://rdrr.io/pkg/htmlwidgets/man/createWidget.html)
@@ -275,10 +275,10 @@ reconstructed from the endpoint identity each edge carries — no extra
 configuration.
 
 The scene metadata `vellumwidget` reads — the
-[`vellum::scene_model()`](https://r-vellum.github.io/vellum/reference/scene_model.html)
+[`vellum::vl_scene_model()`](https://r-vellum.github.io/vellum/reference/vl_scene_model.html)
 element table and the SVG `data-key` / `data-vellum-*` attributes — is
 specified in vellum's "The scene contract" vignette
-([`vignette("scene-contract", package = "vellum")`](https://r-vellum.github.io/vellum/articles/scene-contract.html)).
+(`vignette("scene-contract", package = "vellum")`).
 
 ## See also
 

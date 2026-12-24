@@ -7,9 +7,9 @@ tooltips + highlighting, click selection, rectangular brush-select,
 pan/zoom, and a toolbar**, with no Shiny and no server round-trip.
 
 It adds no drawing code of its own, and that is the point. `vellum`
-emits the SVG together with a `scene_model()` table giving every
+emits the SVG together with a `vl_scene_model()` table giving every
 element’s data key and its resolved device-pixel box, and
-`element_geometry()` giving the true vertices behind that box;
+`vl_element_geometry()` giving the true vertices behind that box;
 `vellumplot` declares which marks are interactive; and `vellumwidget` is
 a thin client over those two. So the widget shows *the same scene* as
 your static figure — same layout, same text metrics, same geometry —
@@ -295,9 +295,9 @@ vellumwidget ──depends──▶ vellum ◀──depends── vellumplot
 ```
 
 `vellumwidget` reads a built scene through seven read-only `vellum`
-entry points — `as_vellum_scene()`, `scene_model()`,
-`element_geometry()`, `scene_svg()`, `scene_png()`,
-`scene_display_list()` and `vl_convert()` — and never calls back into
+entry points — `as_vellum_scene()`, `vl_scene_model()`,
+`vl_element_geometry()`, `vl_scene_svg()`, `vl_scene_png()`,
+`vl_scene_display_list()` and `vl_convert()` — and never calls back into
 the engine after the build, so every gesture is answered locally. That
 contract is all it needs, so it wraps *any* vellum scene, whoever
 produced it. `vellumplot` is a Suggests (for the examples/tests).
