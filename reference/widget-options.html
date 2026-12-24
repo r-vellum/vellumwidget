@@ -92,9 +92,10 @@ tooltip waits. A short delay (e.g. <code>250</code>) calms a dense scatter.</p><
 
 <dt id="arg-sticky">sticky<a class="anchor" aria-label="anchor" href="#arg-sticky"></a></dt>
 <dd><p>When <code>TRUE</code>, the tooltip accepts pointer events and lingers
-briefly when you leave the mark, so you can move into it — for tooltips
-that contain links or buttons (build the HTML via <code>tooltip =</code> in the plot).
-Default <code>FALSE</code>.</p></dd>
+briefly when you leave the mark, so you can move into it and click a link
+in it (build the HTML via <code>tooltip =</code> in the plot). A tooltip link is
+<code>&lt;a href="..."&gt;</code> with an <code>http://</code>, <code>https://</code> or relative URL and no other
+attribute; it opens in a new tab. Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-style">style<a class="anchor" aria-label="anchor" href="#arg-style"></a></dt>

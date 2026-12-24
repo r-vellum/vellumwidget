@@ -57,9 +57,9 @@ vplot(df) |>
 
 Tooltip text is rendered as **safe HTML**: build a multi-line, formatted
 string in `tooltip =` (here with `glue`) using `<b>` and `<br>`. Data
-values are escaped, and only inert tags (`<b>`, `<i>`, `<br>`, `<span>`)
-are honoured, so there is no injection risk. Style the box with
-`tooltip_options(style =)`.
+values are escaped, and only inert tags (`<b>`, `<i>`, `<em>`,
+`<strong>`, `<br>`, `<span>`) and links are honoured, so there is no
+injection risk. Style the box with `tooltip_options(style =)`.
 
 ``` r
 
@@ -77,9 +77,47 @@ Tune its behaviour in the same
 [`tooltip_options()`](https://r-vellum.github.io/vellumwidget/reference/widget-options.md)
 call: `delay` waits a beat before showing (calmer on a dense scatter),
 `follow = FALSE` anchors it above the mark instead of tracking the
-cursor, and `sticky = TRUE` lets you move into the tooltip — useful when
-the HTML holds a link or button. The box auto-flips below the cursor
-near the top edge and stays within the widget.
+cursor, and `sticky = TRUE` lets you move into the tooltip, so you can
+click a link in it. The box auto-flips below the cursor near the top
+edge and stays within the widget.
+
+### Links: in tooltips and on marks
+
+A tooltip may hold a link, `<a href="...">`, with the `href` as its only
+attribute. Its URL must be `http://`, `https://` or relative; any other
+scheme (`javascript:`, `data:`, …) leaves the tag shown as text. A link
+always opens in a new tab, without giving the new page a handle on yours
+(`rel="noopener noreferrer"`). Buttons and other tags stay text. Make
+the tooltip sticky so the pointer can reach the link:
+
+``` r
+
+df$wiki <- paste0(
+  "<b>", df$model, "</b><br>",
+  "<a href=\"https://en.wikipedia.org/wiki/Special:Search?search=",
+  utils::URLencode(df$model, reserved = TRUE), "\">Look it up</a>"
+)
+vplot(df) |>
+  mark_point(x = wt, y = mpg, tooltip = wiki, data_id = model) |>
+  as_widget(tooltip = tooltip_options(sticky = TRUE))
+```
+
+To make the mark itself a link, map `href =` in the plot (a column, or
+one URL for every mark). Clicking the mark, or pressing Enter while it
+has keyboard focus, opens the URL in a new tab under the same rules, and
+the mark shows a pointer cursor. The click still selects the mark and
+still reaches Shiny as `input$<id>_click`.
+
+``` r
+
+df$url <- paste0(
+  "https://en.wikipedia.org/wiki/Special:Search?search=",
+  utils::URLencode(df$model, reserved = TRUE)
+)
+vplot(df) |>
+  mark_point(x = wt, y = mpg, tooltip = model, data_id = model, href = url) |>
+  as_widget()
+```
 
 ### Shared tooltips and a crosshair
 

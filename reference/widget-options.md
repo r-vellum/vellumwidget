@@ -43,9 +43,10 @@ render_options(
 - sticky:
 
   When `TRUE`, the tooltip accepts pointer events and lingers briefly
-  when you leave the mark, so you can move into it — for tooltips that
-  contain links or buttons (build the HTML via `tooltip =` in the plot).
-  Default `FALSE`.
+  when you leave the mark, so you can move into it and click a link in
+  it (build the HTML via `tooltip =` in the plot). A tooltip link is
+  `<a href="...">` with an `http://`, `https://` or relative URL and no
+  other attribute; it opens in a new tab. Default `FALSE`.
 
 - style:
 
