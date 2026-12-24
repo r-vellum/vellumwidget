@@ -277,8 +277,8 @@ configuration.
 The scene metadata `vellumwidget` reads — the
 [`vellum::vl_scene_model()`](https://r-vellum.github.io/vellum/reference/vl_scene_model.html)
 element table and the SVG `data-key` / `data-vellum-*` attributes — is
-specified in vellum's "The scene contract" vignette
-(`vignette("scene-contract", package = "vellum")`).
+specified in vellum's [scene contract
+article](https://r-vellum.github.io/vellum/articles/scene-contract.html).
 
 ## See also
 
