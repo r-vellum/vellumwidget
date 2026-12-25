@@ -608,6 +608,54 @@ test_that("text = 'native' (default) emits selectable <text>; 'outline' emits gl
   expect_no_match(svg_outline, "<text")
 })
 
+test_that("render_options(id_prefix) names the ids of the widget's SVG", {
+  scene <- vellum::vl_scene(3, 2, dpi = 96) |>
+    vellum::vl_draw(vellum::vl_rect_grob(gp = vellum::vl_gpar(fill = "red"))) |>
+    vellum::vl_describe(title = "A red field")
+  ids <- function(svg) {
+    regmatches(svg, gregexpr('id="[^"]+"', svg))[[1]]
+  }
+  # the same scene twice: the same ids, as derived from its content
+  expect_identical(ids(as_widget(scene)$x$svg), ids(as_widget(scene)$x$svg))
+  one <- as_widget(scene, render = render_options(id_prefix = "chunk-1"))$x$svg
+  two <- as_widget(scene, render = render_options(id_prefix = "chunk-2"))$x$svg
+  expect_match(one, 'aria-labelledby="chunk-1-t"', fixed = TRUE)
+  expect_true(all(startsWith(ids(one), 'id="chunk-1-')))
+  expect_length(intersect(ids(one), ids(two)), 0L)
+  # a scene that sets its own prefix keeps it
+  own <- vellum::vl_describe(scene, id_prefix = "mine")
+  expect_match(
+    as_widget(own, render = render_options(id_prefix = "chunk-1"))$x$svg,
+    'aria-labelledby="mine-t"',
+    fixed = TRUE
+  )
+})
+
+test_that("raster mode's two SVG layers take apart ids under render_options(id_prefix)", {
+  skip_if_not_installed("vellumplot")
+  p <- vellumplot::vplot(mtcars) |>
+    vellumplot::mark_point(x = wt, y = mpg, data_id = rownames(mtcars)) |>
+    vellumplot::mark_rule(yintercept = 20) |>
+    vellumplot::labs(title = "Cars")
+  w <- as_widget(p, render = render_options(mode = "raster", id_prefix = "fig"))
+  # (the title, description and clip ids; a mark's own `id` is its element
+  # id, which no prefix names)
+  ids <- function(svg) {
+    grep(
+      '^id="layer-',
+      regmatches(svg, gregexpr('id="[^"]+"', svg))[[1]],
+      value = TRUE,
+      invert = TRUE
+    )
+  }
+  below <- ids(w$x$svg)
+  above <- ids(w$x$above)
+  expect_true(length(below) > 0L)
+  expect_true(all(startsWith(below, 'id="fig-')))
+  expect_true(all(startsWith(above, 'id="fig-a-')))
+  expect_length(intersect(below, above), 0L)
+})
+
 # Keyed statistical marks (error bars / boxplots) become interactive: each mark's
 # several SVG elements share one data-key, so the widget hovers/selects them as a
 # unit. Gated on the installed vellumplot actually keying error bars, so this

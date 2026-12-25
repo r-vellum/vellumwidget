@@ -25,6 +25,11 @@ test_that("option helpers return classed objects with the defaults", {
   expect_error(render_options(max_zoom = 20000), "at most 10000")
   expect_error(render_options(max_zoom = Inf), "finite")
   expect_error(render_options(max_zoom = NA), "max_zoom")
+  expect_null(r$id_prefix)
+  expect_identical(render_options(id_prefix = "fig-1")$id_prefix, "fig-1")
+  expect_error(render_options(id_prefix = "1fig"), "must start with a letter")
+  expect_error(render_options(id_prefix = "a b"), "id_prefix")
+  expect_error(render_options(id_prefix = c("a", "b")), "single string")
 })
 
 test_that("option helpers print", {
