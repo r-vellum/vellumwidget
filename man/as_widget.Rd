@@ -76,7 +76,8 @@ when \code{"y"}, and a full cross through the mark when \code{"closest"}. Colour
 \code{--vellumwidget-crosshair-stroke} CSS variable (a muted grey by default).}
 
 \item{legend_click}{What clicking a key of a discrete or binned legend
-(colour, fill, shape, size, alpha, line width or line type) does.
+(colour, fill, shape, size, alpha, line width, line type or pattern)
+does.
 \code{"select"} (default) selects the swatch's whole series (the established
 behaviour).
 \code{"hide"} makes the legend a visibility toggle — a single click hides/shows

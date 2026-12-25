@@ -197,6 +197,7 @@ test_that("a real double-click on a swatch isolates its series without hiding it
 
 test_that("a click on a binned size legend key hides the marks in its bin", {
   skip_browser()
+  skip_if_not(vellumplot_keys_size_legends(), "vellumplot keys no size legends")
   d <- data.frame(x = 1:30, y = 1:30, v = 1:30, id = 1:30)
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = x, y = y, size = v, data_id = id) |>

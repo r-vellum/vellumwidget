@@ -550,7 +550,7 @@ test_that("discrete legend swatches + series membership flow into the payload", 
 })
 
 test_that("size, alpha and binned size legends key their series in the payload", {
-  skip_if_not_installed("vellumplot")
+  skip_if_not(vellumplot_keys_size_legends(), "vellumplot keys no size legends")
   df <- data.frame(
     wt = mtcars$wt,
     mpg = mtcars$mpg,

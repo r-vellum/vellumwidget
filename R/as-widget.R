@@ -70,7 +70,8 @@
 #'   when `"y"`, and a full cross through the mark when `"closest"`. Colour is the
 #'   `--vellumwidget-crosshair-stroke` CSS variable (a muted grey by default).
 #' @param legend_click What clicking a key of a discrete or binned legend
-#'   (colour, fill, shape, size, alpha, line width or line type) does.
+#'   (colour, fill, shape, size, alpha, line width, line type or pattern)
+#'   does.
 #'   `"select"` (default) selects the swatch's whole series (the established
 #'   behaviour).
 #'   `"hide"` makes the legend a visibility toggle — a single click hides/shows

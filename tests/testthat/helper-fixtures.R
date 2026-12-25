@@ -30,3 +30,22 @@ bare_point_scene <- function() {
   vellum::vl_scene(2, 2, dpi = 100) |>
     vellum::vl_draw(vellum::vl_points_grob(0.5, 0.5, key = "a"))
 }
+
+# Does the installed vellumplot key size legends (`legend_for = "size:<v>"`)?
+# Older vellumplot keys only colour, fill and shape legends.
+vellumplot_keys_size_legends <- function() {
+  if (!requireNamespace("vellumplot", quietly = TRUE)) {
+    return(FALSE)
+  }
+  d <- data.frame(x = 1:2, y = 1:2, g = c("a", "b"), id = 1:2)
+  scene <- suppressWarnings(vellum::as_vellum_scene(
+    vellumplot::vplot(d) |>
+      vellumplot::mark_point(x = x, y = y, size = g, data_id = id)
+  ))
+  meta <- vellum::vl_scene_model(scene)$elements$meta
+  any(vapply(
+    meta,
+    function(m) identical(substr(m[["legend_for"]] %||% "", 1, 5), "size:"),
+    logical(1)
+  ))
+}
