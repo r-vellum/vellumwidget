@@ -187,6 +187,16 @@ navigator_options <- function(height = 56) {
 #'   accessibility and LLMs; `"outline"` emits glyph outlines that are
 #'   pixel-faithful and font-independent but not selectable. Applies to the
 #'   SVG, including raster mode's SVG furniture.
+#' @param id_prefix A prefix for the ids in the widget's SVG (the `<title>`
+#'   and `<desc>` ids its `aria-labelledby` names, its clip paths, gradients
+#'   and masks), as [vellum::vl_describe()]'s `id_prefix`, or `NULL`
+#'   (default) to derive them from the SVG's content. Two copies of one plot
+#'   on a page then have the same ids, so a page that shows a plot more than
+#'   once gives each copy its own prefix (vellumplot does so when it knits a
+#'   plot as a widget). A scene that sets its own prefix keeps it. It must
+#'   start with a letter or `_` and contain only letters, digits, `_` and
+#'   `-`. Raster mode's layer above the marks takes the prefix with `-a`
+#'   added. Ignored for an animation.
 #' @param autoplay,loop For an animation (from `vellumplot::animate()`):
 #'   whether it starts playing as soon as it is shown (default `TRUE`; `FALSE`
 #'   starts paused on the first frame, for the reader to press play), and
@@ -205,7 +215,8 @@ render_options <- function(
   precision = c("compact", "f32"),
   max_zoom = 100,
   autoplay = TRUE,
-  loop = TRUE
+  loop = TRUE,
+  id_prefix = NULL
 ) {
   structure(
     list(
@@ -222,7 +233,8 @@ render_options <- function(
       precision = .check_choice(precision, c("compact", "f32"), "precision"),
       max_zoom = .check_max_zoom(max_zoom),
       autoplay = .check_bool(autoplay, "autoplay"),
-      loop = .check_bool(loop, "loop")
+      loop = .check_bool(loop, "loop"),
+      id_prefix = .check_id_prefix(id_prefix)
     ),
     class = "vellumwidget_render_options"
   )

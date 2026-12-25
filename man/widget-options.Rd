@@ -24,7 +24,8 @@ render_options(
   precision = c("compact", "f32"),
   max_zoom = 100,
   autoplay = TRUE,
-  loop = TRUE
+  loop = TRUE,
+  id_prefix = NULL
 )
 }
 \arguments{
@@ -155,6 +156,17 @@ whether it loops (default \code{TRUE}; \code{FALSE} plays once and stops on the 
 frame, and pressing play there starts it over). A reader whose system asks
 for reduced motion always gets it paused. They need JavaScript: the
 animated SVG on its own always plays and loops. Ignored for a static plot.}
+
+\item{id_prefix}{A prefix for the ids in the widget's SVG (the \verb{<title>}
+and \verb{<desc>} ids its \code{aria-labelledby} names, its clip paths, gradients
+and masks), as \code{\link[vellum:vl_describe]{vellum::vl_describe()}}'s \code{id_prefix}, or \code{NULL}
+(default) to derive them from the SVG's content. Two copies of one plot
+on a page then have the same ids, so a page that shows a plot more than
+once gives each copy its own prefix (vellumplot does so when it knits a
+plot as a widget). A scene that sets its own prefix keeps it. It must
+start with a letter or \verb{_} and contain only letters, digits, \verb{_} and
+\code{-}. Raster mode's layer above the marks takes the prefix with \code{-a}
+added. Ignored for an animation.}
 }
 \value{
 An object of class \code{vellumwidget_tooltip_options},

@@ -152,3 +152,21 @@
   }
   as.character(x)
 }
+
+# An SVG id prefix (`render_options(id_prefix =)`), or NULL: it starts every
+# id in the SVG and is listed space-separated in `aria-labelledby`, so it is
+# a letter or `_` followed by letters, digits, `_` and `-`, as
+# `vellum::vl_describe()` takes it.
+.check_id_prefix <- function(x, call = parent.frame()) {
+  x <- .check_string(x, "id_prefix", allow_null = TRUE, call = call)
+  if (!is.null(x) && !grepl("^[A-Za-z_][A-Za-z0-9_-]*$", x)) {
+    cli::cli_abort(
+      c(
+        "{.arg id_prefix} must start with a letter or {.code _} and contain only letters, digits, {.code _} and {.code -}.",
+        x = "Got {.val {x}}."
+      ),
+      call = call
+    )
+  }
+  x
+}

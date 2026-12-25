@@ -325,7 +325,8 @@ as_widget <- function(
   # layers are one render: its warnings (a font that is not installed) show
   # once per widget.
   vellum::vl_render_scope({
-    scene <- vellum::as_vellum_scene(x)
+    scene0 <- vellum::as_vellum_scene(x)
+    scene <- .with_id_prefix(scene0, render$id_prefix)
     # Meta as columns: one vector per field, never a record per element.
     model <- vellum::vl_scene_model(scene, meta = "columns")
     ct_group <- .crosstalk_group(crosstalk)
@@ -369,8 +370,9 @@ as_widget <- function(
         layer = "unkeyed_below",
         panels = panel_names
       )
+      # (its ids apart from the layer below's, as both sit in one page)
       above <- .svg_drawn_or_null(vellum::vl_scene_svg(
-        scene,
+        .with_id_prefix(scene0, render$id_prefix, "-a"),
         text = render$text,
         layer = "unkeyed_above",
         panels = panel_names
@@ -516,6 +518,16 @@ as_widget <- function(
       padding = 0
     )
   )
+}
+
+# `scene` with the SVG id prefix `prefix` (`render_options(id_prefix =)`),
+# `suffix` added, unless the scene sets its own (`vellum::vl_describe()`):
+# NULL keeps the ids derived from the SVG's content.
+.with_id_prefix <- function(scene, prefix, suffix = "") {
+  if (is.null(prefix) || !is.null(scene@a11y_prefix)) {
+    return(scene)
+  }
+  vellum::vl_describe(scene, id_prefix = paste0(prefix, suffix))
 }
 
 # Is `x` a vellumplot keyframe animation? Detected by its S7 class name so no
