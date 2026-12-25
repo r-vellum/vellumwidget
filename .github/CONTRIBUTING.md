@@ -30,11 +30,14 @@ vellum-ref: my-feature-branch
 
 `vellumplot-ref:` works the same way for vellumplot. The value is a branch,
 tag or full commit SHA on `r-vellum/vellum` (`r-vellum/vellumplot`). The
-R-CMD-check workflow reads the description when it runs, builds the
-dependencies from `main` on GitHub (a ref line turns the binaries off), then
-builds and installs that ref over them, in the CI job only: nothing is
-committed, so there is nothing to undo when the PR merges. The job log shows
-a notice naming the ref and commit it built against.
+R-CMD-check and browser-tests workflows read the description when they run
+and, before installing any dependency, point the job's copy of `DESCRIPTION`
+at that ref (`Remotes: r-vellum/vellum@my-feature-branch`). pak then builds
+the package from the ref together with the other dependencies, which come
+from `main` on GitHub (a ref line turns the binaries off), so a PR that
+raises the version floor in `DESCRIPTION` installs too. This happens in the
+CI job only: nothing is committed, so there is nothing to undo when the PR
+merges. The job log shows a notice naming the ref it built against.
 
 - Editing the description does not start a new run: re-run the R-CMD-check
   job (it reads the description afresh).

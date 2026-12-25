@@ -42,20 +42,19 @@ jobs:
           r-version: release
           use-public-rspm: true
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::pkgload
-          needs: check
-
       # A PR that needs an unmerged vellum or vellumplot branch says so
       # with a line `vellum-ref: <branch, tag or full sha>` (or
-      # `vellumplot-ref:`) in its description. The dependencies above come from
-      # main as always (rewriting `Remotes:` instead makes pak refuse the plan:
-      # vellumplot's own `Remotes:` names vellum's main); this step then
-      # installs that ref over them. The description is read live, so editing
-      # it and re-running the job picks the change up. Without the line, on
-      # pushes and manual runs, or when the ref no longer exists (the branch was
-      # merged and deleted), nothing changes. See .github/CONTRIBUTING.md.
+      # `vellumplot-ref:`) in its description. This step points the job's
+      # copy of DESCRIPTION at that ref (`Remotes: r-vellum/<pkg>@<ref>`)
+      # before any dependency is installed, so pak resolves and builds the
+      # package from the ref together with everything else; a direct
+      # `Remotes:` entry wins over the one in vellumplot's own DESCRIPTION. A
+      # PR that raises a version floor in DESCRIPTION thus installs against
+      # the unmerged branch instead of failing on main's older version. The
+      # description is read live, so editing it and re-running the job picks
+      # the change up. Without the line, on pushes and manual runs, or when the ref
+      # no longer exists (the branch was merged and deleted), DESCRIPTION is
+      # left as it is. See .github/CONTRIBUTING.md.
       # (The same step as in R-CMD-check.yaml.)
       - name: Dependency refs from the PR description
         if: github.event_name == 'pull_request'
@@ -72,19 +71,33 @@ jobs:
               exit 1
             fi
             url="https://github.com/r-vellum/$pkg"
-            dir="$RUNNER_TEMP/override-$pkg"
             if printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
-              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" && git -C "$dir" checkout -q FETCH_HEAD || {
+              dir="$RUNNER_TEMP/ref-$pkg"
+              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" || {
                 echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg: building against its main"; continue; }
-            elif git ls-remote --exit-code "$url" "$ref" > /dev/null; then
-              git clone -q --depth 1 --branch "$ref" "$url" "$dir"
-            else
+            elif ! git ls-remote --exit-code "$url" "$ref" > /dev/null; then
               echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg (merged and deleted?): building against its main"
               continue
             fi
-            R CMD INSTALL "$dir"
-            echo "::notice::Built against r-vellum/$pkg@$ref ($(git -C "$dir" rev-parse --short HEAD), from the PR description)"
+            Rscript - "$pkg" "$ref" <<'EOF'
+          args <- commandArgs(TRUE)
+          fields <- colnames(read.dcf("DESCRIPTION"))
+          d <- read.dcf("DESCRIPTION", keep.white = fields)
+          remotes <- if ("Remotes" %in% fields) trimws(strsplit(d[, "Remotes"], ",")[[1]]) else character()
+          remotes <- remotes[nzchar(remotes)]
+          ours <- grepl(paste0("^r-vellum/", args[1], "(@.*)?$"), remotes)
+          remotes <- c(remotes[!ours], paste0("r-vellum/", args[1], "@", args[2]))
+          if (!"Remotes" %in% fields) d <- cbind(d, Remotes = "")
+          d[, "Remotes"] <- paste0("\n    ", paste(remotes, collapse = ",\n    "))
+          write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
+          EOF
+            echo "::notice::Building against r-vellum/$pkg@$ref (from the PR description)"
           done
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload
+          needs: check
 
       # The checks drive the runtime through its test seams, which only the
       # test bundle has (the shipped one is minified without them):
