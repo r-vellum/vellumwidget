@@ -208,6 +208,25 @@ The scene metadata \code{vellumwidget} reads --- the \code{\link[vellum:vl_scene
 table and the SVG \code{data-key} / \verb{data-vellum-*} attributes --- is specified in
 vellum's \href{https://r-vellum.github.io/vellum/articles/scene-contract.html}{scene contract article}.
 }
+\section{Saving and knitting}{
+
+The widget is an htmlwidget, so \code{\link[htmlwidgets:saveWidget]{htmlwidgets::saveWidget()}} writes it to an
+HTML page that runs in any browser with no R behind it:
+\code{htmlwidgets::saveWidget(as_widget(p), "plot.html")}. With
+\code{selfcontained = TRUE} (its default) the JavaScript is inlined into that
+one file, which needs pandoc (RStudio and Quarto ship it); with
+\code{selfcontained = FALSE} it goes into a \verb{_files} folder that must travel
+with the page. \code{vellumplot::render_plot(p, "plot.html")} does the same from
+a plot, as one of the formats it picks by extension.
+
+In an HTML knitr or Quarto document, printing an \code{as_widget()} result
+embeds the widget. vellumplot also knits a plot that declares
+interactivity (a \code{tooltip} or \code{data_id}, a selection, a filter or a
+\code{condition()}) as this widget on its own, and a plot that declares none as
+an inline SVG; \code{options(vellumplot.knit_widget = FALSE)} keeps every plot
+an inline SVG.
+}
+
 \examples{
 \dontrun{
 library(vellumplot)
