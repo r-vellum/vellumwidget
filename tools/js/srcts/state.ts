@@ -137,6 +137,7 @@ export interface RenderState {
   // overriding the widget's legend_click policy for that series.
   legendMode: Record<string, "hide" | "mute">;
   legendReported: string | null; // the last `_legend` value sent (JSON), to send only changes
+  legendReportQueued: boolean; // a server-set state waits for the Shiny cycle to end before it is reported
   // A swatch's single click waits out the double-click window before
   // toggling, so a double-click isolates without first hiding the series.
   legendClickTimer: ReturnType<typeof setTimeout> | null; // the pending single-click toggle
@@ -319,7 +320,7 @@ export interface WidgetFns {
   applyAspect: () => void;
   applyFilter: (showKeys: string[] | null, byKey?: boolean) => void;
   applyIntervalBrush: (rect: Bbox, base?: Bbox | null) => { keys: string[]; band: Bbox; fields: Record<string, unknown>; cleared?: boolean } | null;
-  applyLegend: () => void;
+  applyLegend: (fromServer?: boolean) => void;
   applyScaleBinds: () => void;
   boundT: (a: AzPanel, t: PanTransform) => PanTransform;
   viewFor: (a: AzPanel) => ViewBox | null;
@@ -516,6 +517,7 @@ export function createRenderState(opts: Options): RenderState {
     legendOff: {},
     legendMode: {},
     legendReported: null,
+    legendReportQueued: false,
     legendClickTimer: null,
     legendClickSeries: null,
     legendBeforeClick: null,
