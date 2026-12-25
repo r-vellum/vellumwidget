@@ -120,7 +120,12 @@ The legend verbs work under every `legend_click` policy of
 a hidden series' marks are removed, a muted one's faded, and its swatch
 is dimmed. A user's click on the swatch then toggles it under the
 widget's policy. `input$<id>_legend` reports the state per legend (see
-[vellumwidget-shiny](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-shiny.md)).
+[vellumwidget-shiny](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-shiny.md))
+once the observer's reactive cycle is done, so legend verbs chained in
+one observer (`vw_legend_show() |> vw_legend_hide("6")`) report the
+state the last of them leaves, once. Should the page never hear that the
+cycle ended, the report goes out at the start of the next cycle, or
+after 10 seconds at the latest.
 
 `vw_color_range()` needs the interactive colourbar of an SVG-mode widget
 with a continuous colour legend; it updates `input$<id>_colorfilter`.

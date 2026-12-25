@@ -100,7 +100,7 @@ the output's first render) waits for that render and applies after it.
   [`vw_legend_show()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
 
   Hide, mute or show legend series; `input$<id>_legend` reports the
-  result.
+  result once the Shiny cycle that sent them ends.
 
 - [`vw_color_range()`](https://r-vellum.github.io/vellumwidget/reference/vellumwidget-proxy-verbs.md):
 

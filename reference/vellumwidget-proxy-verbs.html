@@ -166,7 +166,10 @@ keeps its full extent), within <code>render_options(max_zoom =)</code>.</p>
 a hidden series' marks are removed, a muted one's faded, and its swatch is
 dimmed. A user's click on the swatch then toggles it under the widget's
 policy. <code>input$&lt;id&gt;_legend</code> reports the state per legend (see
-<a href="vellumwidget-shiny.html">vellumwidget-shiny</a>).</p>
+<a href="vellumwidget-shiny.html">vellumwidget-shiny</a>) once the observer's reactive cycle is done, so
+legend verbs chained in one observer (<code>vw_legend_show() |&gt; vw_legend_hide("6")</code>) report the state the last of them leaves, once.
+Should the page never hear that the cycle ended, the report goes out at
+the start of the next cycle, or after 10 seconds at the latest.</p>
 <p><code>vw_color_range()</code> needs the interactive colourbar of an SVG-mode widget
 with a continuous colour legend; it updates <code>input$&lt;id&gt;_colorfilter</code>. The
 animation verbs act on an animated widget (<code><a href="https://r-vellum.github.io/vellumplot/reference/animate.html" class="external-link">vellumplot::animate()</a></code>) and do
