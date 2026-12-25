@@ -467,7 +467,6 @@ test_that("a mark's href is carried into the element table as given", {
 
 test_that("a vellumplot href = column reaches the element table", {
   skip_if_not_installed("vellumplot")
-  skip_if_not("href" %in% vellumplot:::.INTERACT_ARGS)
   df <- data.frame(x = 1:2, y = 1:2, u = c("https://a.org", "/b"))
   w <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = x, y = y, href = u) |>
