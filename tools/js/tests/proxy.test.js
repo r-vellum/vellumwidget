@@ -1,7 +1,7 @@
 // Server -> client calls through vellumwidget_proxy()
 // (srcts/features/proxy.ts).
 "use strict";
-const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, svg2paths, finish } = require("./harness");
+const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, svg2paths, slowChecks, finish } = require("./harness");
 
 // ===================== server -> client proxy (vellumwidget_proxy) =====================
 // The instance exposes `_call(method, args)`, the seam vellumwidget_proxy() drives via
@@ -272,7 +272,39 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, 
   handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { state: "shown" } });
   ok(legendSent.length === 2 && legendSent[1] === '{"color":{"hidden":[],"muted":[]}}',
     "proxy legend: a call outside a Shiny cycle reports at once");
-  eL.remove();
+  // a cycle whose "idle" never arrives: the next cycle's "busy" sends the
+  // held report, and later server-set states still report
+  busy();
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { series: ["t"], state: "hidden" } });
+  ok(legendSent.length === 2, "proxy legend: a lost idle holds the report");
+  busy();
+  ok(legendSent.length === 3 && legendSent[2] === '{"color":{"hidden":["t"],"muted":[]}}',
+    "proxy legend: the next Shiny cycle sends a report whose idle was lost");
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { state: "shown" } });
+  idle();
+  ok(legendSent.length === 4, "proxy legend: after a lost idle, later server-set states still report");
+  // with neither idle nor busy arriving, the held report goes out after a timeout
+  T.setIdleFallbackMs(50);
+  busy();
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { series: ["s"], state: "muted" } });
+  ok(legendSent.length === 4, "proxy legend: a report held for idle waits");
+  // (this block tears its Shiny stand-in down before the timeout fires, so
+  // the check puts one back first)
+  const capture = window.Shiny.setInputValue;
+  setTimeout(() => {
+    window.Shiny = { setInputValue: capture };
+    HTMLWidgets.shinyMode = true;
+  }, 10);
+  slowChecks.push(new Promise((resolve) => setTimeout(() => {
+    ok(legendSent.length === 5 && legendSent[4] === '{"color":{"hidden":[],"muted":["s"]}}',
+      "proxy legend: a report whose idle never comes goes out after the fallback timeout");
+    document.documentElement.classList.remove("shiny-busy");
+    T.setIdleFallbackMs(10000);
+    delete window.Shiny;
+    HTMLWidgets.shinyMode = false;
+    eL.remove();
+    resolve();
+  }, 300)));
 
   // a second widget rendering under Shiny does not register the handler again
   let registered = 0;

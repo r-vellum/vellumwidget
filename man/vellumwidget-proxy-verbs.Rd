@@ -114,6 +114,8 @@ dimmed. A user's click on the swatch then toggles it under the widget's
 policy. \verb{input$<id>_legend} reports the state per legend (see
 \link{vellumwidget-shiny}) once the observer's reactive cycle is done, so
 legend verbs chained in one observer (\code{vw_legend_show() |> vw_legend_hide("6")}) report the state the last of them leaves, once.
+Should the page never hear that the cycle ended, the report goes out at
+the start of the next cycle, or after 10 seconds at the latest.
 
 \code{\link[=vw_color_range]{vw_color_range()}} needs the interactive colourbar of an SVG-mode widget
 with a continuous colour legend; it updates \verb{input$<id>_colorfilter}. The
