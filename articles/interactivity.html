@@ -189,8 +189,9 @@ reach the link:</p>
 Enter while it has keyboard focus, opens the URL in a new tab under the
 same rules, and the mark shows a pointer cursor. The click still selects
 the mark and still reaches Shiny as <code>input$&lt;id&gt;_click</code>.
-A click (or Enter) with Shift, Ctrl or Cmd held only selects: it never
-follows the link.</p>
+A click (or Enter) with Shift, Ctrl or Cmd held never follows the link;
+it selects the mark (unless selection is off) and still reaches
+Shiny.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">df</span><span class="op">$</span><span class="va">url</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span></span>
 <span>  <span class="st">"https://en.wikipedia.org/wiki/Special:Search?search="</span>,</span>
@@ -274,16 +275,25 @@ addressable). Declare <code>data_id</code>/<code>tooltip</code> on
 <div class="section level2">
 <h2 id="interactive-legends">Interactive legends<a class="anchor" aria-label="anchor" href="#interactive-legends"></a>
 </h2>
-<p>A discrete <code>color</code> or <code>shape</code> scale draws an
-interactive legend automatically: hover a swatch to highlight its
-series, click to select it. Set <code>legend_click = "hide"</code> to
-make the legend a <strong>visibility toggle</strong> instead — a single
-click hides or shows a series, and a double-click
-<strong>isolates</strong> it (hides every other series). Double-click
-the isolated series’ swatch again to bring every series back. This is
-the reflexive legend interaction from plotly and friends.
-<code>"mute"</code> dims the series rather than removing it, keeping the
-layout steady; double-click isolates and restores in the same way.</p>
+<p>A discrete <code>color</code>, <code>fill</code>, <code>shape</code>,
+<code>size</code>, <code>alpha</code>, <code>linetype</code> or
+<code>pattern</code> scale draws an interactive legend automatically:
+hover a key to highlight its series, click to select it. A binned legend
+(<code><a href="https://r-vellum.github.io/vellumplot/reference/scale_size.html" class="external-link">scale_size_binned()</a></code>, <code><a href="https://r-vellum.github.io/vellumplot/reference/scale_fill_binned.html" class="external-link">scale_color_binned()</a></code>, or
+<code><a href="https://r-vellum.github.io/vellumplot/reference/guide_bins.html" class="external-link">guide_bins()</a></code> on a continuous <code>size</code>,
+<code>alpha</code> or <code>linewidth</code> scale) works the same way,
+each key standing for the marks in its bin. A continuous
+<code>size</code>, <code>alpha</code> or <code>linewidth</code> legend’s
+keys sit at its breaks, which no mark need fall on, so they stay static:
+use <code><a href="https://r-vellum.github.io/vellumplot/reference/guide_bins.html" class="external-link">guide_bins()</a></code> to make one interactive. Set
+<code>legend_click = "hide"</code> to make the legend a
+<strong>visibility toggle</strong> instead — a single click hides or
+shows a series, and a double-click <strong>isolates</strong> it (hides
+every other series). Double-click the isolated series’ swatch again to
+bring every series back. This is the reflexive legend interaction from
+plotly and friends. <code>"mute"</code> dims the series rather than
+removing it, keeping the layout steady; double-click isolates and
+restores in the same way.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://r-vellum.github.io/vellumplot/reference/vplot.html" class="external-link">vplot</a></span><span class="op">(</span><span class="va">df</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://r-vellum.github.io/vellumplot/reference/mark_point.html" class="external-link">mark_point</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">wt</span>, y <span class="op">=</span> <span class="va">mpg</span>, color <span class="op">=</span> <span class="va">cyl</span>, data_id <span class="op">=</span> <span class="va">model</span><span class="op">)</span> <span class="op">|&gt;</span></span>

@@ -107,7 +107,8 @@ one URL for every mark). Clicking the mark, or pressing Enter while it
 has keyboard focus, opens the URL in a new tab under the same rules, and
 the mark shows a pointer cursor. The click still selects the mark and
 still reaches Shiny as `input$<id>_click`. A click (or Enter) with
-Shift, Ctrl or Cmd held only selects: it never follows the link.
+Shift, Ctrl or Cmd held never follows the link; it selects the mark
+(unless selection is off) and still reaches Shiny.
 
 ``` r
 
@@ -196,15 +197,25 @@ vplot(df2) |>
 
 ## Interactive legends
 
-A discrete `color` or `shape` scale draws an interactive legend
-automatically: hover a swatch to highlight its series, click to select
-it. Set `legend_click = "hide"` to make the legend a **visibility
-toggle** instead — a single click hides or shows a series, and a
-double-click **isolates** it (hides every other series). Double-click
-the isolated series’ swatch again to bring every series back. This is
-the reflexive legend interaction from plotly and friends. `"mute"` dims
-the series rather than removing it, keeping the layout steady;
-double-click isolates and restores in the same way.
+A discrete `color`, `fill`, `shape`, `size`, `alpha`, `linetype` or
+`pattern` scale draws an interactive legend automatically: hover a key
+to highlight its series, click to select it. A binned legend
+([`scale_size_binned()`](https://r-vellum.github.io/vellumplot/reference/scale_size.html),
+[`scale_color_binned()`](https://r-vellum.github.io/vellumplot/reference/scale_fill_binned.html),
+or
+[`guide_bins()`](https://r-vellum.github.io/vellumplot/reference/guide_bins.html)
+on a continuous `size`, `alpha` or `linewidth` scale) works the same
+way, each key standing for the marks in its bin. A continuous `size`,
+`alpha` or `linewidth` legend’s keys sit at its breaks, which no mark
+need fall on, so they stay static: use
+[`guide_bins()`](https://r-vellum.github.io/vellumplot/reference/guide_bins.html)
+to make one interactive. Set `legend_click = "hide"` to make the legend
+a **visibility toggle** instead — a single click hides or shows a
+series, and a double-click **isolates** it (hides every other series).
+Double-click the isolated series’ swatch again to bring every series
+back. This is the reflexive legend interaction from plotly and friends.
+`"mute"` dims the series rather than removing it, keeping the layout
+steady; double-click isolates and restores in the same way.
 
 ``` r
 
