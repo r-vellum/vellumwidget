@@ -209,7 +209,7 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, 
   };
   const selH = (k) => eH.querySelector('[data-key="' + k + '"]').classList.contains("vellumwidget-selected");
   const busy = () => { document.documentElement.classList.add("shiny-busy"); if (jqEvents["shiny:busy"]) jqEvents["shiny:busy"](); };
-  const idle = () => document.documentElement.classList.remove("shiny-busy");
+  const idle = () => { document.documentElement.classList.remove("shiny-busy"); if (jqEvents["shiny:idle"]) jqEvents["shiny:idle"](); };
   busy();
   handlers["vellumwidget-calls"]({ id: "plotH", method: "select", args: ["x"] });
   handlers["vellumwidget-calls"]({ id: "plotH", method: "filter", args: ["x"] });
@@ -233,6 +233,46 @@ const { ok, untype, window, document, HTMLWidgets, widgetDef, T, mount, fireOn, 
   idle();
   iH.renderValue(payloadH);
   ok(!selH("y"), "proxy: a call is not applied again by a re-render in a later cycle");
+
+  // Legend verbs chained in one observer report `_legend` once, at the end
+  // of the cycle, with the state the last verb left.
+  const legendSent = [];
+  window.Shiny.setInputValue = (nm, v) => { if (untype(nm) === "plotL_legend") legendSent.push(JSON.stringify(v)); };
+  const eL = document.createElement("div");
+  eL.id = "plotL";
+  document.body.appendChild(eL);
+  const iL = widgetDef.factory(eL, 60, 30);
+  HTMLWidgets.find = (sel) => (sel === "#plotH" ? iH : sel === "#plotL" ? iL : null);
+  iL.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<path data-key="p" d="M1 1h5v5z"/><path data-key="q" d="M20 1h5v5z"/>' +
+      '<path data-key="legend:color:s" d="M40 1h5v5z"/><path data-key="legend:color:t" d="M40 12h5v5z"/></svg>',
+    elements: [
+      { key: "p", legend: ["color:s"], x0: 1, y0: 1, x1: 6, y1: 6 },
+      { key: "q", legend: ["color:t"], x0: 20, y0: 1, x1: 25, y1: 6 },
+      { key: "legend:color:s", legend_for: "color:s", x0: 40, y0: 1, x1: 45, y1: 6 },
+      { key: "legend:color:t", legend_for: "color:t", x0: 40, y0: 12, x1: 45, y1: 17 }
+    ],
+    options: { select: true }
+  });
+  legendSent.length = 0;
+  busy();
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { state: "shown" } });
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { series: ["s"], state: "hidden" } });
+  ok(eL.querySelector('[data-key="p"]').classList.contains("vellumwidget-legend-hidden"),
+    "proxy legend: a call inside a Shiny cycle applies at once");
+  ok(legendSent.length === 0, "proxy legend: inside a Shiny cycle the legend state is not reported yet");
+  idle();
+  ok(legendSent.length === 1 && legendSent[0] === '{"color":{"hidden":["s"],"muted":[]}}',
+    "proxy legend: chained legend calls report one legend state, the final one (" + legendSent.join(" | ") + ")");
+  busy();
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { series: ["s"], state: "hidden" } });
+  idle();
+  ok(legendSent.length === 1, "proxy legend: a cycle that leaves the state unchanged reports nothing");
+  handlers["vellumwidget-calls"]({ id: "plotL", method: "legend", args: { state: "shown" } });
+  ok(legendSent.length === 2 && legendSent[1] === '{"color":{"hidden":[],"muted":[]}}',
+    "proxy legend: a call outside a Shiny cycle reports at once");
+  eL.remove();
 
   // a second widget rendering under Shiny does not register the handler again
   let registered = 0;

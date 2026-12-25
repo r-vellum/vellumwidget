@@ -60,6 +60,26 @@ function startCycle(): void {
   for (const id in cycleCalls) delete cycleCalls[id];
 }
 
+// Work held until the current Shiny cycle ends.
+const idleTasks: Array<() => void> = [];
+
+// Run `fn` once the current Shiny cycle is done, or now outside one. Every
+// custom message an observer sends arrives between the cycle's "busy" and
+// "idle" messages, so a task held to "idle" sees the state all of them left.
+// Only a watched cycle is held (see registerProxyHandler()).
+export function afterShinyCycle(fn: () => void): void {
+  const busy = cycleWatched && typeof document !== "undefined" &&
+    document.documentElement.classList.contains("shiny-busy");
+  if (busy) idleTasks.push(fn);
+  else fn();
+}
+
+// Shiny is idle: the cycle's messages have all arrived.
+function endCycle(): void {
+  const run = idleTasks.splice(0, idleTasks.length);
+  for (let i = 0; i < run.length; i++) run[i]();
+}
+
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older
 // browsers, jsdom). A Shiny id can hold "." or ":" (e.g. module ids), which a bare
 // "#" + id selector would read as a class or a pseudo-class.
@@ -126,6 +146,7 @@ export function registerProxyHandler(): void {
   }).jQuery;
   if (jq) {
     jq(document).on("shiny:busy", startCycle);
+    jq(document).on("shiny:idle", endCycle);
     cycleWatched = true;
   }
 }
