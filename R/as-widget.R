@@ -168,14 +168,16 @@
 #' one file, which needs pandoc (RStudio and Quarto ship it); with
 #' `selfcontained = FALSE` it goes into a `_files` folder that must travel
 #' with the page. `vellumplot::render_plot(p, "plot.html")` does the same from
-#' a plot, as one of the formats it picks by extension.
+#' a plot, as one of the formats it picks by extension (also from the next
+#' vellumplot release).
 #'
 #' In an HTML knitr or Quarto document, printing an `as_widget()` result
-#' embeds the widget. vellumplot also knits a plot that declares
-#' interactivity (a `tooltip` or `data_id`, a selection, a filter or a
-#' `condition()`) as this widget on its own, and a plot that declares none as
-#' an inline SVG; `options(vellumplot.knit_widget = FALSE)` keeps every plot
-#' an inline SVG.
+#' embeds the widget. From the next vellumplot release, vellumplot also knits
+#' a plot that declares interactivity (a `tooltip` or `data_id`, a
+#' selection, a filter, a `condition()` or a scale bind) as this widget on
+#' its own, and a plot that declares none as an inline SVG.
+#' `options(vellumplot.knit_widget = FALSE)`, or the chunk option
+#' `vellumplot.knit_widget: false`, keeps a plot an inline SVG.
 #'
 #' @return An htmlwidget of class `"vellumwidget"`.
 #' @examples

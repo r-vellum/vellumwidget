@@ -217,14 +217,16 @@ HTML page that runs in any browser with no R behind it:
 one file, which needs pandoc (RStudio and Quarto ship it); with
 \code{selfcontained = FALSE} it goes into a \verb{_files} folder that must travel
 with the page. \code{vellumplot::render_plot(p, "plot.html")} does the same from
-a plot, as one of the formats it picks by extension.
+a plot, as one of the formats it picks by extension (also from the next
+vellumplot release).
 
 In an HTML knitr or Quarto document, printing an \code{as_widget()} result
-embeds the widget. vellumplot also knits a plot that declares
-interactivity (a \code{tooltip} or \code{data_id}, a selection, a filter or a
-\code{condition()}) as this widget on its own, and a plot that declares none as
-an inline SVG; \code{options(vellumplot.knit_widget = FALSE)} keeps every plot
-an inline SVG.
+embeds the widget. From the next vellumplot release, vellumplot also knits
+a plot that declares interactivity (a \code{tooltip} or \code{data_id}, a
+selection, a filter, a \code{condition()} or a scale bind) as this widget on
+its own, and a plot that declares none as an inline SVG.
+\code{options(vellumplot.knit_widget = FALSE)}, or the chunk option
+\code{vellumplot.knit_widget: false}, keeps a plot an inline SVG.
 }
 
 \examples{
