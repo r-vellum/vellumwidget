@@ -160,6 +160,25 @@
 #'   `export_scale` (now `export = export_options()`), `navigator_height` (now
 #'   `navigator = navigator_options()`), and `mode`, `raster_threshold` and
 #'   `text` (now `render = render_options()`).
+#' @section Saving and knitting:
+#' The widget is an htmlwidget, so [htmlwidgets::saveWidget()] writes it to an
+#' HTML page that runs in any browser with no R behind it:
+#' `htmlwidgets::saveWidget(as_widget(p), "plot.html")`. With
+#' `selfcontained = TRUE` (its default) the JavaScript is inlined into that
+#' one file, which needs pandoc (RStudio and Quarto ship it); with
+#' `selfcontained = FALSE` it goes into a `_files` folder that must travel
+#' with the page. `vellumplot::render_plot(p, "plot.html")` does the same from
+#' a plot, as one of the formats it picks by extension (also from the next
+#' vellumplot release).
+#'
+#' In an HTML knitr or Quarto document, printing an `as_widget()` result
+#' embeds the widget. From the next vellumplot release, vellumplot also knits
+#' a plot that declares interactivity (a `tooltip` or `data_id`, a
+#' selection, a filter, a `condition()` or a scale bind) as this widget on
+#' its own, and a plot that declares none as an inline SVG.
+#' `options(vellumplot.knit_widget = FALSE)`, or the chunk option
+#' `vellumplot.knit_widget: false`, keeps a plot an inline SVG.
+#'
 #' @return An htmlwidget of class `"vellumwidget"`.
 #' @examples
 #' \dontrun{
