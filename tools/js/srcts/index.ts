@@ -43,7 +43,7 @@ import { viewportFeature } from "./features/viewport";
 import { distToBbox, distToGeom, distToSegment2, rectsIntersect, unionBbox } from "./geometry";
 import { boundPan, channelToNative, dataRect } from "./binds";
 import { axisForEncoding, inInterval, intervalKeys, intervalRangeOf, nativeToData, pxToDataX, pxToDataY, selEncodings } from "./scales";
-import { cssEscape, cssEscapePolyfill, dispatchProxyCall, findWidgetById, idSelector, registerProxyHandler } from "./shiny";
+import { cssEscape, cssEscapePolyfill, dispatchProxyCall, findWidgetById, idSelector, registerProxyHandler, setIdleFallbackMs } from "./shiny";
 import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
 import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
@@ -321,6 +321,7 @@ registerProxyHandler();
 // Test seam: expose the pure helpers for the headless behaviour suite (the
 // test bundle only).
 if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellumwidgetTest = {
+  setIdleFallbackMs,
   isAutoKey,
   rectsIntersect,
   distToBbox,

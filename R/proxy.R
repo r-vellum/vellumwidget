@@ -37,7 +37,8 @@
 #'   \item{[vw_brush()], [vw_clear_brush()]}{Brush a range in data units, as a
 #'     drag would, or clear it.}
 #'   \item{[vw_legend_hide()], [vw_legend_mute()], [vw_legend_show()]}{Hide,
-#'     mute or show legend series; `input$<id>_legend` reports the result.}
+#'     mute or show legend series; `input$<id>_legend` reports the result
+#'     once the Shiny cycle that sent them ends.}
 #'   \item{[vw_color_range()]}{Set the continuous colourbar filter's range.}
 #'   \item{[vw_anim_play()], [vw_anim_pause()], [vw_anim_seek()]}{Drive an
 #'     animated widget.}
@@ -185,7 +186,11 @@ vellumwidget_proxy <- function(outputId, session = NULL) {
 #' a hidden series' marks are removed, a muted one's faded, and its swatch is
 #' dimmed. A user's click on the swatch then toggles it under the widget's
 #' policy. `input$<id>_legend` reports the state per legend (see
-#' [vellumwidget-shiny]).
+#' [vellumwidget-shiny]) once the observer's reactive cycle is done, so
+#' legend verbs chained in one observer (`vw_legend_show() |>
+#' vw_legend_hide("6")`) report the state the last of them leaves, once.
+#' Should the page never hear that the cycle ended, the report goes out at
+#' the start of the next cycle, or after 10 seconds at the latest.
 #'
 #' [vw_color_range()] needs the interactive colourbar of an SVG-mode widget
 #' with a continuous colour legend; it updates `input$<id>_colorfilter`. The

@@ -56,7 +56,8 @@ and pickable.}
 \item{\code{\link[=vw_brush]{vw_brush()}}, \code{\link[=vw_clear_brush]{vw_clear_brush()}}}{Brush a range in data units, as a
 drag would, or clear it.}
 \item{\code{\link[=vw_legend_hide]{vw_legend_hide()}}, \code{\link[=vw_legend_mute]{vw_legend_mute()}}, \code{\link[=vw_legend_show]{vw_legend_show()}}}{Hide,
-mute or show legend series; \verb{input$<id>_legend} reports the result.}
+mute or show legend series; \verb{input$<id>_legend} reports the result
+once the Shiny cycle that sent them ends.}
 \item{\code{\link[=vw_color_range]{vw_color_range()}}}{Set the continuous colourbar filter's range.}
 \item{\code{\link[=vw_anim_play]{vw_anim_play()}}, \code{\link[=vw_anim_pause]{vw_anim_pause()}}, \code{\link[=vw_anim_seek]{vw_anim_seek()}}}{Drive an
 animated widget.}

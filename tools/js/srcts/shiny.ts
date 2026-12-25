@@ -58,6 +58,47 @@ export function takePendingCalls(id: string): ProxyMessage[] {
 // Shiny is busy again: a new cycle starts.
 function startCycle(): void {
   for (const id in cycleCalls) delete cycleCalls[id];
+  // Work still held from a cycle whose "idle" never reached us runs now.
+  endCycle();
+}
+
+// Work held until the current Shiny cycle ends.
+const idleTasks: Array<() => void> = [];
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+// How long held work waits for "idle" before it runs anyway: the event can
+// be lost (a second jQuery replacing Shiny's, a session that dies mid-cycle),
+// and held work must not wait for ever.
+let idleFallbackMs = 10000;
+
+// Set the fallback wait (the test suite shortens it).
+export function setIdleFallbackMs(ms: number): void {
+  idleFallbackMs = ms;
+}
+
+// Run `fn` once the current Shiny cycle is done, or now outside one. Every
+// custom message an observer sends arrives between the cycle's "busy" and
+// "idle" messages, so a task held to "idle" sees the state all of them left.
+// Only a watched cycle is held (see registerProxyHandler()).
+export function afterShinyCycle(fn: () => void): void {
+  const busy = cycleWatched && typeof document !== "undefined" &&
+    document.documentElement.classList.contains("shiny-busy");
+  if (!busy) {
+    fn();
+    return;
+  }
+  idleTasks.push(fn);
+  if (idleTimer == null) idleTimer = setTimeout(endCycle, idleFallbackMs);
+}
+
+// Shiny is idle: the cycle's messages have all arrived.
+function endCycle(): void {
+  if (idleTimer != null) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  const run = idleTasks.splice(0, idleTasks.length);
+  for (let i = 0; i < run.length; i++) run[i]();
 }
 
 // CSS.escape, or the CSSOM serialisation algorithm where it is missing (older
@@ -126,6 +167,7 @@ export function registerProxyHandler(): void {
   }).jQuery;
   if (jq) {
     jq(document).on("shiny:busy", startCycle);
+    jq(document).on("shiny:idle", endCycle);
     cycleWatched = true;
   }
 }

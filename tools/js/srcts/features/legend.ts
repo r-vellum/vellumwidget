@@ -1,6 +1,7 @@
 // Legend click-to-hide / -isolate.
 
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
+import { afterShinyCycle } from "../shiny";
 import { LEGEND_DBLCLICK_MS } from "./constants";
 
 export function legendFeature(
@@ -33,8 +34,10 @@ export function legendFeature(
   // Reflect `legendOff` in the DOM: hide (or mute) each toggled-off series' marks
   // and dim its swatch. Rebuilds `hiddenKeySet` (the marks the hover path skips so
   // a hidden point isn't silently hovered). Then reports the state as
-  // `input$<id>_legend`.
-  function applyLegend(): void {
+  // `input$<id>_legend`; `fromServer` holds the report to the end of the
+  // Shiny cycle, so the proxy verbs one observer chains report once, with
+  // the state the last of them left.
+  function applyLegend(fromServer?: boolean): void {
     ws.calib = null; // the set of measurable (non-inert) marks changed
     ws.fx.clearClass("vellumwidget-legend-hidden");
     ws.fx.clearClass("vellumwidget-legend-muted");
@@ -49,7 +52,16 @@ export function legendFeature(
       ws.fx.addClassForKeys(ws.legendSwatch[s] || [], "vellumwidget-legend-off");
     }
     if (ws.rasterMode) ws.fx.updateMarkStates(); // hide / mute on the canvas tiers
-    reportLegend();
+    if (!fromServer) {
+      reportLegend();
+      return;
+    }
+    if (ws.legendReportQueued) return;
+    ws.legendReportQueued = true;
+    afterShinyCycle(function () {
+      ws.legendReportQueued = false;
+      reportLegend();
+    });
   }
 
   // `input$<id>_legend`: per legend (its aesthetic), the values of the series
@@ -119,7 +131,7 @@ export function legendFeature(
         ws.legendMode[s] = state === "muted" ? "mute" : "hide";
       }
     }
-    applyLegend();
+    applyLegend(true);
   }
 
   // Single click: toggle one series on/off. The series then follows the
