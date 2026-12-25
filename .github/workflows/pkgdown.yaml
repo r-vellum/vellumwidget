@@ -43,9 +43,54 @@ jobs:
         with:
           use-public-rspm: true
 
+      # A `vellum-ref:` or `vellumplot-ref:` line in the PR description
+      # builds the site against that unmerged branch, as R-CMD-check.yaml's
+      # step of the same name does (see there).
+      - name: Dependency refs from the PR description
+        id: refs
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+          : > "$RUNNER_TEMP/ref-packages.txt"
+          for pkg in vellum vellumplot; do
+            ref=$(printf '%s\n' "$body" | sed -n "s/^[[:space:]]*$pkg-ref:[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/p" | head -n 1)
+            [ -n "$ref" ] || continue
+            if ! printf '%s' "$ref" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$'; then
+              echo "::error::$pkg-ref '$ref' is not a valid git ref name"
+              exit 1
+            fi
+            url="https://github.com/r-vellum/$pkg"
+            dir="$RUNNER_TEMP/override-$pkg"
+            if printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" && git -C "$dir" checkout -q FETCH_HEAD || {
+                echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg: building against its main"; continue; }
+            elif git ls-remote --exit-code "$url" "$ref" > /dev/null; then
+              git clone -q --depth 1 --branch "$ref" "$url" "$dir"
+            else
+              echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg (merged and deleted?): building against its main"
+              continue
+            fi
+            sha=$(git -C "$dir" rev-parse HEAD)
+            mv "$dir" "$dir-${sha:0:12}"
+            echo "local::$dir-${sha:0:12}" >> "$RUNNER_TEMP/ref-packages.txt"
+            echo "::notice::Building against r-vellum/$pkg@$ref (${sha:0:7}, from the PR description)"
+          done
+          {
+            echo "packages<<REF_PACKAGES_EOF"
+            cat "$RUNNER_TEMP/ref-packages.txt"
+            echo "REF_PACKAGES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, any::quarto, local::.
+          extra-packages: |
+            any::pkgdown
+            any::quarto
+            local::.
+            ${{ steps.refs.outputs.packages }}
           needs: website
 
       - name: Build site
