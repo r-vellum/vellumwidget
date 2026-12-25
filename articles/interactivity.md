@@ -106,7 +106,8 @@ To make the mark itself a link, map `href =` in the plot (a column, or
 one URL for every mark). Clicking the mark, or pressing Enter while it
 has keyboard focus, opens the URL in a new tab under the same rules, and
 the mark shows a pointer cursor. The click still selects the mark and
-still reaches Shiny as `input$<id>_click`.
+still reaches Shiny as `input$<id>_click`. A click (or Enter) with
+Shift, Ctrl or Cmd held only selects: it never follows the link.
 
 ``` r
 
