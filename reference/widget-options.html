@@ -71,7 +71,8 @@
 <span>  precision <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"compact"</span>, <span class="st">"f32"</span><span class="op">)</span>,</span>
 <span>  max_zoom <span class="op">=</span> <span class="fl">100</span>,</span>
 <span>  autoplay <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  loop <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  loop <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  id_prefix <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -238,6 +239,19 @@ frame, and pressing play there starts it over). A reader whose system asks
 for reduced motion always gets it paused. They need JavaScript: the
 animated SVG on its own always plays and loops. Ignored for a static plot.</p></dd>
 
+
+<dt id="arg-id-prefix">id_prefix<a class="anchor" aria-label="anchor" href="#arg-id-prefix"></a></dt>
+<dd><p>A prefix for the ids in the widget's SVG (the <code>&lt;title&gt;</code>
+and <code>&lt;desc&gt;</code> ids its <code>aria-labelledby</code> names, its clip paths, gradients
+and masks), as <code><a href="https://r-vellum.github.io/vellum/reference/vl_describe.html" class="external-link">vellum::vl_describe()</a></code>'s <code>id_prefix</code>, or <code>NULL</code>
+(default) to derive them from the SVG's content. Two copies of one plot
+on a page then have the same ids, so a page that shows a plot more than
+once gives each copy its own prefix (vellumplot does so when it knits a
+plot as a widget). A scene that sets its own prefix keeps it. It must
+start with a letter or <code>_</code> and contain only letters, digits, <code>_</code> and
+<code>-</code>. Raster mode's layer above the marks takes the prefix with <code>-a</code>
+added. Ignored for an animation.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -285,6 +299,7 @@ Calling a helper with no arguments gives the defaults.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   max_zoom: 100</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   autoplay: TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   loop: TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   id_prefix: NULL</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-vellum.github.io/vellumplot/" class="external-link">vellumplot</a></span><span class="op">)</span></span></span>

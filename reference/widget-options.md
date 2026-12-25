@@ -23,7 +23,8 @@ render_options(
   precision = c("compact", "f32"),
   max_zoom = 100,
   autoplay = TRUE,
-  loop = TRUE
+  loop = TRUE,
+  id_prefix = NULL
 )
 ```
 
@@ -210,6 +211,20 @@ render_options(
   They need JavaScript: the animated SVG on its own always plays and
   loops. Ignored for a static plot.
 
+- id_prefix:
+
+  A prefix for the ids in the widget's SVG (the `<title>` and `<desc>`
+  ids its `aria-labelledby` names, its clip paths, gradients and masks),
+  as
+  [`vellum::vl_describe()`](https://r-vellum.github.io/vellum/reference/vl_describe.html)'s
+  `id_prefix`, or `NULL` (default) to derive them from the SVG's
+  content. Two copies of one plot on a page then have the same ids, so a
+  page that shows a plot more than once gives each copy its own prefix
+  (vellumplot does so when it knits a plot as a widget). A scene that
+  sets its own prefix keeps it. It must start with a letter or `_` and
+  contain only letters, digits, `_` and `-`. Raster mode's layer above
+  the marks takes the prefix with `-a` added. Ignored for an animation.
+
 ## Value
 
 An object of class `vellumwidget_tooltip_options`,
@@ -263,6 +278,7 @@ render_options(mode = "raster")
 #>   max_zoom: 100
 #>   autoplay: TRUE
 #>   loop: TRUE
+#>   id_prefix: NULL
 
 if (FALSE) { # \dontrun{
 library(vellumplot)
