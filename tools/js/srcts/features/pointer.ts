@@ -500,6 +500,10 @@ export function pointerFeature(
     if (m && m.href != null) openLink(m.href);
   }
 
+  function modified(ev: MouseEvent | KeyboardEvent): boolean {
+    return ev.shiftKey || ev.ctrlKey || ev.metaKey;
+  }
+
   function onClick(ev: MouseEvent): void {
     if (ws.movedDuringDrag) {
       ws.movedDuringDrag = false;
@@ -559,7 +563,9 @@ export function pointerFeature(
     }
     // A mark with an `href` opens it, once per click (not again on the
     // second click of a double-click), after the click has gone to Shiny.
-    if (k != null && !(ev.detail && ev.detail >= 2)) openHref(k);
+    // Only a plain click follows it: Shift, Ctrl or Cmd marks a selection
+    // gesture, and opening a tab then would pull the user off the plot.
+    if (k != null && !(ev.detail && ev.detail >= 2) && !modified(ev)) openHref(k);
     // A legend swatch under the hide/mute policy toggles its series instead of
     // selecting it, once the double-click window has passed. The
     // second click of a double-click (detail >= 2) is left for onDblClick to
@@ -636,7 +642,7 @@ export function pointerFeature(
           if (ws.opts.select) ws.fx.toggleSelect(sk);
           ws.fx.announce(ws.fx.a11yLabel(sk) + (ws.selected[sk] ? ", selected" : ", not selected"));
           // Enter follows a mark's link, as a click does; Space only selects.
-          if (ev.key === "Enter") openHref(sk);
+          if (ev.key === "Enter" && !modified(ev)) openHref(sk);
         }
         ev.preventDefault();
         return;

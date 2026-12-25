@@ -193,6 +193,13 @@ ok(
   opened.length = 0;
   fireOn(svg, "click", aNode, { detail: 2 });
   ok(opened.length === 0, "mark href: the second click of a double-click opens nothing more");
+  for (const mod of ["shiftKey", "ctrlKey", "metaKey"]) {
+    const before = !!aNode.classList.contains("vellumwidget-selected");
+    fireOn(svg, "click", aNode, { [mod]: true });
+    ok(opened.length === 0, "mark href: a click with " + mod.replace("Key", "") + " held opens nothing");
+    ok(aNode.classList.contains("vellumwidget-selected") !== before,
+      "mark href: a click with " + mod.replace("Key", "") + " held still toggles the selection");
+  }
   fireOn(svg, "click", el.querySelector('[data-key="b"]'));
   ok(opened.length === 0, "mark href: a javascript: link is never opened");
   fireOn(svg, "click", el.querySelector('[data-key="c"]'));
@@ -201,6 +208,8 @@ ok(
   aNode.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
   svg.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
   ok(opened.length === 0, "mark href: Space on a focused mark selects without opening its link");
+  svg.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
+  ok(opened.length === 0, "mark href: Shift+Enter on a focused mark does not open its link");
   svg.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   ok(opened.length === 1 && opened[0].url === "https://example.org/a", "mark href: Enter on a focused mark opens its link");
 
