@@ -313,6 +313,27 @@ table and the SVG <code>data-key</code> / <code>data-vellum-*</code> attributes 
 vellum's <a href="https://r-vellum.github.io/vellum/articles/scene-contract.html" class="external-link">scene contract article</a>.</p>
     </div>
     <div class="section level2">
+    <h2 id="saving-and-knitting">Saving and knitting<a class="anchor" aria-label="anchor" href="#saving-and-knitting"></a></h2>
+
+
+<p>The widget is an htmlwidget, so <code><a href="https://rdrr.io/pkg/htmlwidgets/man/saveWidget.html" class="external-link">htmlwidgets::saveWidget()</a></code> writes it to an
+HTML page that runs in any browser with no R behind it:
+<code>htmlwidgets::saveWidget(as_widget(p), "plot.html")</code>. With
+<code>selfcontained = TRUE</code> (its default) the JavaScript is inlined into that
+one file, which needs pandoc (RStudio and Quarto ship it); with
+<code>selfcontained = FALSE</code> it goes into a <code>_files</code> folder that must travel
+with the page. <code>vellumplot::render_plot(p, "plot.html")</code> does the same from
+a plot, as one of the formats it picks by extension (also from the next
+vellumplot release).</p>
+<p>In an HTML knitr or Quarto document, printing an <code>as_widget()</code> result
+embeds the widget. From the next vellumplot release, vellumplot also knits
+a plot that declares interactivity (a <code>tooltip</code> or <code>data_id</code>, a
+selection, a filter, a <code><a href="https://r-vellum.github.io/vellumplot/reference/condition.html" class="external-link">condition()</a></code> or a scale bind) as this widget on
+its own, and a plot that declares none as an inline SVG.
+<code>options(vellumplot.knit_widget = FALSE)</code>, or the chunk option
+<code>vellumplot.knit_widget: false</code>, keeps a plot an inline SVG.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="widget-options.html">tooltip_options()</a></code>, <code><a href="widget-options.html">export_options()</a></code>, <code><a href="widget-options.html">navigator_options()</a></code> and
 <code><a href="widget-options.html">render_options()</a></code> for the grouped settings.</p></div>
