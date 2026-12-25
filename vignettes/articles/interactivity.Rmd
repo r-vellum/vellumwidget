@@ -114,8 +114,9 @@ To make the mark itself a link, map `href =` in the plot (a column, or one URL
 for every mark). Clicking the mark, or pressing Enter while it has keyboard
 focus, opens the URL in a new tab under the same rules, and the mark shows a
 pointer cursor. The click still selects the mark and still reaches Shiny as
-`input$<id>_click`. A click (or Enter) with Shift, Ctrl or Cmd held only
-selects: it never follows the link.
+`input$<id>_click`. A click (or Enter) with Shift, Ctrl or Cmd held never
+follows the link; it selects the mark (unless selection is off) and still
+reaches Shiny.
 
 ```{r}
 #| label: mark-href
@@ -195,8 +196,13 @@ vplot(df2) |>
 
 ## Interactive legends
 
-A discrete `color` or `shape` scale draws an interactive legend automatically:
-hover a swatch to highlight its series, click to select it. Set
+A discrete `color`, `fill`, `shape`, `size`, `alpha`, `linetype` or `pattern`
+scale draws an interactive legend automatically: hover a key to highlight its series, click
+to select it. A binned legend (`scale_size_binned()`, `scale_color_binned()`, or
+`guide_bins()` on a continuous `size`, `alpha` or `linewidth` scale) works the
+same way, each key standing for the marks in its bin. A continuous `size`,
+`alpha` or `linewidth` legend's keys sit at its breaks, which no mark need fall
+on, so they stay static: use `guide_bins()` to make one interactive. Set
 `legend_click = "hide"` to make the legend a **visibility toggle** instead — a
 single click hides or shows a series, and a double-click **isolates** it (hides
 every other series). Double-click the isolated series' swatch again to bring

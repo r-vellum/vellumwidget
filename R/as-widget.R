@@ -69,8 +69,11 @@
 #'   a vertical rule at the shared x when `hover_mode = "x"`, a horizontal rule
 #'   when `"y"`, and a full cross through the mark when `"closest"`. Colour is the
 #'   `--vellumwidget-crosshair-stroke` CSS variable (a muted grey by default).
-#' @param legend_click What clicking a discrete-legend swatch does. `"select"`
-#'   (default) selects the swatch's whole series (the established behaviour).
+#' @param legend_click What clicking a key of a discrete or binned legend
+#'   (colour, fill, shape, size, alpha, line width, line type or pattern)
+#'   does.
+#'   `"select"` (default) selects the swatch's whole series (the established
+#'   behaviour).
 #'   `"hide"` makes the legend a visibility toggle — a single click hides/shows
 #'   the series, a double-click isolates it (hides every other series; double-click
 #'   again to restore all) — the reflexive legend interaction in plotly / ECharts /
