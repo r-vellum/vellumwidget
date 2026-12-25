@@ -195,8 +195,13 @@ vplot(df2) |>
 
 ## Interactive legends
 
-A discrete `color` or `shape` scale draws an interactive legend automatically:
-hover a swatch to highlight its series, click to select it. Set
+A discrete `color`, `fill`, `shape`, `size`, `alpha` or `linetype` scale draws
+an interactive legend automatically: hover a key to highlight its series, click
+to select it. A binned legend (`scale_size_binned()`, `scale_color_binned()`, or
+`guide_bins()` on a continuous `size`, `alpha` or `linewidth` scale) works the
+same way, each key standing for the marks in its bin. A continuous legend's
+keys sit at its breaks, which no mark need fall on, so they stay static: use
+`guide_bins()` to make one interactive. Set
 `legend_click = "hide"` to make the legend a **visibility toggle** instead — a
 single click hides or shows a series, and a double-click **isolates** it (hides
 every other series). Double-click the isolated series' swatch again to bring

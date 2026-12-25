@@ -75,8 +75,10 @@ a vertical rule at the shared x when \code{hover_mode = "x"}, a horizontal rule
 when \code{"y"}, and a full cross through the mark when \code{"closest"}. Colour is the
 \code{--vellumwidget-crosshair-stroke} CSS variable (a muted grey by default).}
 
-\item{legend_click}{What clicking a discrete-legend swatch does. \code{"select"}
-(default) selects the swatch's whole series (the established behaviour).
+\item{legend_click}{What clicking a key of a discrete or binned legend
+(colour, fill, shape, size, alpha, line width or line type) does.
+\code{"select"} (default) selects the swatch's whole series (the established
+behaviour).
 \code{"hide"} makes the legend a visibility toggle — a single click hides/shows
 the series, a double-click isolates it (hides every other series; double-click
 again to restore all) — the reflexive legend interaction in plotly / ECharts /

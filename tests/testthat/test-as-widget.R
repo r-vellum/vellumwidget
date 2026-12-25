@@ -550,6 +550,45 @@ test_that("discrete legend swatches + series membership flow into the payload", 
   expect_false(any(is_swatch & has_legend))
 })
 
+test_that("size, alpha and binned size legends key their series in the payload", {
+  skip_if_not_installed("vellumplot")
+  df <- data.frame(
+    wt = mtcars$wt,
+    mpg = mtcars$mpg,
+    hp = mtcars$hp,
+    model = rownames(mtcars),
+    cyl = factor(mtcars$cyl)
+  )
+  base <- vellumplot::vplot(df)
+  for (aes in c("size", "alpha")) {
+    w <- suppressWarnings(
+      base |>
+        vellumplot::mark_point(
+          x = wt,
+          y = mpg,
+          !!aes := cyl,
+          data_id = model
+        ) |>
+        as_widget()
+    )
+    el <- .decode_elements_r(w$x$elements)
+    is_swatch <- !is.na(el$legend_for)
+    expect_setequal(el$legend_for[is_swatch], paste0(aes, ":", levels(df$cyl)))
+    expect_equal(sum(!is.na(el$legend)), nrow(df))
+  }
+  # a binned size legend: each mark joins the swatch of its bin
+  w <- base |>
+    vellumplot::mark_point(x = wt, y = mpg, size = hp, data_id = model) |>
+    vellumplot::scale_size_binned() |>
+    as_widget()
+  el <- .decode_elements_r(w$x$elements)
+  swatches <- el$legend_for[!is.na(el$legend_for)]
+  marks <- el$legend[!is.na(el$legend)]
+  expect_length(marks, nrow(df))
+  expect_true(all(marks %in% swatches))
+  expect_equal(el$legend[match("Mazda RX4", el$key)], "size:(100, 150]")
+})
+
 test_that("text = 'native' (default) emits selectable <text>; 'outline' emits glyph paths", {
   scene <- vellum::vl_scene(3, 2, dpi = 96, bg = "white") |>
     vellum::vl_draw(vellum::vl_text_grob(
