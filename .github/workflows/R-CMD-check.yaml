@@ -162,24 +162,29 @@ jobs:
 
       # A PR that needs an unmerged vellum or vellumplot branch says so
       # with a line `vellum-ref: <branch, tag or full sha>` (or
-      # `vellumplot-ref:`) in its description. This step points the job's
-      # copy of DESCRIPTION at that ref (`Remotes: r-vellum/<pkg>@<ref>`)
-      # before any dependency is installed, so pak resolves and builds the
-      # package from the ref together with everything else; a direct
-      # `Remotes:` entry wins over the one in vellumplot's own DESCRIPTION. A
-      # PR that raises a version floor in DESCRIPTION thus installs against
-      # the unmerged branch instead of failing on main's older version. The
-      # description is read live, so editing it and re-running the job picks
-      # the change up. Without the line, on pushes and nightly, or when the ref
-      # no longer exists (the branch was merged and deleted), DESCRIPTION is
-      # left as it is. See .github/CONTRIBUTING.md.
+      # `vellumplot-ref:`) in its description. This step checks that ref out
+      # before any dependency is installed and hands it to pak as
+      # `local::<checkout>` beside the package's own dependencies, so pak
+      # resolves and builds the package from the ref in the same plan: a
+      # local package wins over the `r-vellum/<pkg>` remotes in DESCRIPTION
+      # and in vellumplot's, which a `Remotes: r-vellum/<pkg>@<ref>` entry
+      # would conflict with. A PR that raises a version floor in DESCRIPTION
+      # thus installs against the unmerged branch instead of failing on
+      # main's older version. The checkout is named by its commit, so a new
+      # push to the ref misses the package cache. The description is read
+      # live, so editing it and re-running the job picks the change up.
+      # Without the line, on pushes and nightly, or when the ref no longer
+      # exists (the branch was merged and deleted), the job builds against
+      # main. See .github/CONTRIBUTING.md.
       - name: Dependency refs from the PR description
+        id: refs
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+          : > "$RUNNER_TEMP/ref-packages.txt"
           for pkg in vellum vellumplot; do
             ref=$(printf '%s\n' "$body" | sed -n "s/^[[:space:]]*$pkg-ref:[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/p" | head -n 1)
             [ -n "$ref" ] || continue
@@ -188,28 +193,26 @@ jobs:
               exit 1
             fi
             url="https://github.com/r-vellum/$pkg"
+            dir="$RUNNER_TEMP/override-$pkg"
             if printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
-              dir="$RUNNER_TEMP/ref-$pkg"
-              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" || {
+              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" && git -C "$dir" checkout -q FETCH_HEAD || {
                 echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg: building against its main"; continue; }
-            elif ! git ls-remote --exit-code "$url" "$ref" > /dev/null; then
+            elif git ls-remote --exit-code "$url" "$ref" > /dev/null; then
+              git clone -q --depth 1 --branch "$ref" "$url" "$dir"
+            else
               echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg (merged and deleted?): building against its main"
               continue
             fi
-            Rscript - "$pkg" "$ref" <<'EOF'
-          args <- commandArgs(TRUE)
-          fields <- colnames(read.dcf("DESCRIPTION"))
-          d <- read.dcf("DESCRIPTION", keep.white = fields)
-          remotes <- if ("Remotes" %in% fields) trimws(strsplit(d[, "Remotes"], ",")[[1]]) else character()
-          remotes <- remotes[nzchar(remotes)]
-          ours <- grepl(paste0("^r-vellum/", args[1], "(@.*)?$"), remotes)
-          remotes <- c(remotes[!ours], paste0("r-vellum/", args[1], "@", args[2]))
-          if (!"Remotes" %in% fields) d <- cbind(d, Remotes = "")
-          d[, "Remotes"] <- paste0("\n    ", paste(remotes, collapse = ",\n    "))
-          write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
-          EOF
-            echo "::notice::Building against r-vellum/$pkg@$ref (from the PR description)"
+            sha=$(git -C "$dir" rev-parse HEAD)
+            mv "$dir" "$dir-${sha:0:12}"
+            echo "local::$dir-${sha:0:12}" >> "$RUNNER_TEMP/ref-packages.txt"
+            echo "::notice::Building against r-vellum/$pkg@$ref (${sha:0:7}, from the PR description)"
           done
+          {
+            echo "packages<<REF_PACKAGES_EOF"
+            cat "$RUNNER_TEMP/ref-packages.txt"
+            echo "REF_PACKAGES_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       # Rust compiler for building `vellum` (SystemRequirements: Cargo, rustc).
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -223,7 +226,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: |
+            any::rcmdcheck
+            ${{ steps.refs.outputs.packages }}
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
