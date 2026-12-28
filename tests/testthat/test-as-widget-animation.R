@@ -1,4 +1,4 @@
-# as_widget() on a keyframe animation (vellumplot::animate()) embeds a
+# as_widget() on a keyframe animation (quiet_animate()) embeds a
 # self-contained animated SVG that plays on its own.
 
 test_that("as_widget() embeds an animated SVG for a vellum_animation", {
@@ -6,7 +6,7 @@ test_that("as_widget() embeds an animated SVG for a vellum_animation", {
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg, color = factor(cyl)) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 12, fps = 12)
+    quiet_animate(nframes = 12, fps = 12)
 
   expect_true(vellumwidget:::.is_animation(a))
   w <- as_widget(a)
@@ -24,7 +24,7 @@ test_that("an animation widget carries no interaction index (marks move each fra
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 8)
+    quiet_animate(nframes = 8)
   w <- as_widget(a)
   # no per-element geometry (positions change per frame) and the raster/canvas
   # path is off (the animated SVG is vector)
@@ -37,7 +37,7 @@ test_that("an animation widget turns off wheel zoom, pan and brush", {
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 8)
+    quiet_animate(nframes = 8)
   o <- as_widget(a)$x$options
   expect_false(o$zoom)
   expect_false(o$brush)
@@ -61,7 +61,7 @@ test_that("the animated SVG has the frame structure the playback controls read",
   )) |>
     vellumplot::mark_bar(x = g, y = v) |>
     vellumplot::transition_states(t) |>
-    vellumplot::animate(nframes = 6)
+    quiet_animate(nframes = 6)
   svg <- as_widget(a)$x$svg
   # tools/js/srcts/features/anim.ts finds the frames by their `<prefix>-vf`
   # class, the still frame by `<prefix>-vs`, each frame's offset by its inline
@@ -103,7 +103,7 @@ test_that("render_options(autoplay, loop) reach an animation widget", {
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 6)
+    quiet_animate(nframes = 6)
   w <- as_widget(a)
   expect_true(w$x$options$autoplay)
   expect_true(w$x$options$loop)
@@ -122,7 +122,7 @@ test_that("an animation widget reserves a row below the plot for its controls", 
   a <- vellumplot::vplot(mtcars, width = 4, height = 3, dpi = 96) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 6)
+    quiet_animate(nframes = 6)
   w <- as_widget(a)
   dims <- vellumwidget:::.svg_dims(w$x$svg)
   expect_equal(w$height, dims$height + 30)
@@ -135,7 +135,7 @@ test_that("as_widget() on an animation warns once about the arguments it ignores
   a <- vellumplot::vplot(mtcars) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::transition_states(cyl) |>
-    vellumplot::animate(nframes = 4)
+    quiet_animate(nframes = 4)
   expect_snapshot(
     w <- as_widget(
       a,
