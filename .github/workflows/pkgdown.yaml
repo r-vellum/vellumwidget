@@ -76,9 +76,12 @@ jobs:
               # that names one commit and refuses one that is unknown or
               # ambiguous; either way a commit that cannot be resolved fails
               # the job rather than quietly testing against main.
-              full=$(gh api "repos/r-vellum/$pkg/commits/$ref" --jq .sha 2> /dev/null) || full=""
+              # gh's own message (the HTTP status and GitHub's reason) is
+              # kept for the error.
+              full=$(gh api "repos/r-vellum/$pkg/commits/$ref" --jq .sha 2> "$RUNNER_TEMP/gh-$pkg.err") || full=""
               if ! printf '%s' "$full" | grep -Eq '^[0-9a-f]{40}$'; then
-                echo "::error::$pkg-ref '$ref' is no branch or tag on r-vellum/$pkg, and no commit there (or it abbreviates more than one): give a branch, a tag or a full 40-character sha"
+                msg=$(tr '\n' ' ' < "$RUNNER_TEMP/gh-$pkg.err")
+                echo "::error::$pkg-ref '$ref' is no branch or tag on r-vellum/$pkg, and no commit there (or it abbreviates more than one): give a branch, a tag or a full 40-character sha (${msg:-gh gave no message})"
                 exit 1
               fi
               git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$full" && git -C "$dir" checkout -q FETCH_HEAD || {
