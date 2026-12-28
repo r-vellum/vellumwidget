@@ -49,3 +49,13 @@ vellumplot_keys_size_legends <- function() {
     logical(1)
   ))
 }
+
+# vellumplot::animate(), muffling its note that marks without a data_id pair
+# by row order: mtcars by cyl draws a different number of points per state,
+# and these tests are about the widget, not the pairing.
+quiet_animate <- function(...) {
+  suppressMessages(
+    vellumplot::animate(...),
+    classes = "vellumplot_anim_row_order"
+  )
+}
