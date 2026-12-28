@@ -668,7 +668,8 @@ test_that("flagged marks are composited in paint order in the mid and detail tie
 
 test_that("a run spanning a pan-group panel and a root panel is drawn once in the detail tier", {
   skip_browser()
-  # cartesian labels last in cell 1 and polar labels first in cell 2 make one
+  # the polar cell, an opaque block, draws before the cartesian one, so its
+  # labels and the cartesian cell's labels, drawn first in that cell, make one
   # run; the polar panel has no pan group, so its <use> goes into the root
   set.seed(1)
   df <- data.frame(x = rnorm(200), y = rnorm(200), id = paste0("p", 1:200))
@@ -679,8 +680,8 @@ test_that("a run spanning a pan-group panel and a root panel is drawn once in th
     l = c("alpha", "beta", "gamma")
   )
   cart <- vellumplot::vplot(df) |>
-    vellumplot::mark_point(x = x, y = y, data_id = id) |>
-    vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id)
+    vellumplot::mark_text(data = lab, x = x, y = y, label = l, data_id = id) |>
+    vellumplot::mark_point(x = x, y = y, data_id = id)
   polar <- vellumplot::vplot(lab) |>
     vellumplot::mark_text(x = x, y = y, label = l, data_id = id) |>
     vellumplot::coord_polar()
