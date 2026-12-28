@@ -1,5 +1,8 @@
-# as_widget() on a keyframe animation (quiet_animate()) embeds a
-# self-contained animated SVG that plays on its own.
+# as_widget() on a keyframe animation (built with quiet_animate()): it embeds
+# a self-contained animated SVG with the frame structure its playback
+# controls read, carries no interaction index and turns off wheel zoom, pan
+# and brush, passes render_options(autoplay, loop) on, reserves a row for
+# the controls, and warns once about the arguments it ignores.
 
 test_that("as_widget() embeds an animated SVG for a vellum_animation", {
   skip_if_not_installed("vellumplot")
