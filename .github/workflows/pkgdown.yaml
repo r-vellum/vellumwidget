@@ -80,7 +80,8 @@ jobs:
               # kept for the error.
               full=$(gh api "repos/r-vellum/$pkg/commits/$ref" --jq .sha 2> "$RUNNER_TEMP/gh-$pkg.err") || full=""
               if ! printf '%s' "$full" | grep -Eq '^[0-9a-f]{40}$'; then
-                msg=$(tr '\n' ' ' < "$RUNNER_TEMP/gh-$pkg.err")
+                # one line, with `%` escaped as a workflow command needs it
+                msg=$(tr '\n' ' ' < "$RUNNER_TEMP/gh-$pkg.err" | sed -e 's/[[:space:]]*$//' -e 's/%/%25/g')
                 echo "::error::$pkg-ref '$ref' is no branch or tag on r-vellum/$pkg, and no commit there (or it abbreviates more than one): give a branch, a tag or a full 40-character sha (${msg:-gh gave no message})"
                 exit 1
               fi
