@@ -64,13 +64,29 @@ jobs:
             fi
             url="https://github.com/r-vellum/$pkg"
             dir="$RUNNER_TEMP/override-$pkg"
-            if printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
-              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$ref" && git -C "$dir" checkout -q FETCH_HEAD || {
-                echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg: building against its main"; continue; }
-            elif git ls-remote --exit-code "$url" "$ref" > /dev/null; then
+            # A branch or tag must match its full name: `git ls-remote <url> <ref>`
+            # matches any ref ending in `/<ref>`, so `x` would accept `feat/x`
+            # and the clone below would then fail.
+            exact=$(git ls-remote "$url" "refs/heads/$ref" "refs/tags/$ref" |
+              awk -v h="refs/heads/$ref" -v t="refs/tags/$ref" '$2 == h || $2 == t' | head -n 1)
+            if [ -n "$exact" ]; then
               git clone -q --depth 1 --branch "$ref" "$url" "$dir"
+            elif printf '%s' "$ref" | grep -Eq '^[0-9a-f]{7,40}$'; then
+              # A commit, full or abbreviated. GitHub resolves an abbreviation
+              # that names one commit and refuses one that is unknown or
+              # ambiguous; either way a commit that cannot be resolved fails
+              # the job rather than quietly testing against main.
+              full=$(gh api "repos/r-vellum/$pkg/commits/$ref" --jq .sha 2> /dev/null) || full=""
+              if ! printf '%s' "$full" | grep -Eq '^[0-9a-f]{40}$'; then
+                echo "::error::$pkg-ref '$ref' is no branch or tag on r-vellum/$pkg, and no commit there (or it abbreviates more than one): give a branch, a tag or a full 40-character sha"
+                exit 1
+              fi
+              git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$url" "$full" && git -C "$dir" checkout -q FETCH_HEAD || {
+                echo "::error::$pkg-ref '$ref' resolves to $full on r-vellum/$pkg, which cannot be fetched"
+                exit 1
+              }
             else
-              echo "::warning::$pkg-ref '$ref' is not on r-vellum/$pkg (merged and deleted?): building against its main"
+              echo "::warning::$pkg-ref '$ref' is no branch or tag on r-vellum/$pkg (merged and deleted?): building against its main"
               continue
             fi
             sha=$(git -C "$dir" rev-parse HEAD)
