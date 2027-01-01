@@ -154,3 +154,39 @@ export function bboxInPolygon(e: Bbox, poly: Pt[]): boolean {
   return pointInPolygon(e.x0, e.y0, poly) && pointInPolygon(e.x1, e.y0, poly) &&
     pointInPolygon(e.x0, e.y1, poly) && pointInPolygon(e.x1, e.y1, poly);
 }
+
+// The boxes `seed` grown by every box (among `among`) that meets one already
+// in, until none is added; returns their indices, seeds first. Breadth first:
+// each box taken in scans the boxes still out once, in x order up to its
+// right edge, and a box that joins leaves that list, so a long chain of
+// overlapping boxes costs O(n^2) at worst rather than a pass per box.
+export function boxClosure(
+  x0: ArrayLike<number>, y0: ArrayLike<number>, x1: ArrayLike<number>, y1: ArrayLike<number>,
+  seed: number[], among: (j: number) => boolean
+): number[] {
+  const n = x0.length;
+  const inn = new Uint8Array(n);
+  const out: number[] = [];
+  for (let q = 0; q < seed.length; q++) if (!inn[seed[q]]) { inn[seed[q]] = 1; out.push(seed[q]); }
+  const ord: number[] = [];
+  for (let j = 0; j < n; j++) if (!inn[j] && among(j)) ord.push(j);
+  ord.sort(function (a, b) { return x0[a] - x0[b]; });
+  // a linked list over `ord` of the boxes still out; slot L is its head
+  const L = ord.length;
+  const nxt = new Int32Array(L + 1);
+  for (let p = 0; p < L; p++) nxt[p] = p + 1;
+  nxt[L] = 0;
+  for (let h = 0; h < out.length && nxt[L] < L; h++) {
+    const i = out[h];
+    for (let prev = L, p = nxt[L]; p < L && x0[ord[p]] < x1[i]; p = nxt[prev]) {
+      const j = ord[p];
+      if (x1[j] > x0[i] && y0[j] < y1[i] && y1[j] > y0[i]) {
+        inn[j] = 1; out.push(j);
+        nxt[prev] = nxt[p];
+      } else {
+        prev = p;
+      }
+    }
+  }
+  return out;
+}

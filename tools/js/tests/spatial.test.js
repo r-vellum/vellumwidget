@@ -86,4 +86,47 @@ ok(T.nearestSortedIdx([], 1) === -1, "nearestSortedIdx: empty -> -1");
 ok(T.columnTolerance([10, 10, 50, 50]) === 20, "columnTolerance: half the min gap between distinct positions");
 ok(T.columnTolerance([7]) === 1, "columnTolerance: fewer than two distinct positions -> fallback 1");
 
+// ===================== boxClosure: the region a run patch re-renders =====================
+{
+  // the pass-per-box growth the breadth-first closure replaces, as a reference
+  function slowClosure(x0, y0, x1, y1, seed, among) {
+    const inn = [], out = [];
+    for (const s of seed) if (!inn[s]) { inn[s] = true; out.push(s); }
+    for (let grew = true; grew;) {
+      grew = false;
+      for (let j = 0; j < x0.length; j++) {
+        if (inn[j] || !among(j)) continue;
+        if (out.some((i) => x0[j] < x1[i] && x1[j] > x0[i] && y0[j] < y1[i] && y1[j] > y0[i])) { inn[j] = true; out.push(j); grew = true; }
+      }
+    }
+    return out;
+  }
+  const sorted = (a) => a.slice().sort((p, q) => p - q).join(",");
+  // random boxes, random seeds and a random `among` filter agree with the reference
+  let seedv = 7;
+  const rnd = () => { seedv = (seedv * 16807) % 2147483647; return seedv / 2147483647; };
+  let agree = true;
+  for (let t = 0; t < 200 && agree; t++) {
+    const n = 1 + Math.floor(rnd() * 40);
+    const x0 = [], y0 = [], x1 = [], y1 = [];
+    for (let j = 0; j < n; j++) {
+      const x = rnd() * 100, y = rnd() * 100;
+      x0.push(x); y0.push(y); x1.push(x + rnd() * 20); y1.push(y + rnd() * 20);
+    }
+    const seed = [Math.floor(rnd() * n), Math.floor(rnd() * n)];
+    const skip = Math.floor(rnd() * n);
+    const among = (j) => j !== skip;
+    const a = T.boxClosure(x0, y0, x1, y1, seed, among), b = slowClosure(x0, y0, x1, y1, seed, among);
+    if (sorted(a) !== sorted(b) || a.length !== new Set(a).size) agree = false;
+  }
+  ok(agree, "boxClosure finds the same region as growing pass by pass (200 random scenes)");
+  ok(T.boxClosure([0, 10], [0, 0], [10, 20], [5, 5], [0], () => true).length === 1,
+    "boxes that only touch at an edge stay apart");
+  // a chain of overlapping labels with the touched one last
+  const m = 2000, cx0 = [], cy0 = [], cx1 = [], cy1 = [];
+  for (let j = 0; j < m; j++) { cx0.push(10 * j); cx1.push(10 * j + 30); cy0.push(0); cy1.push(10); }
+  const chain = T.boxClosure(cx0, cy0, cx1, cy1, [m - 1], () => true);
+  ok(chain.length === m && chain[0] === m - 1, "a chain of overlapping boxes is taken in whole, seed first");
+}
+
 finish();
