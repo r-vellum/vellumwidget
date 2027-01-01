@@ -84,8 +84,11 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(e.querySelector('[data-key="a"]').classList.contains("vellumwidget-selected") === false, "svg: (and the selection classes)");
 }
 
-// A selection change moves only the nodes that joined or left it, and the
-// paint order it leaves is the one raising that selection afresh gives.
+// A selection change moves only the nodes that joined or left it. On this
+// fixture the paint order it leaves is the one a fresh raise of the same
+// selection gives. (Where a layer mixes several series groups and mark types
+// the order can depend on the selection's history, as it did before nodes
+// were moved incrementally.)
 {
   const svgP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<g data-vellum-id="layer-1-point-g1"><circle data-key="a"/><circle data-key="b"/><circle data-key="b" fill="none"/><circle data-key="c"/></g>' +
@@ -115,7 +118,7 @@ const { ok, window, document, mount, finish } = require("./harness");
     ref.inst._call("select", sel.slice());
     if (paint(inc.el) !== paint(ref.el)) { same = false; firstBad = "[" + sel.join(",") + "] " + paint(inc.el) + " vs " + paint(ref.el); }
   }
-  ok(same, "300 selection changes leave the paint order a fresh raise gives " + firstBad);
+  ok(same, "on this fixture, 300 selection changes leave the paint order a fresh raise gives " + firstBad);
   inc.inst._call("clearSelection");
   ok(paint(inc.el) === original && !inc.el.querySelector("svg").innerHTML.includes("vw-home"), "clearing after the changes restores the paint order exactly");
   // one more key moves one node, not the selection
