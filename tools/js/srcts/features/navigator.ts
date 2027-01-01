@@ -2,6 +2,7 @@
 
 import { SVGNS } from "./constants";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
+import { windowDrag } from "../dom";
 import { fmtViewBox } from "../viewbox";
 
 // The thinnest stroke the mini-map draws, in screen px.
@@ -60,6 +61,8 @@ export function navigatorFeature(
   WidgetFns,
   "navToView" | "updateNav" | "buildNavigator"
 > & FeatureHooks {
+  // The window drag of the strip: dropping the navigator (a re-render) ends it.
+  const drag = windowDrag();
   // --- overview navigator (opt-in x-range strip) ---
   // Set the visible x-range from window fractions of the full extent (0..1), then
   // apply — reused by the drag handlers and the test seam. `xFrac` = left edge,
@@ -103,6 +106,7 @@ export function navigatorFeature(
 
   // Remove the strip, and the URL of an image still loading.
   function dropNavigator(): void {
+    drag.stop();
     if (ws.navEl) { ws.navEl.remove(); ws.navEl = null; ws.navWindow = null; }
     if (ws.navUrl) revokeNavUrl(ws.navUrl);
   }
@@ -202,23 +206,20 @@ export function navigatorFeature(
     let mode: "" | "pan" | "l" | "r" = "";
     let startFracX = 0, startFracW = 0, startPointer = 0;
     const stripFrac = (clientX: number): number => {
-      const r = ws.navEl!.getBoundingClientRect();
-      return r.width ? (clientX - r.left) / r.width : 0;
+      const r = ws.navEl ? ws.navEl.getBoundingClientRect() : null;
+      return r && r.width ? (clientX - r.left) / r.width : 0;
     };
     const onMove = (ev: PointerEvent): void => {
-      if (!mode || !ws.vb0) return;
+      if (!mode || !ws.vb0 || !ws.vb || !ws.navEl) return;
       const d = stripFrac(ev.clientX) - startPointer;
       if (mode === "pan") navToView(startFracX + d, startFracW);
       else if (mode === "l") { const nx = startFracX + d; navToView(nx, startFracW + (startFracX - nx)); }
       else if (mode === "r") navToView(startFracX, startFracW + d);
     };
-    const onUp = (ev: PointerEvent): void => {
+    const onUp = (): void => {
       mode = "";
-      ws.navWindow!.classList.remove("vellumwidget-nav-grabbing");
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      if (ev && (ev.target as Element).releasePointerCapture) { /* no-op */ }
+      drag.stop();
+      if (ws.navWindow) ws.navWindow.classList.remove("vellumwidget-nav-grabbing");
     };
     const start = (m: "pan" | "l" | "r") => (ev: PointerEvent): void => {
       if (!ws.vb0) return;
@@ -229,14 +230,12 @@ export function navigatorFeature(
       startFracW = ws.vb!.w / ws.vb0.w;
       startPointer = stripFrac(ev.clientX);
       if (m === "pan") ws.navWindow!.classList.add("vellumwidget-nav-grabbing");
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      drag.start(onMove, onUp);
     };
     ws.navWindow.addEventListener("pointerdown", start("pan"));
     hL.addEventListener("pointerdown", start("l"));
     hR.addEventListener("pointerdown", start("r"));
   }
 
-  return { navToView, updateNav, buildNavigator, reset: dropNavigator };
+  return { navToView, updateNav, buildNavigator, reset: dropNavigator, teardown: drag.stop };
 }

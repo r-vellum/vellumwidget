@@ -1,6 +1,6 @@
 // The continuous colorbar filter (srcts/features/colorbar.ts).
 "use strict";
-const { ok, mount, fireOn, finish } = require("./harness");
+const { ok, window, mount, fireOn, firePointer, finish } = require("./harness");
 
 // ===================== continuous colorbar filter (#12) =====================
 {
@@ -37,6 +37,22 @@ const { ok, mount, fireOn, finish } = require("./harness");
   C.inst._test.setColorRange(0, 50);
   ok(C.inst._test.colorHidden().length === 0, "colorbar: restoring the full range clears the filter");
   ok(C.el.querySelectorAll(".vellumwidget-colorfiltered").length === 0, "colorbar: no marks dimmed at the full range");
+}
+
+// ============ a re-render mid-drag ends the handle's window drag ============
+{
+  const P = () => ({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="100" viewBox="0 0 120 100"><path data-key="m1" d="M10 10h4v4z"/><path data-key="m2" d="M20 10h4v4z"/></svg>',
+    elements: { key: ["m1", "m2"], x0: [10, 20], y0: [10, 10], x1: [14, 24], y1: [14, 14], filter_value: [10, 40] },
+    options: { hover: true },
+    colorbar: { x0: 100, y0: 10, x1: 112, y1: 90, lo: 0, hi: 50, orientation: "v", reverse: false }
+  });
+  const C = mount(P());
+  firePointer(C.el.querySelector('[data-cb="a"]'), "pointerdown", 1, 105, 80);
+  C.inst.renderValue(P());
+  firePointer(window, "pointermove", 1, 105, 50, true);
+  firePointer(window, "pointerup", 1, 105, 50, true);
+  ok(C.inst._test.colorHidden().length === 0, "a handle drag begun before a re-render does not narrow the new colorbar (" + C.inst._test.colorHidden() + ")");
 }
 
 finish();

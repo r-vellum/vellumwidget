@@ -133,4 +133,29 @@ ok(!!el3.querySelector('.vellumwidget-toolbar [data-act="png"]'), "PNG download 
     "export: with no selection the nodes export unstyled");
 }
 
+// ============ toolbar buttons are plain buttons named by their action ============
+{
+  const { document } = require("./harness");
+  const m = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="x" d="M1 1h9v9z"/></svg>',
+    elements: [{ key: "x", x0: 1, y0: 1, x1: 10, y1: 10 }],
+    options: { toolbar: true, zoom: true, brush: true, select: true }
+  }, 200, 100);
+  const form = document.createElement("form");
+  document.body.appendChild(form);
+  form.appendChild(m.el);
+  let submitted = 0;
+  form.addEventListener("submit", (e) => { submitted++; e.preventDefault(); });
+  m.el.querySelector('[data-act="reset"]').click();
+  m.el.querySelector('[data-act="mode"]').click();
+  ok(submitted === 0, "a toolbar button inside a form does not submit it (" + submitted + " submits)");
+  const btns = Array.from(m.el.querySelectorAll(".vellumwidget-toolbar button"));
+  ok(btns.every((b) => b.type === "button"), "every toolbar button is type=button");
+  ok(btns.every((b) => b.getAttribute("aria-label") && b.getAttribute("aria-label") === b.title),
+    "every toolbar button is named by its action (" + btns.map((b) => b.getAttribute("aria-label")).join(" | ") + ")");
+  const mode = m.el.querySelector('[data-act="mode"]');
+  ok(/^Lasso/.test(mode.getAttribute("aria-label")), "the mode button's name follows the mode (" + mode.getAttribute("aria-label") + ")");
+  form.remove();
+}
+
 finish();
