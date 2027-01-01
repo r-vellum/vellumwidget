@@ -190,6 +190,54 @@ const { ok, untype, window, T, mount, firePointer, finish } = require("./harness
   ok(eA.querySelector("svg").getAttribute("viewBox") === "0 0 400 100", "max zoom: axis-aware zoom keeps the frame fixed at the cap");
 }
 
+// ============ wheel zoom follows the wheel's delta and stops at the full view ============
+{
+  const near = (a, b, e) => Math.abs(a - b) < (e || 1e-9);
+  const vb0 = { x: 0, y: 0, w: 200, h: 100 };
+  const full = T.zoomViewBoxCapped(vb0, vb0, 1 / 1.2, 100, 50, 100);
+  ok(full === vb0, "a zoom out at the full view returns the same view");
+  const last = T.zoomViewBoxCapped({ x: 10, y: 5, w: 180, h: 90 }, vb0, 1 / 1.2, 100, 50, 100);
+  ok(near(last.w, 200) && near(last.h, 100), "the last zoom out is cut to land on the full view");
+  const wide = { x: -50, y: -25, w: 300, h: 150 };
+  ok(T.zoomViewBoxCapped(wide, vb0, 1 / 1.2, 100, 50, 100) === wide, "a view wider than the full view zooms out no further");
+  ok(T.clampZoomFactor(vb0, vb0, 1.2, 100) === 1.2, "a zoom in from the full view is unchanged");
+  // a box zoom can leave x and y zoomed by different amounts: each axis
+  // grows up to the full view on its own
+  let uv = { x: 20, y: 45, w: 160, h: 10 };
+  for (let i = 0; i < 40; i++) uv = T.zoomViewBoxCapped(uv, vb0, 1 / 1.2, 100, 50, 100);
+  ok(near(uv.w, 200) && near(uv.h, 100), "zooming out a view zoomed more in y than in x reaches the full view on both axes (" + JSON.stringify(uv) + ")");
+  const v1 = T.zoomViewBoxCapped({ x: 20, y: 45, w: 160, h: 10 }, vb0, 1 / 1.2, 100, 50, 100);
+  ok(near((100 - v1.x) / v1.w, 80 / 160) && near((50 - v1.y) / v1.h, 5 / 10), "each axis zooms out about the anchor");
+  const { svg: s } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="a" d="M10 10h10v10z"/></svg>',
+    elements: [{ key: "a", x0: 10, y0: 10, x1: 20, y1: 20 }],
+    options: { hover: true, select: true, zoom: true }
+  }, 200, 100);
+  s.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 });
+  const wheel = (init) => {
+    const ev = new window.WheelEvent("wheel", Object.assign({ bubbles: true, cancelable: true, clientX: 100, clientY: 50 }, init));
+    Object.defineProperty(ev, "target", { value: s });
+    s.dispatchEvent(ev);
+    return ev;
+  };
+  const w = () => T.parseViewBox(s.getAttribute("viewBox")).w;
+  wheel({ deltaY: -120 });
+  const w1 = w();
+  ok(w1 < 200, "a wheel notch zooms in (" + w1 + " wide)");
+  const side = wheel({ deltaX: 40, deltaY: 0 });
+  ok(w() === w1 && !side.defaultPrevented, "a sideways wheel leaves the view as it is and scrolls the page");
+  wheel({ deltaY: -4 });
+  const w2 = w();
+  ok(w2 < w1 && w2 > w1 / 1.05, "a small trackpad delta zooms a little (" + w1 + " -> " + w2 + ")");
+  wheel({ deltaY: -1e6 });
+  ok(near(w2 / w(), 1.2, 1e-9), "one event zooms at most 1.2x");
+  wheel({ deltaY: -3, deltaMode: 1 });
+  ok(w() < w2 / 1.2, "a delta in lines zooms too");
+  for (let i = 0; i < 200; i++) wheel({ deltaY: 120 });
+  const v = T.parseViewBox(s.getAttribute("viewBox"));
+  ok(near(v.w, 200) && near(v.h, 100) && isFinite(v.x), "wheeling out stops at the full view (" + JSON.stringify(v) + ")");
+}
+
 // ============ browser shortcuts with Ctrl, Cmd or Alt stay with the browser ============
 {
   const { el: e, svg: s } = mount({

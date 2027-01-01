@@ -2,6 +2,7 @@
 
 import { SVGNS } from "./constants";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
+import { windowDrag } from "../dom";
 import { fmtViewBox } from "../viewbox";
 
 export function colorbarFeature(
@@ -10,6 +11,8 @@ export function colorbarFeature(
   WidgetFns,
   "setColorRange" | "buildColorbar"
 > & FeatureHooks {
+  // The window drag of a handle: removing the control (a re-render) ends it.
+  const drag = windowDrag();
   // --- continuous colorbar filter ---
   // Device-px position along the bar for a value (in the overlay's viewBox space),
   // and its inverse. `t` = value fraction (0 at lo, 1 at hi); orientation + reverse
@@ -115,6 +118,7 @@ export function colorbarFeature(
   }
 
   function buildColorbar(): void {
+    drag.stop();
     if (ws.colorbarLayer) { ws.colorbarLayer.remove(); ws.colorbarLayer = null; }
     ws.colorHiddenSet = {};
     ws.colorRange = null;
@@ -145,9 +149,7 @@ export function colorbarFeature(
     };
     const onUp = (): void => {
       dragWhich = "";
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      drag.stop();
     };
     ws.colorbarLayer.addEventListener("pointerdown", function (ev) {
       const w = (ev.target as Element).getAttribute && (ev.target as Element).getAttribute("data-cb");
@@ -155,9 +157,7 @@ export function colorbarFeature(
       ev.preventDefault();
       ev.stopPropagation();
       dragWhich = w;
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      drag.start(onMove, onUp);
     });
     ws.colorbarLayer.addEventListener("dblclick", function (ev) {
       if (!ws.colorbar) return;
@@ -167,9 +167,10 @@ export function colorbarFeature(
   }
 
   function reset(): void {
+    drag.stop();
     if (ws.colorbarLayer) ws.colorbarLayer.remove();
     ws.el.classList.remove("vellumwidget-cb-v", "vellumwidget-cb-h");
   }
 
-  return { setColorRange, buildColorbar, reset };
+  return { setColorRange, buildColorbar, reset, teardown: drag.stop };
 }

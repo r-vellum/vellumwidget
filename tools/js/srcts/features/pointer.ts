@@ -1,7 +1,7 @@
 // Pointer interaction: hover, brush / lasso / pan drags, touch pinch-zoom,
 // click, double click, wheel and keyboard.
 
-import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf } from "../dom";
+import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf, windowDrag } from "../dom";
 import { SVGNS } from "./constants";
 import { hasBbox } from "../geometry";
 import { openLink } from "../tooltip";
@@ -320,8 +320,9 @@ export function pointerFeature(
   }
 
   // Drag move/up are bound to `window` only for the lifetime of a press (added
-  // in onDown, removed in onDragUp), so a drag that leaves the svg still
-  // resolves without leaking global listeners across widgets.
+  // in onDown, removed in onDragUp or reset), so a drag that leaves the svg
+  // still resolves without leaking global listeners across widgets.
+  const drag = windowDrag();
   function onDragMove(ev: PointerEvent): void {
     if (ws.pointers.has(ev.pointerId)) {
       ws.pointers.set(ev.pointerId, { cx: ev.clientX, cy: ev.clientY });
@@ -383,11 +384,9 @@ export function pointerFeature(
     // Ignore non-primary mouse buttons; touch/pen have button 0/-1.
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     ws.pointers.set(ev.pointerId, { cx: ev.clientX, cy: ev.clientY });
-    // Drag move/up bind to `window` for the lifetime of a press (addEventListener
-    // dedups identical listeners, so repeated downs don't stack them).
-    window.addEventListener("pointermove", onDragMove);
-    window.addEventListener("pointerup", onDragUp);
-    window.addEventListener("pointercancel", onDragUp);
+    // Drag move/up bind to `window` for the lifetime of a press (a second
+    // finger's press finds them bound already).
+    drag.start(onDragMove, onDragUp);
     if (ws.pointers.size >= 2 && ws.opts.zoom) {
       // A second finger: start a pinch, abandoning any nascent single drag.
       const pts = Array.from(ws.pointers.values());
@@ -414,9 +413,7 @@ export function pointerFeature(
     if (ws.pointers.size < 2) ws.pinchDist = 0;
     if (ws.pointers.size === 0) {
       ws.anchorPanel = null;
-      window.removeEventListener("pointermove", onDragMove);
-      window.removeEventListener("pointerup", onDragUp);
-      window.removeEventListener("pointercancel", onDragUp);
+      drag.stop();
     }
     if (wasPinch) {
       ws.down = null;
@@ -589,12 +586,28 @@ export function pointerFeature(
     if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendDblClick(series);
   }
 
+  // The zoom factor for one wheel event, from the size of its delta: a mouse
+  // notch (about 100 px) zooms about 1.15x, and a trackpad's many small deltas
+  // add up to the same zoom per distance instead of 20% per event. Lines and
+  // pages are turned into pixels first; a pinch (a wheel with ctrlKey) reports
+  // small deltas, so it counts ten times. Each event is held to 1.2x either way,
+  // so a fast flick or a page delta can't leap through the zoom range.
+  function wheelFactor(ev: WheelEvent): number {
+    const unit = ev.deltaMode === 1 ? 0.05 : ev.deltaMode === 2 ? 1 : 0.002;
+    const step = Math.log(1.2) / Math.LN2;
+    const e = -ev.deltaY * unit * (ev.ctrlKey ? 10 : 1);
+    return Math.pow(2, Math.max(-step, Math.min(step, e)));
+  }
+
   function onWheel(ev: WheelEvent): void {
     if (!ws.opts.zoom || !ws.vb) return;
+    // A sideways swipe (or shift+wheel) has no vertical delta: not a zoom,
+    // so the page keeps it.
+    if (!ev.deltaY) return;
     ev.preventDefault();
     ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
-    const factor = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
+    const factor = wheelFactor(ev);
     // Capped at the maximum zoom: the last step lands on the limit with the
     // point under the cursor fixed; past it the wheel is a no-op, so the view
     // doesn't creep.
@@ -691,14 +704,12 @@ export function pointerFeature(
   // replaced: drop its window listeners, brush box and lasso outline, so the
   // new scene starts with no pointer down (its state starts empty).
   function reset(): void {
-    window.removeEventListener("pointermove", onDragMove);
-    window.removeEventListener("pointerup", onDragUp);
-    window.removeEventListener("pointercancel", onDragUp);
+    drag.stop();
     hideBrush();
     clearLasso();
     ws.el.classList.remove("vellumwidget-panning");
     sourceSig = null; // the source feature's own reset hides the popover
   }
 
-  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset };
+  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset, teardown: drag.stop };
 }

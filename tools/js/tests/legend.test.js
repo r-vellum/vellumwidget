@@ -442,4 +442,36 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   delete window.Shiny;
 }
 
+// ============ a double-click isolates within its own legend ============
+{
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40">' +
+    '<path data-key="a" d="M1 1h5v5z"/><path data-key="b" d="M8 1h5v5z"/><path data-key="c" d="M20 1h5v5z"/>' +
+    '<path data-key="legend:color:s" d="M80 1h5v5z"/><path data-key="legend:color:t" d="M80 12h5v5z"/>' +
+    '<path data-key="legend:shape:x" d="M90 1h5v5z"/><path data-key="legend:shape:y" d="M90 12h5v5z"/></svg>';
+  const els = [
+    { key: "a", legend: ["color:s", "shape:x"], x0: 1, y0: 1, x1: 6, y1: 6 },
+    { key: "b", legend: ["color:t", "shape:y"], x0: 8, y0: 1, x1: 13, y1: 6 },
+    { key: "c", legend: ["color:s", "shape:y"], x0: 20, y0: 1, x1: 25, y1: 6 },
+    { key: "legend:color:s", legend_for: "color:s", x0: 80, y0: 1, x1: 85, y1: 6 },
+    { key: "legend:color:t", legend_for: "color:t", x0: 80, y0: 12, x1: 85, y1: 17 },
+    { key: "legend:shape:x", legend_for: "shape:x", x0: 90, y0: 1, x1: 95, y1: 6 },
+    { key: "legend:shape:y", legend_for: "shape:y", x0: 90, y0: 12, x1: 95, y1: 17 },
+  ];
+  const m = mount({ svg, elements: els, options: { hover: true, select: true, legendClick: "hide", legendDblclickMs: 0 } });
+  const s = m.el.querySelector("svg");
+  const dbl = (k) => {
+    const t = m.el.querySelector('[data-key="legend:' + k + '"]');
+    fireOn(s, "click", t, { detail: 1 }); fireOn(s, "click", t, { detail: 2 }); fireOn(s, "dblclick", t, { detail: 2 });
+  };
+  const hidden = () => Array.from(m.el.querySelectorAll(".vellumwidget-legend-hidden"))
+    .map((e) => e.getAttribute("data-key")).filter((k) => k.indexOf("legend:") !== 0).sort().join(",");
+  dbl("color:s");
+  ok(hidden() === "b" && JSON.stringify(m.inst._test.legendOff()) === '["color:t"]',
+    "with two legends a double-click hides only the other keys of its own legend (hidden: " + hidden() + ")");
+  dbl("shape:y");
+  ok(hidden() === "a,b", "isolating in a second legend keeps the first legend's isolation (hidden: " + hidden() + ")");
+  dbl("color:s");
+  ok(hidden() === "a", "a second double-click restores only its own legend (hidden: " + hidden() + ")");
+}
+
 finish();
