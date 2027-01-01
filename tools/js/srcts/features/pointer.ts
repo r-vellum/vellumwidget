@@ -688,5 +688,5 @@ export function pointerFeature(
     sourceSig = null; // the source feature's own reset hides the popover
   }
 
-  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset };
+  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset, teardown: drag.stop };
 }

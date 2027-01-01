@@ -88,8 +88,9 @@ export const DRAG_THRESHOLD = 3; // px before a mousedown becomes a drag (vs a c
 // pointerup / pointercancel on `window` while a pointer is down, so it keeps
 // tracking once the pointer leaves the widget; `stop()` unbinds them. A
 // feature keeps one per gesture in its own scope and stops it from its
-// reset(), so a re-render mid-drag leaves no listener behind to throw on a
-// removed element or drive the new scene.
+// reset() and teardown(), so a re-render mid-drag, or the widget leaving the
+// page, leaves no listener behind to throw on a removed element or drive the
+// new scene.
 export interface WindowDrag {
   // Bind `move` and `up` (a drag already bound to other handlers is stopped
   // first; binding the same pair again changes nothing).

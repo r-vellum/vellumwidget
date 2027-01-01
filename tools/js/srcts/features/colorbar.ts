@@ -172,5 +172,5 @@ export function colorbarFeature(
     ws.el.classList.remove("vellumwidget-cb-v", "vellumwidget-cb-h");
   }
 
-  return { setColorRange, buildColorbar, reset };
+  return { setColorRange, buildColorbar, reset, teardown: drag.stop };
 }

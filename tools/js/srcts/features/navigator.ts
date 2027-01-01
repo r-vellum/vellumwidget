@@ -237,5 +237,5 @@ export function navigatorFeature(
     hR.addEventListener("pointerdown", start("r"));
   }
 
-  return { navToView, updateNav, buildNavigator, reset: dropNavigator };
+  return { navToView, updateNav, buildNavigator, reset: dropNavigator, teardown: drag.stop };
 }
