@@ -8,6 +8,16 @@ const { ok, untype, window, T, mount, finish } = require("./harness");
 ok(T.nativeToData({ transform: "identity" }, 5) === 5, "nativeToData: identity");
 ok(T.nativeToData({ transform: "log10" }, 2) === 100, "nativeToData: log10 -> 10^n");
 ok(T.nativeToData({ transform: "sqrt" }, 3) === 9, "nativeToData: sqrt -> n^2");
+ok(T.nativeToData({ transform: "sqrt" }, -0.5) === 0, "nativeToData: a negative sqrt native value is data 0");
+{
+  // A brush over the expansion below a sqrt axis's zero takes in the marks at 0.
+  const p = { name: "p", px0: 0, px1: 100, py0: 0, py1: 100,
+    x: { transform: "sqrt", type: "continuous", native_lo: -0.5, native_hi: 9.5 },
+    y: { transform: "identity", type: "continuous", native_lo: 0, native_hi: 1 } };
+  const r = T.intervalRangeOf(p, { x0: 0, x1: 30, y0: 0, y1: 100 }, ["x"]);
+  ok(r && r.x.lo === 0 && Math.abs(r.x.hi - 6.25) < 1e-9, "a sqrt brush from below zero starts at data 0 (" + JSON.stringify(r) + ")");
+  ok(T.inInterval({ key: "b", ix: 0 }, r) && T.inInterval({ key: "a", ix: 1 }, r), "a mark at data 0 is inside a sqrt brush that covers it");
+}
 {
   const p = {
     name: "panel-1-1", px0: 100, py0: 10, px1: 500, py1: 410,
