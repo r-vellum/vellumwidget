@@ -84,6 +84,46 @@ export function isTiplessLabel(m: ElemMeta | null | undefined, k: string): boole
 
 export const DRAG_THRESHOLD = 3; // px before a mousedown becomes a drag (vs a click)
 
+// The window listeners of a drag in progress. A drag binds pointermove /
+// pointerup / pointercancel on `window` while a pointer is down, so it keeps
+// tracking once the pointer leaves the widget; `stop()` unbinds them. A
+// feature keeps one per gesture in its own scope and stops it from its
+// reset() and teardown(), so a re-render mid-drag, or the widget leaving the
+// page, leaves no listener behind to throw on a removed element or drive the
+// new scene.
+export interface WindowDrag {
+  // Bind `move` and `up` (a drag already bound to other handlers is stopped
+  // first; binding the same pair again changes nothing).
+  start(move: (ev: PointerEvent) => void, up: (ev: PointerEvent) => void): void;
+  stop(): void;
+  active(): boolean;
+}
+export function windowDrag(): WindowDrag {
+  let move: ((ev: PointerEvent) => void) | null = null;
+  let up: ((ev: PointerEvent) => void) | null = null;
+  const stop = (): void => {
+    if (move) window.removeEventListener("pointermove", move);
+    if (up) {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    }
+    move = up = null;
+  };
+  return {
+    start(m, u) {
+      if (m === move && u === up) return;
+      stop();
+      move = m;
+      up = u;
+      window.addEventListener("pointermove", m);
+      window.addEventListener("pointerup", u);
+      window.addEventListener("pointercancel", u);
+    },
+    stop,
+    active() { return move !== null; },
+  };
+}
+
 // A key as people see it: vellumplot keys a multi-row mark (a line
 // series) "<first row key>\u241fs<layer>", apart from its rows; a tooltip
 // fallback, a screen-reader label and the hover / click inputs show its first

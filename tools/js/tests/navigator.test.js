@@ -1,6 +1,6 @@
 // The overview navigator (srcts/features/navigator.ts).
 "use strict";
-const { ok, window, T, mount, miniSvg, finish } = require("./harness");
+const { ok, window, T, mount, miniSvg, firePointer, finish } = require("./harness");
 
 // ===================== overview navigator (#6) =====================
 {
@@ -121,6 +121,40 @@ const { ok, window, T, mount, miniSvg, finish } = require("./harness");
     "navigator: an image that fails to load from its blob URL takes the data URL");
   URLs.createObjectURL = createObjectURL;
   URLs.revokeObjectURL = revokeObjectURL;
+}
+
+// ============ a re-render mid-drag ends the strip's window drag ============
+{
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40"><path data-key="k" d="M40 15h20v10z"/></svg>';
+  const P = (nav) => ({ svg, elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] }, options: { hover: true, zoom: true, navigator: nav } });
+  const strip = (m) => { m.el.querySelector(".vellumwidget-nav").getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 56 }); };
+  const errors = [];
+  const onErr = (e) => { errors.push(e.message || String(e.error)); e.preventDefault(); };
+  window.addEventListener("error", onErr);
+  const N = mount(P(true));
+  strip(N);
+  N.inst._test.navToView(0.25, 0.5);
+  firePointer(N.el.querySelector(".vellumwidget-nav-window"), "pointerdown", 1, 30, 10);
+  N.inst.renderValue(P(false));
+  const v0 = N.el.querySelector("svg").getAttribute("viewBox");
+  let threw = null;
+  try {
+    firePointer(window, "pointermove", 1, 50, 10, true);
+    firePointer(window, "pointerup", 1, 50, 10, true);
+  } catch (e) { threw = e.message; }
+  ok(threw === null && errors.length === 0 && N.el.querySelector("svg").getAttribute("viewBox") === v0,
+    "after a re-render without a navigator, the old drag's pointer events do nothing (" + (threw || errors.join("; ") || "quiet") + ")");
+  const M = mount(P(true));
+  strip(M);
+  M.inst._test.navToView(0.25, 0.5);
+  firePointer(M.el.querySelector(".vellumwidget-nav-window"), "pointerdown", 1, 30, 10);
+  M.inst.renderValue(P(true));
+  strip(M);
+  const m0 = M.el.querySelector("svg").getAttribute("viewBox");
+  firePointer(window, "pointermove", 1, 60, 10, true);
+  ok(M.el.querySelector("svg").getAttribute("viewBox") === m0, "a drag begun before a re-render does not pan the rebuilt navigator's scene");
+  firePointer(window, "pointerup", 1, 60, 10, true);
+  window.removeEventListener("error", onErr);
 }
 
 finish();

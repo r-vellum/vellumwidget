@@ -1,7 +1,7 @@
 // Pointer interaction: hover, brush / lasso / pan drags, touch pinch-zoom,
 // click, double click, wheel and keyboard.
 
-import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf } from "../dom";
+import { DRAG_THRESHOLD, isTiplessLabel, keyOf, shownKey, vellumIdOf, windowDrag } from "../dom";
 import { SVGNS } from "./constants";
 import { hasBbox } from "../geometry";
 import { openLink } from "../tooltip";
@@ -320,8 +320,9 @@ export function pointerFeature(
   }
 
   // Drag move/up are bound to `window` only for the lifetime of a press (added
-  // in onDown, removed in onDragUp), so a drag that leaves the svg still
-  // resolves without leaking global listeners across widgets.
+  // in onDown, removed in onDragUp or reset), so a drag that leaves the svg
+  // still resolves without leaking global listeners across widgets.
+  const drag = windowDrag();
   function onDragMove(ev: PointerEvent): void {
     if (ws.pointers.has(ev.pointerId)) {
       ws.pointers.set(ev.pointerId, { cx: ev.clientX, cy: ev.clientY });
@@ -383,11 +384,9 @@ export function pointerFeature(
     // Ignore non-primary mouse buttons; touch/pen have button 0/-1.
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     ws.pointers.set(ev.pointerId, { cx: ev.clientX, cy: ev.clientY });
-    // Drag move/up bind to `window` for the lifetime of a press (addEventListener
-    // dedups identical listeners, so repeated downs don't stack them).
-    window.addEventListener("pointermove", onDragMove);
-    window.addEventListener("pointerup", onDragUp);
-    window.addEventListener("pointercancel", onDragUp);
+    // Drag move/up bind to `window` for the lifetime of a press (a second
+    // finger's press finds them bound already).
+    drag.start(onDragMove, onDragUp);
     if (ws.pointers.size >= 2 && ws.opts.zoom) {
       // A second finger: start a pinch, abandoning any nascent single drag.
       const pts = Array.from(ws.pointers.values());
@@ -414,9 +413,7 @@ export function pointerFeature(
     if (ws.pointers.size < 2) ws.pinchDist = 0;
     if (ws.pointers.size === 0) {
       ws.anchorPanel = null;
-      window.removeEventListener("pointermove", onDragMove);
-      window.removeEventListener("pointerup", onDragUp);
-      window.removeEventListener("pointercancel", onDragUp);
+      drag.stop();
     }
     if (wasPinch) {
       ws.down = null;
@@ -684,14 +681,12 @@ export function pointerFeature(
   // replaced: drop its window listeners, brush box and lasso outline, so the
   // new scene starts with no pointer down (its state starts empty).
   function reset(): void {
-    window.removeEventListener("pointermove", onDragMove);
-    window.removeEventListener("pointerup", onDragUp);
-    window.removeEventListener("pointercancel", onDragUp);
+    drag.stop();
     hideBrush();
     clearLasso();
     ws.el.classList.remove("vellumwidget-panning");
     sourceSig = null; // the source feature's own reset hides the popover
   }
 
-  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset };
+  return { clearLasso, onHoverMove, onHoverLeave, onDown, onClick, onDblClick, onWheel, onKey, plainBrushKeys, reset, teardown: drag.stop };
 }
