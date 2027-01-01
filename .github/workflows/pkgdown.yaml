@@ -64,7 +64,10 @@ jobs:
             *) why="a $EVENT run builds against the main branches on GitHub" ;;
           esac
           if [ -z "$why" ] && [ "$EVENT" = pull_request ]; then
-            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+            # Apart from the tr, so a failing gh fails the step (a pipe keeps
+            # only the last command's status) instead of reading no ref lines.
+            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')
+            body=$(printf '%s' "$body" | tr -d '\r')
             # The same lines the ref step below acts on, so the placeholder in
             # the PR template does not count.
             if printf '%s\n' "$body" | grep -Eq '^[[:space:]]*(vellum|vellumplot)-ref:[[:space:]]*[^[:space:]]+[[:space:]]*$'; then
@@ -145,6 +148,14 @@ jobs:
             Rscript "$RUNNER_TEMP/universe-deps.R" strip
             echo "options(repos = c(getOption(\"repos\"), vellum = \"$REPO\"))" >> ~/.Rprofile
             echo "source=false" >> "$GITHUB_OUTPUT"
+            # pak records a binary's version as its RemoteSha, so a library
+            # restored from the cache would keep an older binary of the same
+            # dev version; `?reinstall` fetches the current one every run.
+            {
+              echo "reinstall<<REINSTALL_EOF"
+              while read -r p version; do echo "$p=?reinstall"; done < "$RUNNER_TEMP/universe.txt"
+              echo "REINSTALL_EOF"
+            } >> "$GITHUB_OUTPUT"
             Rscript -e 'cat("repos:", getOption("repos"), "\n")'
             echo "::notice::r-vellum dependencies from r-universe binaries: $built_from"
           else
@@ -172,7 +183,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+          # Apart from the tr, so a failing gh fails the step (a pipe keeps
+          # only the last command's status) instead of reading no ref lines.
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')
+          body=$(printf '%s' "$body" | tr -d '\r')
           : > "$RUNNER_TEMP/ref-packages.txt"
           for pkg in vellum vellumplot; do
             ref=$(printf '%s\n' "$body" | sed -n "s/^[[:space:]]*$pkg-ref:[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/p" | head -n 1)
@@ -230,6 +244,7 @@ jobs:
             any::quarto
             local::.
             ${{ steps.refs.outputs.packages }}
+            ${{ steps.deps.outputs.reinstall }}
           needs: website
 
       - name: Build site
