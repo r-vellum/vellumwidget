@@ -26,7 +26,10 @@ export function canInvert(ax: AxisScale | undefined): ax is AxisScale {
 export function nativeToData(ax: AxisScale, nv: number): number {
   switch (ax.transform) {
     case "log10": return Math.pow(10, nv);
-    case "sqrt": return nv * nv;
+    // The expansion below a zero minimum sits at negative native values; sqrt
+    // data is never negative, so it is data 0 (scales::sqrt_trans on its
+    // clamped domain), not the square of the native value.
+    case "sqrt": return nv <= 0 ? 0 : nv * nv;
     case "reverse": return nv; // identity map; the reversal is the decreasing domain
     default: return nv; // identity (and date/datetime epochs)
   }
