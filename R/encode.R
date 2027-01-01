@@ -1066,20 +1066,51 @@
 # hole is not a hit (vellum's `pick_table` does the same). It is OMITTED unless
 # some element is even-odd: absent means nonzero, the engine's default, and an
 # engine older than the `rule` column (vellum < 0.7.2) ships none.
-# NULL when the scene has no such elements, or when the vertex count exceeds
-# `.GEOMETRY_MAX_VERTICES` -- above that the payload cost outweighs the picking
-# accuracy and the runtime falls back to boxes, as it does for an older payload.
+#
+# In raster mode with a display list, `listed` names the keys the list draws
+# exactly (`.listed_geometry_keys()`): the runtime derives their shapes from the
+# list's paths, so their vertices are left out before anything else, and the
+# block gains `dl = 1`, which tells the runtime to look in the list. It carries
+# the flag even when no vertices remain.
+# NULL when the scene has no such elements, or when the vertex count left
+# exceeds `.GEOMETRY_MAX_VERTICES` -- above that the payload cost outweighs the
+# picking accuracy and the runtime falls back to boxes, as it does for an older
+# payload (the listed keys keep their exact shapes: the block is then empty
+# with `dl = 1`).
 .GEOMETRY_MAX_VERTICES <- 500000L
 
-.vellumwidget_geometry <- function(scene) {
+.vellumwidget_geometry <- function(scene, listed = character()) {
   g <- vellum::vl_element_geometry(scene)
   if (is.null(g) || !nrow(g)) {
     return(NULL)
   }
+  .geometry_block(g, listed)
+}
+
+# The wire block from `vl_element_geometry()`'s rows (see above).
+.geometry_block <- function(g, listed = character()) {
   g <- .turned_boxes_as_polygons(g)
   g <- g[g$kind %in% .GEOMETRY_KINDS, , drop = FALSE]
   if (!nrow(g)) {
     return(NULL)
+  }
+  # A key owns whole elements, so dropping its rows keeps every other
+  # element's vertex run intact.
+  in_list <- as.character(g$key) %in% listed
+  dl <- if (any(in_list)) 1L
+  if (!is.null(dl)) {
+    g <- g[!in_list, , drop = FALSE]
+  }
+  empty <- list(
+    key = character(),
+    kind = character(),
+    n = integer(),
+    x = numeric(),
+    y = numeric(),
+    dl = dl
+  )
+  if (!nrow(g)) {
+    return(empty)
   }
   if (nrow(g) > .GEOMETRY_MAX_VERTICES) {
     message(
@@ -1089,7 +1120,7 @@
       .GEOMETRY_MAX_VERTICES,
       "); hit-testing falls back to bounding boxes for this widget."
     )
-    return(NULL)
+    return(if (!is.null(dl)) empty)
   }
   # `vl_element_geometry()` is one row per vertex with `vertex` restarting at 1 for
   # each element, so the starts are exactly where it is 1. A key may own several
@@ -1097,7 +1128,7 @@
   # end label) -- they stay separate here and the runtime takes the minimum.
   starts <- which(g$vertex == 1L)
   if (!length(starts)) {
-    return(NULL)
+    return(if (!is.null(dl)) empty)
   }
   n <- diff(c(starts, nrow(g) + 1L))
   # Ring runs: a new run wherever the element changes or the ring index does.
@@ -1121,7 +1152,8 @@
     y = round(as.numeric(g$y), 2),
     nr = if (multi) as.integer(nr),
     rl = if (multi) as.integer(rl),
-    eo = if (any(eo)) as.integer(eo)
+    eo = if (any(eo)) as.integer(eo),
+    dl = dl
   ))
 }
 
@@ -1155,53 +1187,24 @@
   g
 }
 
-# Drop from the geometry block every element whose key the raster display list
-# draws exactly (no flagged record) with at least one path record: the runtime
-# derives those keys' shapes from the list's paths instead (`geometryFromList()`
-# in picking.ts), so the vertices don't ship twice. For line-heavy
-# plots the block was most of the payload (spirals 1.40 of 2.39 MB, a world
-# map 1.41 of 2.15 MB). The list's paths are what is drawn: the same vertices
-# to within its coordinate precision, with a ribbon's outline for a tapered
-# line and the renderer's simplified outline for a dense density curve. The
-# block keeps the rest and gains `dl = 1`, which tells the runtime to look in
-# the list; an older runtime, which ignores it, falls back to boxes for the
-# dropped keys.
-.drop_listed_geometry <- function(geom, dl, keys) {
-  if (is.null(geom) || is.null(dl) || !dl$n) {
-    return(geom)
+# The keys the raster display list draws exactly (no flagged record) with at
+# least one path record: the runtime derives those keys' shapes from the
+# list's paths instead (`geometryFromList()` in picking.ts), so
+# `.vellumwidget_geometry()` leaves their vertices out rather than ship them
+# twice. For line-heavy plots the block was most of the payload (spirals 1.40
+# of 2.39 MB, a world map 1.41 of 2.15 MB). The list's paths are what is
+# drawn: the same vertices to within its coordinate precision, with a ribbon's
+# outline for a tapered line and the renderer's simplified outline for a dense
+# density curve. An older runtime, which ignores the block's `dl` flag, falls
+# back to boxes for the left-out keys.
+.listed_geometry_keys <- function(dl, keys) {
+  if (is.null(dl) || !dl$n) {
+    return(character())
   }
   kt <- .dl_key_table(dl, keys)
   rk <- kt[.dl_col(dl$record$key) + 1L]
   paths <- unique(rk[.dl_col(dl$record$kind) == 2L])
-  listed <- intersect(.dl_exact_keys(dl, keys), paths)
-  drop <- geom$key %in% listed
-  if (!any(drop)) {
-    return(geom)
-  }
-  n <- geom$n
-  keep_v <- rep.int(!drop, n)
-  out <- list(
-    key = geom$key[!drop],
-    kind = geom$kind[!drop],
-    n = n[!drop],
-    x = geom$x[keep_v],
-    y = geom$y[keep_v]
-  )
-  if (!is.null(geom$nr)) {
-    nr <- geom$nr
-    out$nr <- nr[!drop]
-    # each element owns `max(nr, 1)` ring lengths in `rl`
-    out$rl <- geom$rl[rep.int(!drop, pmax(nr, 1L))]
-    if (all(out$nr <= 1L)) {
-      out$nr <- out$rl <- NULL
-    }
-  }
-  if (!is.null(geom$eo)) {
-    out$eo <- geom$eo[!drop]
-    if (!any(out$eo == 1L)) out$eo <- NULL
-  }
-  out$dl <- 1L
-  out
+  intersect(.dl_exact_keys(dl, keys), paths)
 }
 
 # The per-panel geometry + scale descriptors the runtime needs to map device
