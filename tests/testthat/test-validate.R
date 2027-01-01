@@ -55,6 +55,18 @@ test_that("choice arguments report the allowed values and the argument", {
   expect_error(as_widget(s, select_mode = "nope"), "multiple")
   expect_error(render_options(mode = c("svg", "raster")), "`mode`")
   expect_error(render_options(text = 1), "`text`")
+  # a value that is not a single string is named by its type
+  expect_error(render_options(mode = NULL), "not NULL", class = "rlang_error")
+  expect_error(
+    render_options(mode = list("a")),
+    "not a list",
+    class = "rlang_error"
+  )
+  expect_error(
+    render_options(mode = mean),
+    "not a function",
+    class = "rlang_error"
+  )
 })
 
 test_that("numeric options are checked", {
