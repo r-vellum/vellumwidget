@@ -170,8 +170,8 @@ switches to the image (\code{raster_threshold}), and how SVG text is written
 
 \item{elementId}{Optional explicit widget DOM id.}
 
-\item{...}{Deprecated flat arguments, still accepted with a once-per-session
-warning: \code{tooltip_delay}, \code{tooltip_follow}, \code{tooltip_sticky} and
+\item{...}{Deprecated flat arguments, still accepted with a lifecycle
+deprecation warning: \code{tooltip_delay}, \code{tooltip_follow}, \code{tooltip_sticky} and
 \code{tooltip_style} (now \code{tooltip = tooltip_options()}), \code{export_filename} and
 \code{export_scale} (now \code{export = export_options()}), \code{navigator_height} (now
 \code{navigator = navigator_options()}), and \code{mode}, \code{raster_threshold} and
