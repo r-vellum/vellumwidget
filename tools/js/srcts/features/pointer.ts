@@ -604,11 +604,12 @@ export function pointerFeature(
 
   function onWheel(ev: WheelEvent): void {
     if (!ws.opts.zoom || !ws.vb) return;
+    // A sideways swipe (or shift+wheel) has no vertical delta: not a zoom,
+    // so the page keeps it.
+    if (!ev.deltaY) return;
     ev.preventDefault();
     ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
-    // A sideways swipe (or shift+wheel) has no vertical delta: not a zoom.
-    if (!ev.deltaY) return;
     const factor = wheelFactor(ev);
     // Capped at the maximum zoom: the last step lands on the limit with the
     // point under the cursor fixed; past it the wheel is a no-op, so the view
