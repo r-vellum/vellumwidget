@@ -1,8 +1,8 @@
 # ---
 # source: r-vellum/vellum
 # files: R/validate.R, R/scene-build.R
-# vellum: 0.23.0.9007 (7224bdbd)
-# md5: fb783070d8653f277a0a66bd202ff965
+# vellum: 0.23.0.9007 (e0767074)
+# md5: 2a47d203f7d1a503e7a477f52fc3e996
 # ---
 #
 # Argument validators vendored verbatim from vellum, so the vellum packages
@@ -55,8 +55,15 @@
     return(choices[[1L]])
   }
   if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
+    # A single string is shown as given; anything else (NULL, a list, a
+    # function, a vector) by its type, which `{.val}` cannot format.
+    shown <- if (is.character(x) && length(x) == 1L) {
+      cli::format_inline("{.val {x}}")
+    } else {
+      cli::format_inline("{.obj_type_friendly {x}}")
+    }
     cli::cli_abort(
-      "{.arg {arg}} must be one of {.or {.val {choices}}}, not {.val {x}}.",
+      "{.arg {arg}} must be one of {.or {.val {choices}}}, not {shown}.",
       call = call
     )
   }
