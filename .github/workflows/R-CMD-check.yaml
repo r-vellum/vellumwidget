@@ -14,12 +14,21 @@ on:
   # a release. The `Remotes:` entries (r-vellum/vellum, r-vellum/vellumplot)
   # resolve to each repo's default branch, so every run builds against main.
   schedule:
-    - cron: "0 4 * * *"
+    # Off the top of the hour, where GitHub delays scheduled runs by hours
+    # under load; the three nightlies are spread over 03:23-03:51 UTC.
+    - cron: "37 3 * * *"
   workflow_dispatch:
 
 name: R-CMD-check.yaml
 
 permissions: read-all
+
+# A new push to a pull request cancels that pull request's earlier run.
+# Every other run (a push to main, a scheduled or manual run) gets a group
+# of its own, so none of them is cancelled or left pending behind another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   R-CMD-check:
@@ -42,7 +51,7 @@ jobs:
       R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: r-lib/actions/setup-pandoc@v2
 
