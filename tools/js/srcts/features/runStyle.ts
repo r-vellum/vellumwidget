@@ -44,6 +44,7 @@ import { dimAlphaOf, MS_DIM, MS_HIDDEN, MS_MUTED, MUTED_ALPHA } from "./markStat
 import { RUN_BOX_PAD } from "./constants";
 import { asColumn } from "../elements";
 import { applyAffine6, parseTransformList } from "../geometry";
+import { boxClosure } from "../spatial";
 import { GLYPH_MARKS } from "../scales";
 import type { WidgetFns, WidgetState } from "../state";
 
@@ -223,26 +224,11 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
     return rasterise(svg, dl.runW, dl.runH, pngScale(r), done);
   }
 
-  // Grow the boxes of the marks `seed` (indices into run r's Geo) by every
-  // mark of the run (among `among`) whose box meets one already in, until
-  // none is added: the region whose marks a patch re-renders.
+  // The region a patch re-renders: the marks `seed` (indices into run r's
+  // Geo) grown by every mark of the run (among `among`) whose box meets one
+  // already in.
   function closure(g: Geo, seed: number[], among: (j: number) => boolean): number[] {
-    const inn: boolean[] = [];
-    const out: number[] = [];
-    for (let q = 0; q < seed.length; q++) if (!inn[seed[q]]) { inn[seed[q]] = true; out.push(seed[q]); }
-    for (let grew = true; grew;) {
-      grew = false;
-      for (let j = 0; j < g.k.length; j++) {
-        if (inn[j] || !among(j)) continue;
-        for (let q = 0; q < out.length; q++) {
-          const i = out[q];
-          if (g.x0[j] < g.x1[i] && g.x1[j] > g.x0[i] && g.y0[j] < g.y1[i] && g.y1[j] > g.y0[i]) {
-            inn[j] = true; out.push(j); grew = true; break;
-          }
-        }
-      }
-    }
-    return out;
+    return boxClosure(g.x0, g.y0, g.x1, g.y1, seed, among);
   }
 
   // Run r's patch for state signature `sig`: the touched marks' region cut

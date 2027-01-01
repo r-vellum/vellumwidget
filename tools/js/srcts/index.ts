@@ -45,7 +45,7 @@ import { boundPan, channelToNative, dataRect } from "./binds";
 import { axisForEncoding, inInterval, intervalKeys, intervalRangeOf, nativeToData, pxToDataX, pxToDataY, selEncodings } from "./scales";
 import { cssEscape, cssEscapePolyfill, dispatchProxyCall, findWidgetById, idSelector, registerProxyHandler, setIdleFallbackMs } from "./shiny";
 import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
-import { brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
+import { boxClosure, brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
 import type { FeatureHooks, WidgetFns } from "./state";
@@ -329,6 +329,7 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   distToSegment2,
   distToGeom,
   brushKeys,
+  boxClosure,
   parseColor,
   luminance,
   isDarkBg,
