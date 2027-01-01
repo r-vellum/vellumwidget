@@ -14,8 +14,15 @@ export function niceTicks(lo: number, hi: number, count: number): number[] {
   const mag = Math.pow(10, Math.floor(Math.log10(step0)));
   const norm = step0 / mag;
   const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  // A range only a few ulps wide (nanosecond epochs stored as doubles, zoomed
+  // in) has no ticks a double can tell apart, and a step below half an ulp
+  // never advances the loop: leave the axis unticked.
+  const big = Math.max(Math.abs(lo), Math.abs(hi));
+  if (hi - lo < big * 4e-16 * count || lo + step === lo || hi - step === hi) return [];
   const out: number[] = [];
-  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+  // The cap backs up the guard: a nice step gives at most count * 2 + 1 ticks.
+  const cap = count * 4 + 2;
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9 && out.length < cap; v += step) {
     out.push(Math.round(v / step) * step); // snap to the grid (kill fp drift)
   }
   return out;

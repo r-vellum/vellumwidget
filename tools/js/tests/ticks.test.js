@@ -482,4 +482,16 @@ const { ok, document, T, mount, finish } = require("./harness");
     "axis_zoom facets: an undescribed pannable panel is skipped, the other zooms");
 }
 
+// A range narrower than a double can tick (nanosecond epochs stored as
+// doubles, zoomed in) gives no ticks instead of looping forever.
+{
+  ok(T.niceTicks(1e6, 1e6 + 1e-10, 5).length === 0, "a sub-ulp range has no nice ticks");
+  ok(T.niceTicks(1.7e18, 1.7e18 + 600, 5).length === 0, "a range a few ulps wide has no nice ticks");
+  const wide = T.niceTicks(1.7e18, 1.7e18 + 1e6, 5);
+  ok(wide.length >= 2 && wide.length <= 11, "a range many ulps wide still ticks (" + wide.length + " ticks)");
+  const ns = { type: "continuous", transform: "identity", data_lo: 1.7e18, data_hi: 1.7e18 + 1000,
+    native_lo: 1.7e18, native_hi: 1.7e18 + 1000, breaks: [1.7e18], labels: ["1.7e+18"] };
+  ok(Array.isArray(T.axisTicks(ns, 1.7e18 + 300, 1.7e18 + 700, 5)), "re-ticking a sub-ulp zoomed axis returns");
+}
+
 finish();
