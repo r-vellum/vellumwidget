@@ -288,7 +288,7 @@ export function hoverFeature(
     ws.fx.shinyInput("hover", null); // hover ended -> input$<id>_hover = NULL (deduped)
     if (ws.lastHoverKeys.length) {
       ws.lastHoverKeys = [];
-      ws.fx.reevaluateInteractions(); // hover-triggered conditions revert
+      if (ws.fx.hoverDriven()) ws.fx.reevaluateInteractions(); // hover-triggered conditions revert
     }
   }
 

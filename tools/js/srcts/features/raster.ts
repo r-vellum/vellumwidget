@@ -1118,27 +1118,19 @@ export function rasterFeature(
     if (ws.fx.ringMode()) {
       drawHovFeedback(keys);
       // A hover-driven condition/filter still reacts, on the canvas.
-      if (ws.dl && hoverDriven()) { ws.lastHoverKeys = keys; ws.fx.reevaluateInteractions(); }
+      if (ws.dl && ws.fx.hoverDriven()) { ws.lastHoverKeys = keys; ws.fx.reevaluateInteractions(); }
       return;
     }
     ws.lastHoverKeys = keys;
     ws.fx.clearClass("vellumwidget-hl");
     ws.fx.addClassForKeys(keys, "vellumwidget-hl");
-    ws.fx.reevaluateInteractions(); // hover-triggered conditions react to the new set
+    // Hover-triggered conditions react to the new set; no other selection
+    // changed, so without one there is nothing to re-evaluate.
+    if (ws.fx.hoverDriven()) ws.fx.reevaluateInteractions();
     // Large scenes: dim via the holder + clone the hovered marks into the overlay
     // (O(hovered)); otherwise the CSS `.vellumwidget-hovering` rule dims per node.
     if (ws.largeDim) ws.fx.showHighlightOverlay(keys);
     else ws.el.classList.add("vellumwidget-hovering");
-  }
-
-  // Whether a condition or filter reads a hover selection.
-  function hoverDriven(): boolean {
-    const ix = ws.interactions;
-    if (!ix || !ix.selections) return false;
-    const used: Record<string, boolean> = {};
-    (ix.conditions || []).forEach((c) => (used[c.selection] = true));
-    (ix.filters || []).forEach((f) => (used[f.selection] = true));
-    return ix.selections.some((s) => s.on === "hover" && used[s.name]);
   }
 
   function setHover(k: string): void {
