@@ -276,7 +276,7 @@ vw_legend_show <- function(proxy, series = NULL) {
 #' @export
 vw_color_range <- function(proxy, range) {
   if (!is.null(range)) {
-    range <- sort(as.numeric(.check_range(range, "range")))
+    range <- sort(as.numeric(.check_lo_hi(range, "range")))
   }
   # NULL sends no `args`, which resets the range.
   .vw_proxy_call(proxy, "colorRange", range)
@@ -312,7 +312,7 @@ vw_anim_seek <- function(proxy, frame) {
     # I(): a single level stays an array in the JSON.
     return(list(levels = I(.check_values(r, arg, call = call))))
   }
-  r <- .check_range(r, arg, dates = TRUE, call = call)
+  r <- .check_lo_hi(r, arg, dates = TRUE, call = call)
   unit <- if (inherits(r, "Date")) {
     "day"
   } else if (inherits(r, "POSIXt")) {
@@ -335,7 +335,7 @@ vw_anim_seek <- function(proxy, frame) {
     y = .vw_range(y, "y", call = call)
   )
   if (!is.null(panel)) {
-    out$panel <- .check_string(panel, "panel", call = call)
+    out$panel <- .check_string(panel, "panel", allow_null = FALSE, call = call)
   }
   out[!vapply(out, is.null, logical(1))]
 }

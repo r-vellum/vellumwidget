@@ -65,7 +65,9 @@ tooltip_options <- function(
 ) {
   structure(
     list(
-      delay = .check_number(delay, "delay", min = 0, allow_null = TRUE) %||% 0,
+      delay = as.double(
+        .check_number(delay, "delay", min = 0, allow_null = TRUE) %||% 0
+      ),
       follow = .check_bool(follow, "follow"),
       sticky = .check_bool(sticky, "sticky"),
       style = .check_tooltip_style(style, "style")
@@ -83,8 +85,10 @@ tooltip_options <- function(
 export_options <- function(filename = "plot", scale = 1) {
   structure(
     list(
-      filename = .check_string(filename, "filename", allow_empty = FALSE),
-      scale = .check_number(scale, "scale", min = 0, min_inclusive = FALSE)
+      filename = .check_nonempty_string(filename, "filename"),
+      scale = as.double(
+        .check_number(scale, "scale", min = 0, inclusive = FALSE)
+      )
     ),
     class = "vellumwidget_export_options"
   )
@@ -99,7 +103,9 @@ export_options <- function(filename = "plot", scale = 1) {
 navigator_options <- function(height = 56) {
   structure(
     list(
-      height = .check_number(height, "height", min = 0, min_inclusive = FALSE)
+      height = as.double(
+        .check_number(height, "height", min = 0, inclusive = FALSE)
+      )
     ),
     class = "vellumwidget_navigator_options"
   )
@@ -221,14 +227,14 @@ render_options <- function(
   structure(
     list(
       mode = .check_choice(mode, c("auto", "svg", "raster"), "mode"),
-      raster_threshold = .check_number(
-        raster_threshold,
-        "raster_threshold",
-        min = 0
+      raster_threshold = as.double(
+        .check_number(raster_threshold, "raster_threshold", min = 0)
       ),
       text = .check_choice(text, c("native", "outline"), "text"),
-      max_marks = .check_number(max_marks, "max_marks", min = 0),
-      detail_marks = .check_number(detail_marks, "detail_marks", min = 0),
+      max_marks = as.double(.check_number(max_marks, "max_marks", min = 0)),
+      detail_marks = as.double(
+        .check_number(detail_marks, "detail_marks", min = 0)
+      ),
       webgl = .check_choice(webgl, c("auto", "always", "never"), "webgl"),
       precision = .check_choice(precision, c("compact", "f32"), "precision"),
       max_zoom = .check_max_zoom(max_zoom),
@@ -287,7 +293,7 @@ print.vellumwidget_render_options <- function(x, ...) {
 .MAX_ZOOM_LIMIT <- 10000
 
 .check_max_zoom <- function(x, call = parent.frame()) {
-  x <- .check_number(x, "max_zoom", min = 1, call = call)
+  x <- as.double(.check_number(x, "max_zoom", min = 1, call = call))
   if (x > .MAX_ZOOM_LIMIT) {
     cli::cli_abort(
       c(
