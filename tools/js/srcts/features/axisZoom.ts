@@ -33,6 +33,18 @@ export function axisZoomFeature(
   // zooming, and every fresh measure forces a synchronous layout, which after
   // a zoom step restyles every glyph in the pan group.
   let widthCache = new Map<string, number>();
+  // A web font that arrives after a label was measured changes its width:
+  // measure afresh then.
+  const fonts = typeof document !== "undefined" ? (document as Document & { fonts?: EventTarget }).fonts : undefined;
+  const dropWidths = function (): void { widthCache = new Map<string, number>(); };
+  // (listened to from the first setup on, again after a teardown: a widget
+  // put back in the page renders anew)
+  let fontsHeard = false;
+  function hearFonts(): void {
+    if (fontsHeard || !fonts || typeof fonts.addEventListener !== "function") return;
+    fonts.addEventListener("loadingdone", dropWidths);
+    fontsHeard = true;
+  }
 
   // Undo what the last setup built: its re-tick layer and grids, the
   // marginal transforms and what it learned about the axes.
@@ -59,6 +71,7 @@ export function axisZoomFeature(
   // Anything else leaves axisZoomActive false and the ordinary viewBox zoom stands.
   function setupAxisZoom(): void {
     dropAxisZoom();
+    hearFonts();
     // Raster mode zooms by axis only with the split render's mark layer inside
     // the pan groups; a single base image bakes the axes in.
     if (!ws.opts.axisZoom || (ws.rasterMode && ws.marksLayer !== "pans") || !ws.svgEl || !ws.vb0 || !ws.stage || !ws.panels.length) return;
@@ -755,9 +768,9 @@ export function axisZoomFeature(
     const title = lab.title;
     if (!ax || !title || lab.w0 === undefined || !ws.retickLayer) return ticks;
     const over = function (tk: Tick[]): number {
-      const ws_ = retickWidths(tk.map(function (x) { return x.label; }), lab);
+      const widths = retickWidths(tk.map(function (x) { return x.label; }), lab);
       let w = 0;
-      for (let i = 0; i < ws_.length; i++) w = Math.max(w, ws_[i]);
+      for (let i = 0; i < widths.length; i++) w = Math.max(w, widths[i]);
       return w - lab.w0! - title.room;
     };
     if (over(ticks) <= 0.5) return ticks;
@@ -1123,5 +1136,10 @@ export function axisZoomFeature(
     }
   }
 
-  return { setupAxisZoom, applyPanTransforms, retick, reset: dropAxisZoom };
+  function teardown(): void {
+    if (fontsHeard && fonts) fonts.removeEventListener("loadingdone", dropWidths);
+    fontsHeard = false;
+  }
+
+  return { setupAxisZoom, applyPanTransforms, retick, reset: dropAxisZoom, teardown };
 }

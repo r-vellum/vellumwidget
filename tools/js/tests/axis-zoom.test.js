@@ -163,6 +163,25 @@ const { ok, window, T, mount, fireOn, finish } = require("./harness");
       reads = 0;
       tz.inst._test.setView({ x: 90.5, y: 49, w: 2, h: 1 });
       ok(reads === 0, "panning over labels already measured reads no widths (" + reads + ")");
+      // a web font that loads later: the widths are measured afresh
+      const doc = window.document;
+      const hadFonts = Object.prototype.hasOwnProperty.call(doc, "fonts");
+      const fontSet = new window.EventTarget();
+      Object.defineProperty(doc, "fonts", { configurable: true, value: fontSet });
+      try {
+        const tf = mountAZ({ axisZoom: true, maxZoom: 1e6 }, tSvg, tPanels);
+        tf.inst._test.setView({ x: 90, y: 49, w: 2, h: 1 });
+        tf.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 });
+        reads = 0;
+        tf.inst._test.setView({ x: 90, y: 49, w: 2, h: 1 });
+        const cached = reads;
+        fontSet.dispatchEvent(new window.Event("loadingdone"));
+        reads = 0;
+        tf.inst._test.setView({ x: 90.5, y: 49, w: 2, h: 1 });
+        ok(cached === 0 && reads > 0, "after a web font loads the labels are measured again (" + cached + " then " + reads + " reads)");
+      } finally {
+        if (!hadFonts) delete doc.fonts;
+      }
     } finally {
       delete proto.getComputedTextLength;
     }
