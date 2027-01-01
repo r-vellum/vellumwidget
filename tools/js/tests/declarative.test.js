@@ -1,7 +1,7 @@
 // Declarative interactivity: condition(), filter_by(), cross-view filters and
 // select_neighbours() (srcts/features/declarative.ts).
 "use strict";
-const { ok, window, document, T, mount, finish } = require("./harness");
+const { ok, window, document, T, mount, fireOn, finish } = require("./harness");
 
 // ===================== declarative interactivity: conditions =====================
 // A hover-driven condition on `color` with an explicit if_false: hovering one
@@ -476,6 +476,48 @@ const { ok, window, document, T, mount, finish } = require("./harness");
     "condition() in cell 2 keeps the brushed rows' twin and dims the rest");
   inst._test.clearSelection();
   ok(!grey(q("cell-2:a")) && !grey(q("cell-2:b")), "clearing the brush restores cell 2");
+}
+
+// ============ a hover re-runs only hover-driven conditions, on the keys that flipped ============
+{
+  function mountC(on, n) {
+    let svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g data-vellum-panel="panel-1-1">';
+    const els = [];
+    for (let i = 0; i < n; i++) { svg += '<path data-key="k' + i + '" fill="#f00" d="M' + i * 10 + ' 0h4v4h-4z"/>'; els.push({ key: "k" + i, cond: ["c:color"], x0: i * 10, y0: 0, x1: i * 10 + 4, y1: 4 }); }
+    svg += "</g></svg>";
+    const m = mount({ svg: svg, elements: els, options: { hover: true, select: true, selectMode: "multiple" },
+      interactions: { selections: [{ name: "c", kind: "point", on: on, empty: true }], conditions: [{ selection: "c", aes: "color", if_false: "#cccccc", empty: true }] } }, 100, 100);
+    return m;
+  }
+  const hoverOn = (m, k) => fireOn(m.el.querySelector("svg"), "pointermove", m.el.querySelector('[data-key="' + k + '"]'));
+  const fills = (m) => Array.from(m.el.querySelectorAll("[data-key]")).map((n) => n.style.fill || "-").join(",");
+  // which marks (k0, k1, ...; a selected one is raised in the DOM) carry the
+  // condition colour: g (greyed) or - (as drawn)
+  const greyed = (m) => Array.from(m.el.querySelectorAll("[data-key]")).map((_, i) => (m.el.querySelector('[data-key="k' + i + '"]').style.fill ? "g" : "-")).join("");
+  const tl = window.DOMTokenList.prototype, origRemove = tl.remove;
+  let clears = 0;
+  tl.remove = function () { if (arguments[0] === "vellumwidget-cond-dim") clears++; return origRemove.apply(this, arguments); };
+  try {
+    // a click-driven condition: hovering never restyles
+    const C = mountC("click", 6);
+    C.inst._call("select", ["k1"]);
+    const clickFills = fills(C);
+    clears = 0;
+    hoverOn(C, "k3"); hoverOn(C, "k4");
+    ok(clears === 0 && fills(C) === clickFills, "hovering leaves a click-driven condition alone (" + clears + " node passes)");
+    // a hover-driven condition: each move restyles only the keys whose membership flipped
+    const H = mountC("hover", 6);
+    hoverOn(H, "k2");
+    ok(greyed(H) === "gg-ggg", "a hover condition greys every mark but the hovered one (" + greyed(H) + ")");
+    clears = 0;
+    hoverOn(H, "k4");
+    ok(clears === 2, "moving the hover restyles the two marks that flipped (" + clears + ")");
+    ok(greyed(H) === "gggg-g", "and the styling follows the hover (" + greyed(H) + ")");
+    H.inst._call("select", ["k0"]);
+    ok(greyed(H) === "gggg-g", "a click selection leaves the hover condition as it was (" + greyed(H) + ")");
+  } finally {
+    tl.remove = origRemove;
+  }
 }
 
 finish();

@@ -429,6 +429,7 @@ export interface WidgetFns {
   placeIntervalBand: () => void;
   proxyCall: (method: string, args: unknown) => void;
   reevaluateInteractions: () => void;
+  hoverDriven: () => boolean;
   renderValue: (x: Payload) => void;
   panelClip: (name: string) => string | null;
   reportView: () => void;
