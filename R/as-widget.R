@@ -288,7 +288,7 @@ as_widget <- function(
   # and are folded into the option objects. A logical `navigator` combines with
   # the old `navigator_height` (as it always did); an explicit option object
   # does not mix with its own deprecated flat arguments.
-  dep <- .fold_deprecated(list(...), supplied)
+  dep <- .fold_deprecated(list(...), supplied, user_env = parent.frame())
   tooltip <- dep$tooltip %||% tooltip
   export <- dep$export %||% export
   render <- dep$render %||% render
