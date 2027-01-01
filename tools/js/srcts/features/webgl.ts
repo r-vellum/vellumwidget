@@ -234,9 +234,13 @@ export interface GLStyle {
 // Each record's fill and stroke as RGBA bytes (straight alpha), with the
 // style state folded in by the canvas's rules (raster.ts paintList); null
 // when a condition colour in use can't be read (the canvas paints it).
-export function glRecordColors(dl: DisplayList, st: GLStyle | null): { fill: Uint8Array; stroke: Uint8Array } | null {
+// `into` (arrays of the right size from an earlier call) is cleared and
+// reused instead of allocating.
+export function glRecordColors(dl: DisplayList, st: GLStyle | null, into?: GLColors | null): GLColors | null {
   const n = dl.n;
-  const fill = new Uint8Array(4 * n), stroke = new Uint8Array(4 * n);
+  const reuse = !!into && into.fill.length === 4 * n && into.stroke.length === 4 * n && into.fill !== into.stroke;
+  const fill = reuse ? into!.fill.fill(0) : new Uint8Array(4 * n);
+  const stroke = reuse ? into!.stroke.fill(0) : new Uint8Array(4 * n);
   const pf: (number[] | null)[] = dl.paints.map((p) => parseColor(p.fill));
   const ps: (number[] | null)[] = dl.paints.map((p) => parseColor(p.stroke));
   const pal: (number[] | null)[] = st ? st.palette.map((c) => parseColor(c)) : [];
@@ -271,17 +275,23 @@ export function glRecordColors(dl: DisplayList, st: GLStyle | null): { fill: Uin
   return { fill: fill, stroke: stroke };
 }
 
-// Each instance's fill and stroke (from the records' colours).
-export function glColors(dl: DisplayList, inst: GLInstances, st: GLStyle | null): { fill: Uint8Array; stroke: Uint8Array } | null {
-  const rc = glRecordColors(dl, st);
-  return rc ? gatherColors(rc, inst.rec, null) : null;
+export interface GLColors { fill: Uint8Array; stroke: Uint8Array }
+
+// Each instance's fill and stroke (from the records' colours, `rc` when
+// already computed for this state).
+export function glColors(dl: DisplayList, inst: GLInstances, st: GLStyle | null, rc?: GLColors | null, into?: GLColors | null): GLColors | null {
+  const c = rc !== undefined ? rc : glRecordColors(dl, st);
+  return c ? gatherColors(c, inst.rec, null, into) : null;
 }
 
 // Gather per-record colours to per-item arrays: both fill and stroke, or
 // (mesh vertices) the one each vertex paints.
-function gatherColors(rc: { fill: Uint8Array; stroke: Uint8Array }, rec: Uint32Array, isStroke: Uint8Array | null): { fill: Uint8Array; stroke: Uint8Array } {
+// Every item is written, so `into` arrays of the right size are reused as
+// they are.
+function gatherColors(rc: GLColors, rec: Uint32Array, isStroke: Uint8Array | null, into?: GLColors | null): GLColors {
   const n = rec.length;
-  const fill = new Uint8Array(4 * n), stroke = isStroke ? fill : new Uint8Array(4 * n);
+  const fill = into && into.fill.length === 4 * n ? into.fill : new Uint8Array(4 * n);
+  const stroke = isStroke ? fill : into && into.stroke.length === 4 * n && into.stroke !== fill ? into.stroke : new Uint8Array(4 * n);
   for (let m = 0; m < n; m++) {
     const i = rec[m];
     if (isStroke) {
@@ -295,10 +305,11 @@ function gatherColors(rc: { fill: Uint8Array; stroke: Uint8Array }, rec: Uint32A
   return { fill: fill, stroke: stroke };
 }
 
-// Each mesh vertex's colour: its record's fill or stroke.
-export function glMeshColors(dl: DisplayList, mesh: GLMesh, st: GLStyle | null): Uint8Array | null {
-  const rc = glRecordColors(dl, st);
-  return rc ? gatherColors(rc, mesh.rec, mesh.stroke).fill : null;
+// Each mesh vertex's colour: its record's fill or stroke (`rc` and `into`
+// as for glColors).
+export function glMeshColors(dl: DisplayList, mesh: GLMesh, st: GLStyle | null, rc?: GLColors | null, into?: Uint8Array | null): Uint8Array | null {
+  const c = rc !== undefined ? rc : glRecordColors(dl, st);
+  return c ? gatherColors(c, mesh.rec, mesh.stroke, into ? { fill: into, stroke: into } : null).fill : null;
 }
 
 // --- renderer --------------------------------------------------------------
@@ -734,6 +745,8 @@ export function createGLPainter(onLost: () => void, msaa = true, onRestored?: ()
   let geoDl: DisplayList | null = null, geoOrd: Uint32Array | null | undefined;
   let inst: GLInstances | null = null, batches: GLBatch[] | null = null;
   let colKey = "";
+  // The colour arrays of the last upload, reused while their sizes hold.
+  let colBuf: { rec: GLColors | null; inst: GLColors | null; mesh: Uint8Array | null } = { rec: null, inst: null, mesh: null };
   const affU = new Float32Array(4 * GL_MAX_SLOTS), pclipU = new Float32Array(4 * GL_MAX_SLOTS);
   const clipU = new Float32Array(4 * GL_MAX_SLOTS), gsU = new Float32Array(GL_MAX_SLOTS);
   const upload = function (target: number, b: WebGLBuffer | null, data: ArrayBufferView): void {
@@ -773,8 +786,14 @@ export function createGLPainter(onLost: () => void, msaa = true, onRestored?: ()
     if (!batches) return false;
     const key = style ? "s" + styleRev : "u";
     if (key !== colKey) {
-      const rc = glColors(dl, inst, style), mc = mesh!.nv ? glMeshColors(dl, mesh!, style) : new Uint8Array(0);
+      // the records' colours once for both gathers, into the last arrays
+      // while the sizes hold
+      const recC = glRecordColors(dl, style, colBuf.rec);
+      if (!recC) return false;
+      const rc = glColors(dl, inst, style, recC, colBuf.inst);
+      const mc = mesh!.nv ? glMeshColors(dl, mesh!, style, recC, colBuf.mesh) : new Uint8Array(0);
       if (!rc || !mc) return false;
+      colBuf = { rec: recC, inst: rc, mesh: mesh!.nv ? mc : null };
       g.bindVertexArray(null);
       upload(g.ARRAY_BUFFER, ibuf[4], rc.fill); upload(g.ARRAY_BUFFER, ibuf[5], rc.stroke);
       upload(g.ARRAY_BUFFER, mCol, mc);

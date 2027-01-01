@@ -51,7 +51,7 @@ import { createState } from "./state";
 import type { FeatureHooks, WidgetFns } from "./state";
 import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, minorTimeBreaks, niceTicks, parseInterval, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { safeUrl, sanitizeTip } from "./tooltip";
-import { glBatches, glColors, glInstances, glMeshColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
+import { glBatches, glColors, glInstances, glMeshColors, glRecordColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
 import type { Bbox, ViewBox, WidgetInstance } from "./types";
 import { atMaxZoom, clampViewBox, clampZoomFactor, conjugatePan, fmtViewBox, isZoomedIn, panToView, parseViewBox, userToCanvas, viewToPan, zoomViewBox, zoomViewBoxCapped } from "./viewbox";
@@ -170,6 +170,7 @@ HTMLWidgets.widget({
         glUnsupported: glUnsupported,
         glInstances: glInstances,
         glColors: glColors,
+        glRecordColors: glRecordColors,
         glStyleReadable: glStyleReadable,
         glMesh: glMesh,
         glMeshColors: glMeshColors,

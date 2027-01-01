@@ -89,6 +89,22 @@ const inst = mount({
   ok(t.glColors(dl, inst4, st3).fill[11] === 64, "a condition colour with its own alpha keeps it");
   const st4 = { flags: new Uint8Array(4), color: Uint32Array.from([0, 0, 1, 0]), palette: ["no-such-colour"], dimAlpha: 0.25, alpha: null, alphaPal: [] };
   ok(t.glColors(dl, inst4, st4) === null, "an unreadable condition colour leaves the state to the canvas");
+  // one record-colour pass serves both gathers, and arrays of the right size are reused
+  {
+    const rc = t.glRecordColors(dl, st);
+    const viaRc = t.glColors(dl, inst4, st, rc);
+    const fresh = t.glColors(dl, inst4, st);
+    ok(Array.from(viaRc.fill).join() === Array.from(fresh.fill).join() && Array.from(viaRc.stroke).join() === Array.from(fresh.stroke).join(),
+      "instance colours from precomputed record colours match a fresh pass");
+    const plain = t.glRecordColors(dl, null);
+    const again = t.glRecordColors(dl, st, plain);
+    ok(again.fill === plain.fill && again.stroke === plain.stroke && Array.from(again.fill).join() === Array.from(rc.fill).join() && Array.from(again.stroke).join() === Array.from(rc.stroke).join(),
+      "reused record arrays are cleared first: a key hidden since the last pass is left transparent");
+    const into = t.glColors(dl, inst4, null, plain);
+    const back = t.glColors(dl, inst4, st, rc, into);
+    ok(back.fill === into.fill && back.stroke === into.stroke && Array.from(back.fill).join() === Array.from(fresh.fill).join(),
+      "instance colour arrays of the right size are reused in place");
+  }
   ok(t.glStyleReadable(Uint32Array.from([0, 0, 1, 0]), ["no-such-colour"]) === false &&
     t.glStyleReadable(Uint32Array.from([0, 0, 2, 0]), ["no-such-colour", "#123456"]) === true,
     "only a condition colour some key uses decides for the canvas");
@@ -206,6 +222,35 @@ const inst = mount({
   ok(mc[4 * sv + 2] === 255 && mc[4 * sv + 3] === 255, "a stroke corner takes its record's stroke");
   const mcH = t.glMeshColors(dl, m, { flags: Uint8Array.from([0, 2, 0, 0]), color: new Uint32Array(4), palette: [], dimAlpha: 0.3, alpha: null, alphaPal: [] });
   ok(mcH[4 * fv + 3] === 0, "a hidden key's path is not drawn");
+  const mcR = t.glMeshColors(dl, m, null, t.glRecordColors(dl, null));
+  ok(Array.from(mcR).join() === Array.from(mc).join(), "mesh colours from precomputed record colours match a fresh pass");
+  ok(m.v.length === 8 * m.nv && m.meta.length === 4 * m.nv && m.rec.length === m.nv && m.stroke.length === m.nv && m.idx.length === m.ni,
+    "the mesh arrays hold exactly its vertices and indices");
+  // a filled 200-gon: its triangles need more indices than the first guess holds
+  {
+    const K = 200, ring = [];
+    for (let k = 0; k < K; k++) ring.push(50 + 40 * Math.cos(2 * Math.PI * k / K), 50 + 40 * Math.sin(2 * Math.PI * k / K));
+    const big = Object.assign({}, dl, {
+      n: 1, kind: Uint8Array.from([2]), row: Uint32Array.from([0]), flags: new Uint8Array(1), paint: Uint32Array.from([0]),
+      key: Uint32Array.from([0]), clip: new Uint32Array(1), panel: Uint32Array.from([1]), group: new Uint32Array(1), run: new Uint32Array(1),
+      xy: Float32Array.from(ring), runOff: Uint32Array.from([0, K]), pathOff: Uint32Array.from([0, 1]),
+      closed: Uint8Array.from([1]), evenodd: Uint8Array.from([1])
+    });
+    const mb = t.glMesh(big);
+    let inRange = true;
+    for (let q = 0; q < mb.ni; q++) if (mb.idx[q] >= mb.nv) inRange = false;
+    ok(mb.nv === K && mb.ni === 3 * (K - 2) && mb.idx.length === mb.ni && inRange,
+      "a fill whose indices outgrow the first allocation meshes whole (" + mb.nv + " vertices, " + mb.ni + " indices)");
+    // the same mesh built from a one-vertex first allocation grows its
+    // vertex arrays and comes out identical
+    const mg = t.glMesh(big, 1);
+    const same = (a, b) => a.length === b.length && Array.prototype.every.call(a, (v, i) => v === b[i]);
+    ok(mg.nv === mb.nv && mg.ni === mb.ni && same(mg.v, mb.v) && same(mg.meta, mb.meta) && same(mg.idx, mb.idx) && same(mg.rec, mb.rec) && same(mg.stroke, mb.stroke),
+      "vertex arrays that outgrow their first allocation give the same mesh");
+    const ms1 = t.glMesh(dl, 1), ms0 = t.glMesh(dl);
+    ok(same(ms1.v, ms0.v) && same(ms1.idx, ms0.idx) && same(ms1.stroke, ms0.stroke) && same(Array.from(ms1.recRange.get(1)), Array.from(ms0.recRange.get(1))),
+      "fills and strokes grown from a one-vertex allocation match the preallocated mesh");
+  }
 }
 
 // --- the WebGL context's lifetime: loss, restore, re-render, removal ---
