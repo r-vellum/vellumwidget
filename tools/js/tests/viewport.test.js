@@ -190,4 +190,41 @@ const { ok, untype, window, T, mount, firePointer, finish } = require("./harness
   ok(eA.querySelector("svg").getAttribute("viewBox") === "0 0 400 100", "max zoom: axis-aware zoom keeps the frame fixed at the cap");
 }
 
+// ============ wheel zoom follows the wheel's delta and stops at the full view ============
+{
+  const near = (a, b, e) => Math.abs(a - b) < (e || 1e-9);
+  const vb0 = { x: 0, y: 0, w: 200, h: 100 };
+  ok(T.clampZoomFactor(vb0, vb0, 1 / 1.2, 100) === 1, "a zoom out at the full view is exactly 1");
+  ok(near(T.clampZoomFactor({ x: 0, y: 0, w: 180, h: 90 }, vb0, 1 / 1.2, 100), 0.9), "the last zoom out is cut to land on the full view");
+  ok(T.clampZoomFactor({ x: 0, y: 0, w: 300, h: 150 }, vb0, 1 / 1.2, 100) === 1, "a view wider than the full view zooms out no further");
+  ok(T.clampZoomFactor(vb0, vb0, 1.2, 100) === 1.2, "a zoom in from the full view is unchanged");
+  const { svg: s } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="a" d="M10 10h10v10z"/></svg>',
+    elements: [{ key: "a", x0: 10, y0: 10, x1: 20, y1: 20 }],
+    options: { hover: true, select: true, zoom: true }
+  }, 200, 100);
+  s.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 });
+  const wheel = (init) => {
+    const ev = new window.WheelEvent("wheel", Object.assign({ bubbles: true, cancelable: true, clientX: 100, clientY: 50 }, init));
+    Object.defineProperty(ev, "target", { value: s });
+    s.dispatchEvent(ev);
+  };
+  const w = () => T.parseViewBox(s.getAttribute("viewBox")).w;
+  wheel({ deltaY: -120 });
+  const w1 = w();
+  ok(w1 < 200, "a wheel notch zooms in (" + w1 + " wide)");
+  wheel({ deltaX: 40, deltaY: 0 });
+  ok(w() === w1, "a sideways wheel leaves the view as it is");
+  wheel({ deltaY: -4 });
+  const w2 = w();
+  ok(w2 < w1 && w2 > w1 / 1.05, "a small trackpad delta zooms a little (" + w1 + " -> " + w2 + ")");
+  wheel({ deltaY: -1e6 });
+  ok(near(w2 / w(), 1.2, 1e-9), "one event zooms at most 1.2x");
+  wheel({ deltaY: -3, deltaMode: 1 });
+  ok(w() < w2 / 1.2, "a delta in lines zooms too");
+  for (let i = 0; i < 200; i++) wheel({ deltaY: 120 });
+  const v = T.parseViewBox(s.getAttribute("viewBox"));
+  ok(near(v.w, 200) && near(v.h, 100) && isFinite(v.x), "wheeling out stops at the full view (" + JSON.stringify(v) + ")");
+}
+
 finish();

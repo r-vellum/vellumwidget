@@ -589,12 +589,27 @@ export function pointerFeature(
     if (series != null && ws.fx.legendPolicy() !== "select") ws.fx.legendDblClick(series);
   }
 
+  // The zoom factor for one wheel event, from the size of its delta: a mouse
+  // notch (about 100 px) zooms about 1.15x, and a trackpad's many small deltas
+  // add up to the same zoom per distance instead of 20% per event. Lines and
+  // pages are turned into pixels first; a pinch (a wheel with ctrlKey) reports
+  // small deltas, so it counts ten times. Each event is held to 1.2x either way,
+  // so a fast flick or a page delta can't leap through the zoom range.
+  function wheelFactor(ev: WheelEvent): number {
+    const unit = ev.deltaMode === 1 ? 0.05 : ev.deltaMode === 2 ? 1 : 0.002;
+    const step = Math.log(1.2) / Math.LN2;
+    const e = -ev.deltaY * unit * (ev.ctrlKey ? 10 : 1);
+    return Math.pow(2, Math.max(-step, Math.min(step, e)));
+  }
+
   function onWheel(ev: WheelEvent): void {
     if (!ws.opts.zoom || !ws.vb) return;
     ev.preventDefault();
     ws.fx.focusCellAt(ev.clientX, ev.clientY); // per-cell zoom: the wheel's cell
     const u = ws.fx.toAnchor(ev.clientX, ev.clientY);
-    const factor = ev.deltaY < 0 ? 1.2 : 1 / 1.2;
+    // A sideways swipe (or shift+wheel) has no vertical delta: not a zoom.
+    if (!ev.deltaY) return;
+    const factor = wheelFactor(ev);
     // Capped at the maximum zoom: the last step lands on the limit with the
     // point under the cursor fixed; past it the wheel is a no-op, so the view
     // doesn't creep.

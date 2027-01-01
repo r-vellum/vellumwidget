@@ -28,12 +28,19 @@ function zoomCap(maxZoom: number | undefined): number {
 const CAP_EPS = 1e-9;
 
 // The factor to zoom `vb` in by, given a requested `factor`: the request cut
-// down so that neither axis passes `maxZoom`. A zoom out (factor <= 1) is never
-// cut; at the cap a zoom in returns exactly 1 (so the caller can skip the
-// redraw and the anchor point stays where it is).
+// down so that neither axis passes `maxZoom`. A zoom out (factor < 1) stops at
+// the full view `vb0`: past it the plot only shrinks, and repeated steps
+// would run the view out to Infinity. At either limit the factor is exactly 1
+// (so the caller can skip the redraw and the anchor point stays where it is).
 export function clampZoomFactor(vb: ViewBox, vb0: ViewBox, factor: number, maxZoom: number | undefined): number {
+  if (!(vb0.w > 0) || !(vb0.h > 0)) return factor;
+  if (factor < 1) {
+    const floor = Math.max(vb.w / vb0.w, vb.h / vb0.h);
+    if (!(floor < 1 - CAP_EPS)) return 1;
+    return Math.max(factor, floor);
+  }
   const cap = zoomCap(maxZoom);
-  if (!cap || !(factor > 1) || !(vb0.w > 0) || !(vb0.h > 0)) return factor;
+  if (!cap || !(factor > 1)) return factor;
   const room = Math.min((vb.w * cap) / vb0.w, (vb.h * cap) / vb0.h);
   if (!(room > 1 + CAP_EPS)) return 1;
   return Math.min(factor, room);
