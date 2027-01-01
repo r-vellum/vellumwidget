@@ -29,6 +29,22 @@ export function axisZoomFeature(
   // top / right ticks sit.
   interface TickScan { byEdge: Partial<Record<TickStyle["edge"], TickStyle>>; at: { top: number[]; right: number[] } }
   let tickScans = new Map<AzPanel, TickScan>();
+  // Re-ticked label widths by font and text. Labels recur while panning and
+  // zooming, and every fresh measure forces a synchronous layout, which after
+  // a zoom step restyles every glyph in the pan group.
+  let widthCache = new Map<string, number>();
+  // A web font that arrives after a label was measured changes its width:
+  // measure afresh then.
+  const fonts = typeof document !== "undefined" ? (document as Document & { fonts?: EventTarget }).fonts : undefined;
+  const dropWidths = function (): void { widthCache = new Map<string, number>(); };
+  // (listened to from the first setup on, again after a teardown: a widget
+  // put back in the page renders anew)
+  let fontsHeard = false;
+  function hearFonts(): void {
+    if (fontsHeard || !fonts || typeof fonts.addEventListener !== "function") return;
+    fonts.addEventListener("loadingdone", dropWidths);
+    fontsHeard = true;
+  }
 
   // Undo what the last setup built: its re-tick layer and grids, the
   // marginal transforms and what it learned about the axes.
@@ -39,7 +55,7 @@ export function axisZoomFeature(
     }
     for (let i = 0; i < margs.length; i++) margs[i].g.removeAttribute("transform");
     margs = [];
-    matchedAxes = []; partial = false; tickScans = new Map<AzPanel, TickScan>();
+    matchedAxes = []; partial = false; tickScans = new Map<AzPanel, TickScan>(); widthCache = new Map<string, number>();
     ws.azPanels = []; ws.panGroup = null; ws.axisZoomActive = false; ws.anchorPanel = null;
     if (ws.retickLayer) { ws.retickLayer.remove(); ws.retickLayer = null; }
   }
@@ -55,6 +71,7 @@ export function axisZoomFeature(
   // Anything else leaves axisZoomActive false and the ordinary viewBox zoom stands.
   function setupAxisZoom(): void {
     dropAxisZoom();
+    hearFonts();
     // Raster mode zooms by axis only with the split render's mark layer inside
     // the pan groups; a single base image bakes the axes in.
     if (!ws.opts.axisZoom || (ws.rasterMode && ws.marksLayer !== "pans") || !ws.svgEl || !ws.vb0 || !ws.stage || !ws.panels.length) return;
@@ -658,6 +675,12 @@ export function axisZoomFeature(
   // A text node's advance width in device px: the browser's own measure, or,
   // with no layout to ask (jsdom), 0.6 em per character.
   function labelWidth(t: Element): number {
+    const w = laidOutWidth(t);
+    return w > 0 ? w : guessWidth(t);
+  }
+
+  // The browser's measure of a text node, or 0 when it has none.
+  function laidOutWidth(t: Element): number {
     const f = (t as SVGTextElement).getComputedTextLength;
     if (typeof f === "function") {
       try {
@@ -665,8 +688,41 @@ export function axisZoomFeature(
         if (w > 0) return w;
       } catch (e) { /* not laid out */ }
     }
+    return 0;
+  }
+
+  function guessWidth(t: Element): number {
     const fs = parseFloat(t.getAttribute("font-size") || "") || ws.axisStyle.fontSize;
     return (t.textContent || "").length * 0.6 * fs;
+  }
+
+  // The widths of re-ticked labels, from the cache where it has them. The
+  // rest are measured in one batch: `nodes` (the drawn labels, when given)
+  // or stand-ins appended to the retick layer all at once, so only the
+  // first read forces a layout. A guessed width (no layout, e.g. a hidden
+  // widget) is not cached.
+  function retickWidths(texts: string[], lab: AxisAnchor, nodes?: Element[]): number[] {
+    const font = ws.axisStyle.fontFamily + "|" + ws.axisStyle.fontSize + "|";
+    const out: number[] = new Array(texts.length);
+    const miss: number[] = [], missNodes: Element[] = [], probe: Element[] = [];
+    for (let i = 0; i < texts.length; i++) {
+      const w = widthCache.get(font + texts[i]);
+      if (w !== undefined) { out[i] = w; continue; }
+      let t = nodes ? nodes[i] : null;
+      if (!t) {
+        t = axisLabel(texts[i], lab.pos, 0, lab.anchor, lab.baseline, lab.rot);
+        ws.retickLayer!.appendChild(t);
+        probe.push(t);
+      }
+      miss.push(i); missNodes.push(t);
+    }
+    for (let j = 0; j < miss.length; j++) {
+      const w = laidOutWidth(missNodes[j]);
+      if (w > 0) widthCache.set(font + texts[miss[j]], w);
+      out[miss[j]] = w > 0 ? w : guessWidth(missNodes[j]);
+    }
+    for (let j = 0; j < probe.length; j++) probe[j].remove();
+    return out;
   }
 
   // Move each y title out by what its widest re-ticked labels need beyond the
@@ -697,8 +753,9 @@ export function axisZoomFeature(
   }
 
   // Note how far a y axis's re-ticked labels outgrow its static ones.
-  function noteLabelWidth(lab: AxisAnchor, w: number): void {
-    if (lab.title && lab.w0 !== undefined) lab.title.need = Math.max(lab.title.need, w - lab.w0);
+  function noteLabelWidths(lab: AxisAnchor, w: number[]): void {
+    if (!lab.title || lab.w0 === undefined) return;
+    for (let i = 0; i < w.length; i++) lab.title.need = Math.max(lab.title.need, w[i] - lab.w0);
   }
 
   // The second step after the title shift: when a y axis's re-ticked
@@ -711,8 +768,9 @@ export function axisZoomFeature(
     const title = lab.title;
     if (!ax || !title || lab.w0 === undefined || !ws.retickLayer) return ticks;
     const over = function (tk: Tick[]): number {
+      const widths = retickWidths(tk.map(function (x) { return x.label; }), lab);
       let w = 0;
-      for (let i = 0; i < tk.length; i++) w = Math.max(w, measureLabel(tk[i].label, lab));
+      for (let i = 0; i < widths.length; i++) w = Math.max(w, widths[i]);
       return w - lab.w0! - title.room;
     };
     if (over(ticks) <= 0.5) return ticks;
@@ -724,16 +782,6 @@ export function axisZoomFeature(
       if (over(tk) <= 0.5) break;
     }
     return best;
-  }
-
-  // A y label's width as the re-ticker would draw it (laid out in the retick
-  // layer for the measure, then removed).
-  function measureLabel(text: string, lab: AxisAnchor): number {
-    const t = axisLabel(text, lab.pos, 0, lab.anchor, lab.baseline, lab.rot);
-    ws.retickLayer!.appendChild(t);
-    const w = labelWidth(t);
-    ws.retickLayer!.removeChild(t);
-    return w;
   }
 
   // Hide vellum's gridlines (role="grid", inside the pan group -> would stretch
@@ -1048,6 +1096,7 @@ export function axisZoomFeature(
           if (isFinite(sy) && sy >= p.py0 - 0.5 && sy <= p.py1 + 0.5) minors.push(gridLine(p.px0, sy, p.px1, sy, gMin));
         }
       }
+      const yTexts: string[] = [], yNodes: Element[] = [];
       for (let i = 0; i < ticks.length; i++) {
         const sy = toSy(ticks[i].n);
         if (!isFinite(sy) || sy < p.py0 - 0.5 || sy > p.py1 + 0.5) continue;
@@ -1056,19 +1105,23 @@ export function axisZoomFeature(
         if (a.yLab) {
           const lab = axisLabel(ticks[i].label, a.yLab.pos, sy, a.yLab.anchor, a.yLab.baseline, a.yLab.rot);
           layer.appendChild(lab);
-          noteLabelWidth(a.yLab, labelWidth(lab));
+          yTexts.push(ticks[i].label); yNodes.push(lab);
         }
       }
+      // (measured after all are drawn, so no read follows a write)
+      if (a.yLab) noteLabelWidths(a.yLab, retickWidths(yTexts, a.yLab, yNodes));
       if (a.y2Lab && a.y2Map) {
         const st = secTicks(a.y2Map, Math.min(nA, nB), Math.max(nA, nB), 5);
+        const texts: string[] = [], nodes: Element[] = [];
         for (let i = 0; i < st.length; i++) {
           const sy = t.sy * (p.py0 + (ay.native_hi - st[i].n) / k) + t.ty;
           if (!isFinite(sy) || sy < p.py0 - 0.5 || sy > p.py1 + 0.5) continue;
           if (a.y2Tick) ticks_.push(tickLine(a.y2Tick, sy, p));
           const lab = axisLabel(st[i].label, a.y2Lab.pos, sy, a.y2Lab.anchor, a.y2Lab.baseline, a.y2Lab.rot);
           layer.appendChild(lab);
-          noteLabelWidth(a.y2Lab, labelWidth(lab));
+          texts.push(st[i].label); nodes.push(lab);
         }
+        noteLabelWidths(a.y2Lab, retickWidths(texts, a.y2Lab, nodes));
       } else if (a.y2Tick && identity) {
         for (let i = 0; i < a.y2At.length; i++) ticks_.push(tickLine(a.y2Tick, a.y2At[i], p));
       }
@@ -1083,5 +1136,10 @@ export function axisZoomFeature(
     }
   }
 
-  return { setupAxisZoom, applyPanTransforms, retick, reset: dropAxisZoom };
+  function teardown(): void {
+    if (fontsHeard && fonts) fonts.removeEventListener("loadingdone", dropWidths);
+    fontsHeard = false;
+  }
+
+  return { setupAxisZoom, applyPanTransforms, retick, reset: dropAxisZoom, teardown };
 }

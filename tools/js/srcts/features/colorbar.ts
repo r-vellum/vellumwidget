@@ -13,6 +13,11 @@ export function colorbarFeature(
 > & FeatureHooks {
   // The window drag of a handle: removing the control (a re-render) ends it.
   const drag = windowDrag();
+  // The frame that applies the drag's latest position.
+  let moveRAF = 0;
+  function dropMove(): void {
+    if (moveRAF) { cancelAnimationFrame(moveRAF); moveRAF = 0; }
+  }
   // --- continuous colorbar filter ---
   // Device-px position along the bar for a value (in the overlay's viewBox space),
   // and its inverse. `t` = value fraction (0 at lo, 1 at hi); orientation + reverse
@@ -82,26 +87,34 @@ export function colorbarFeature(
   }
 
   // Dim + make inert every mark whose continuous value is outside [a, b]; report
-  // the range to Shiny. A full range clears the filter.
+  // the range to Shiny. A full range clears the filter. Only the marks whose
+  // state flipped are touched: a handle drag moves the range a little at a
+  // time.
   function applyColorFilter(): void {
-    ws.fx.clearClass("vellumwidget-colorfiltered");
-    ws.colorHiddenSet = {};
-    if (!ws.colorbar || !ws.colorRange) { ws.fx.shinyInput("colorfilter", null); return; }
-    const a = ws.colorRange.a;
-    const b = ws.colorRange.b;
-    const full = a <= ws.colorbar.lo + 1e-9 && b >= ws.colorbar.hi - 1e-9;
-    if (!full) {
-      const outKeys: string[] = [];
-      for (let i = 0; i < ws.elements.length; i++) {
-        const e = ws.elements[i];
-        if (typeof e.filter_value === "number" && (e.filter_value < a || e.filter_value > b) && !ws.colorHiddenSet[e.key]) {
-          ws.colorHiddenSet[e.key] = true;
-          outKeys.push(e.key);
+    const prev = ws.colorHiddenSet;
+    const next: Record<string, boolean> = {};
+    let full = true;
+    if (ws.colorbar && ws.colorRange) {
+      const a = ws.colorRange.a;
+      const b = ws.colorRange.b;
+      full = a <= ws.colorbar.lo + 1e-9 && b >= ws.colorbar.hi - 1e-9;
+      if (!full) {
+        for (let i = 0; i < ws.elements.length; i++) {
+          const e = ws.elements[i];
+          if (typeof e.filter_value === "number" && (e.filter_value < a || e.filter_value > b)) next[e.key] = true;
         }
       }
-      ws.fx.addClassForKeys(outKeys, "vellumwidget-colorfiltered");
     }
-    ws.fx.shinyInput("colorfilter", full ? null : [a, b]);
+    const gone: string[] = [], come: string[] = [];
+    for (const k in prev) if (prev[k] && !next[k]) gone.push(k);
+    for (const k in next) if (!prev[k]) come.push(k);
+    for (let i = 0; i < gone.length; i++) {
+      const nodes = ws.fx.elementsForKey(gone[i]);
+      for (let j = 0; j < nodes.length; j++) nodes[j].classList.remove("vellumwidget-colorfiltered");
+    }
+    ws.fx.addClassForKeys(come, "vellumwidget-colorfiltered");
+    ws.colorHiddenSet = next;
+    ws.fx.shinyInput("colorfilter", full || !ws.colorRange ? null : [ws.colorRange.a, ws.colorRange.b]);
   }
 
   // Set the selected value range (clamped, ordered) and apply. The runtime entry
@@ -118,6 +131,7 @@ export function colorbarFeature(
   }
 
   function buildColorbar(): void {
+    dropMove();
     drag.stop();
     if (ws.colorbarLayer) { ws.colorbarLayer.remove(); ws.colorbarLayer = null; }
     ws.colorHiddenSet = {};
@@ -140,15 +154,27 @@ export function colorbarFeature(
   function wireColorbar(): void {
     if (!ws.colorbarLayer) return;
     let dragWhich: "" | "a" | "b" = "";
-    const onMove = (ev: PointerEvent): void => {
-      if (!dragWhich || !ws.colorbar || !ws.colorRange) return;
-      const u = ws.fx.toUser(ev.clientX, ev.clientY);
-      const v = cbValueAt(ws.colorbar.orientation === "h" ? u.x : u.y);
+    // pointermove can fire faster than frames: the latest position is
+    // applied once per frame, and at the release
+    let pending: number | null = null;
+    const flush = (): void => {
+      moveRAF = 0;
+      const v = pending;
+      pending = null;
+      if (v === null || !dragWhich || !ws.colorbar || !ws.colorRange) return;
       if (dragWhich === "a") setColorRange(v, ws.colorRange.b);
       else setColorRange(ws.colorRange.a, v);
     };
+    const onMove = (ev: PointerEvent): void => {
+      if (!dragWhich || !ws.colorbar || !ws.colorRange) return;
+      const u = ws.fx.toUser(ev.clientX, ev.clientY);
+      pending = cbValueAt(ws.colorbar.orientation === "h" ? u.x : u.y);
+      if (!moveRAF) moveRAF = requestAnimationFrame(flush);
+    };
     const onUp = (): void => {
+      if (moveRAF) { cancelAnimationFrame(moveRAF); flush(); }
       dragWhich = "";
+      pending = null;
       drag.stop();
     };
     ws.colorbarLayer.addEventListener("pointerdown", function (ev) {
@@ -167,10 +193,11 @@ export function colorbarFeature(
   }
 
   function reset(): void {
+    dropMove();
     drag.stop();
     if (ws.colorbarLayer) ws.colorbarLayer.remove();
     ws.el.classList.remove("vellumwidget-cb-v", "vellumwidget-cb-h");
   }
 
-  return { setColorRange, buildColorbar, reset, teardown: drag.stop };
+  return { setColorRange, buildColorbar, reset, teardown: function () { dropMove(); drag.stop(); } };
 }

@@ -168,4 +168,22 @@ installCrosstalk();
   ok(q("L").classList.contains("vellumwidget-selected"), "a brush covering the whole line still selects it");
 }
 
+// ============ keys this widget does not draw cost no DOM lookup ============
+{
+  let svgF = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">';
+  const keysF = [];
+  for (let i = 0; i < 50; i++) { svgF += '<path data-key="k' + i + '" d="M' + (i % 10) * 10 + " " + Math.floor(i / 10) * 10 + 'h5v5z"/>'; keysF.push("k" + i); }
+  svgF += "</svg>";
+  const F = mount({ svg: svgF, elements: { key: keysF }, options: { hover: true, select: true, selectMode: "multiple" } }, 100, 100);
+  const proto = window.Element.prototype, origQSA = proto.querySelectorAll;
+  let scans = 0;
+  proto.querySelectorAll = function (sel) { if (/data-key=/.test(sel)) scans++; return origQSA.call(this, sel); };
+  try {
+    F.inst._call("select", ["k3", "zz1", "zz2", "zz3"]);
+  } finally { proto.querySelectorAll = origQSA; }
+  ok(scans === 0, "selecting keys the widget does not draw scans no DOM (" + scans + " scans)");
+  ok(F.el.querySelector('[data-key="k3"]').classList.contains("vellumwidget-selected") &&
+    F.el.querySelectorAll(".vellumwidget-selected").length === 1, "its own key among them is selected as before");
+}
+
 finish();
