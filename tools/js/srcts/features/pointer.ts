@@ -618,8 +618,11 @@ export function pointerFeature(
     }
     // Ctrl, Cmd and Alt chords belong to the browser and the system: Ctrl/Cmd
     // + "+", "-", "0" zoom the page (an accessibility feature), Alt+Left goes
-    // back, Cmd+Arrow scrolls to the page's ends.
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    // back, Cmd+Arrow scrolls to the page's ends. Enter and Space go on: on a
+    // focused mark, Ctrl/Cmd+Enter selects without following its link.
+    const chord = ev.ctrlKey || ev.metaKey || ev.altKey;
+    const activate = ev.key === "Enter" || ev.key === " " || ev.key === "Spacebar";
+    if (chord && !activate) return;
     // Accessibility: while a mark has keyboard focus, arrows traverse marks
     // (roving tabindex) and Enter/Space toggles its selection — this takes
     // precedence over pan/zoom, which owns the arrows when no mark is focused.
