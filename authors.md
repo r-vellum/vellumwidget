@@ -15,14 +15,14 @@
 Source:
 [`DESCRIPTION`](https://github.com/r-vellum/vellumwidget/blob/main/DESCRIPTION)
 
-Schoch D (2026). *vellumwidget: Interactive Web Widgets for Vellum
+Schoch D (2027). *vellumwidget: Interactive Web Widgets for Vellum
 Scenes*. R package version 0.22.1.9000,
 <https://r-vellum.github.io/vellumwidget/>.
 
     @Manual{,
       title = {vellumwidget: Interactive Web Widgets for Vellum Scenes},
       author = {David Schoch},
-      year = {2026},
+      year = {2027},
       note = {R package version 0.22.1.9000},
       url = {https://r-vellum.github.io/vellumwidget/},
     }
