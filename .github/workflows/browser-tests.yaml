@@ -31,16 +31,134 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Rust compiler for building `vellum` from source (see R-CMD-check.yaml).
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          rustflags: ""
-          cache: false
-
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: release
           use-public-rspm: true
+
+      # r-vellum dependencies as r-universe binaries or from GitHub source,
+      # decided as in R-CMD-check.yaml's step of the same name (see there).
+      - name: Binary or source r-vellum dependencies
+        id: deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UNIVERSE: https://schochastics.r-universe.dev
+        run: |
+          case "$EVENT" in
+            push|pull_request) why="" ;;
+            *) why="a $EVENT run builds against the main branches on GitHub" ;;
+          esac
+          if [ -z "$why" ] && [ "$EVENT" = pull_request ]; then
+            # Apart from the tr, so a failing gh fails the step (a pipe keeps
+            # only the last command's status) instead of reading no ref lines.
+            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')
+            body=$(printf '%s' "$body" | tr -d '\r')
+            # The same lines the ref step below acts on, so the placeholder in
+            # the PR template does not count.
+            if printf '%s\n' "$body" | grep -Eq '^[[:space:]]*(vellum|vellumplot)-ref:[[:space:]]*[^[:space:]]+[[:space:]]*$'; then
+              why="the PR description names a dependency ref"
+            fi
+          fi
+          # r-universe's Linux binaries live in a repository per distribution,
+          # architecture and R version; its main URL serves source on Linux.
+          codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+          arch=$(uname -m)
+          rver=$(Rscript -e 'cat(paste(unclass(getRversion())[[1]][1:2], collapse = "."))')
+          export REPO="$UNIVERSE/bin/linux/$codename-$arch/$rver"
+          cat > "$RUNNER_TEMP/universe-deps.R" <<'EOF'
+          # check: print why the binaries cannot be used (nothing if they can)
+          # and list the packages; strip: drop them from `Remotes:`.
+          mode <- commandArgs(TRUE)[1]
+          tmp <- Sys.getenv("RUNNER_TEMP")
+          fields <- colnames(read.dcf("DESCRIPTION"))
+          d <- read.dcf("DESCRIPTION", keep.white = fields)
+          remotes <- trimws(strsplit(d[, "Remotes"], ",")[[1]])
+          remotes <- remotes[nzchar(remotes)]
+          vellum <- grep("^r-vellum/", remotes, value = TRUE)
+          ours <- sub("^r-vellum/", "", grep("^r-vellum/[A-Za-z0-9.]+$", vellum, value = TRUE))
+          if (mode == "strip") {
+            rest <- setdiff(remotes, vellum)
+            if (length(rest)) {
+              d[, "Remotes"] <- paste0("\n    ", paste(rest, collapse = ",\n    "))
+            } else {
+              d <- d[, setdiff(fields, "Remotes"), drop = FALSE]
+            }
+            write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
+            quit(save = "no")
+          }
+          why <- character()
+          pinned <- setdiff(vellum, paste0("r-vellum/", ours))
+          if (length(pinned)) {
+            why <- sprintf("Remotes pins %s", paste(pinned, collapse = ", "))
+          }
+          deps <- paste(d[, intersect(c("Depends", "Imports", "Suggests"), fields)], collapse = ",")
+          avail <- tryCatch(available.packages(repos = Sys.getenv("REPO")), error = function(e) NULL)
+          for (p in ours) {
+            m <- regmatches(deps, regexec(paste0("\\b", p, "\\s*\\(\\s*>=\\s*([0-9.-]+)\\s*\\)"), deps))[[1]]
+            floor <- if (length(m) == 2) m[2] else NA
+            have <- if (!is.null(avail) && p %in% rownames(avail)) avail[p, "Version"] else NA
+            if (is.na(have)) {
+              why <- c(why, sprintf("r-universe has no %s binary in %s", p, Sys.getenv("REPO")))
+            } else if (!is.na(floor) && package_version(have) < package_version(floor)) {
+              why <- c(why, sprintf("DESCRIPTION needs %s >= %s and r-universe has %s", p, floor, have))
+            }
+          }
+          if (length(why) == 0) {
+            writeLines(paste(ours, avail[ours, "Version"]), file.path(tmp, "universe.txt"))
+          }
+          cat(paste(why, collapse = "; "))
+          EOF
+          : > "$RUNNER_TEMP/universe.txt"
+          if [ -z "$why" ]; then
+            # stderr goes to a file, so an R error names itself in the notice
+            # while a warning on success does not count as a reason.
+            why=$(Rscript "$RUNNER_TEMP/universe-deps.R" check 2> "$RUNNER_TEMP/universe-deps.err") ||
+              why="the r-universe check failed: $(tr '\n' ' ' < "$RUNNER_TEMP/universe-deps.err" | sed -e 's/[[:space:]]*$//' -e 's/%/%25/g')"
+          fi
+          if [ -z "$why" ]; then
+            # Name the commit each binary was built from, and whether main
+            # has moved on since.
+            built_from=""
+            while read -r p version; do
+              head=$(git ls-remote "https://github.com/r-vellum/$p" HEAD | cut -f1) || head=""
+              built=$(curl -fsSL "$UNIVERSE/api/packages/$p" | jq -r --arg d "$codename" --arg a "$arch" --arg r "$rver." \
+                '[._binaries[] | select(.os == "linux" and .distro == $d and (.arch == $a or .arch == null) and (.r | startswith($r)))][0].commit // ""') || built=""
+              if [ -n "$head" ] && [ "$head" = "$built" ]; then
+                lag="main"
+              else
+                lag="${built:0:7}, main at ${head:0:7}"
+              fi
+              built_from="$built_from${built_from:+, }$p $version ($lag)"
+            done < "$RUNNER_TEMP/universe.txt"
+            Rscript "$RUNNER_TEMP/universe-deps.R" strip
+            echo "options(repos = c(getOption(\"repos\"), vellum = \"$REPO\"))" >> ~/.Rprofile
+            echo "source=false" >> "$GITHUB_OUTPUT"
+            # pak records a binary's version as its RemoteSha, so a library
+            # restored from the cache would keep an older binary of the same
+            # dev version; `?reinstall` fetches the current one every run.
+            {
+              echo "reinstall<<REINSTALL_EOF"
+              while read -r p version; do echo "$p=?reinstall"; done < "$RUNNER_TEMP/universe.txt"
+              echo "REINSTALL_EOF"
+            } >> "$GITHUB_OUTPUT"
+            Rscript -e 'cat("repos:", getOption("repos"), "\n")'
+            echo "::notice::r-vellum dependencies from r-universe binaries: $built_from"
+          else
+            echo "source=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::r-vellum dependencies built from GitHub: $why"
+          fi
+
+      # Rust compiler for building `vellum` when the step above chose source.
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.deps.outputs.source == 'true'
+        with:
+          # v1 defaults RUSTFLAGS to "-D warnings", which cargo reads in vellum's
+          # from-source build: a new stable-rustc warning would fail CI. Its
+          # rust-cache is a no-op here (R CMD INSTALL builds in a temp dir).
+          rustflags: ""
+          cache: false
 
       # A PR that needs an unmerged vellum or vellumplot branch says so
       # with a line `vellum-ref: <branch, tag or commit sha>` (or
@@ -66,7 +184,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' | tr -d '\r')
+          # Apart from the tr, so a failing gh fails the step (a pipe keeps
+          # only the last command's status) instead of reading no ref lines.
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')
+          body=$(printf '%s' "$body" | tr -d '\r')
           : > "$RUNNER_TEMP/ref-packages.txt"
           for pkg in vellum vellumplot; do
             ref=$(printf '%s\n' "$body" | sed -n "s/^[[:space:]]*$pkg-ref:[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/p" | head -n 1)
@@ -122,6 +243,7 @@ jobs:
           extra-packages: |
             any::pkgload
             ${{ steps.refs.outputs.packages }}
+            ${{ steps.deps.outputs.reinstall }}
           needs: check
 
       # The checks drive the runtime through its test seams, which only the
