@@ -31,9 +31,10 @@ export function toolbarFeature(
         const modes = availableModes();
         const next = modes[(modes.indexOf(m) + 1) % modes.length];
         b.textContent = MODE_ICON[m];
-        (b as HTMLElement).title =
-          MODE_LABEL[m][0].toUpperCase() + MODE_LABEL[m].slice(1) + " mode" +
+        const title = MODE_LABEL[m][0].toUpperCase() + MODE_LABEL[m].slice(1) + " mode" +
           (next && next !== m ? " (click for " + MODE_LABEL[next] + ")" : "");
+        (b as HTMLElement).title = title;
+        b.setAttribute("aria-label", title);
         b.classList.toggle("vellumwidget-active", m !== "brush");
       }
     }
@@ -227,9 +228,13 @@ export function toolbarFeature(
     bar.className = "vellumwidget-toolbar";
     const btn = (act: string, label: string, title: string, fn: () => void) => {
       const b = document.createElement("button");
+      // A plain button: the default type submits a form the plot sits in.
+      b.type = "button";
       b.setAttribute("data-act", act);
       b.textContent = label;
       b.title = title;
+      // Screen readers announce the action, not the glyph ("⟲").
+      b.setAttribute("aria-label", title);
       b.addEventListener("click", function (e) {
         e.stopPropagation();
         fn();
