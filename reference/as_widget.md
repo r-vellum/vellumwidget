@@ -246,7 +246,7 @@ as_widget(
 
 - ...:
 
-  Deprecated flat arguments, still accepted with a once-per-session
+  Deprecated flat arguments, still accepted with a lifecycle deprecation
   warning: `tooltip_delay`, `tooltip_follow`, `tooltip_sticky` and
   `tooltip_style` (now `tooltip = tooltip_options()`), `export_filename`
   and `export_scale` (now `export = export_options()`),

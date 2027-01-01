@@ -26,14 +26,20 @@ The old flat names (`tooltip_delay`, `tooltip_follow`, `tooltip_sticky`,
 `tooltip_style`, `export_filename`, `export_scale`, `navigator_height`,
 `mode`, `raster_threshold`, `text`) are soft-deprecated: they arrive
 through `...`, are folded into the option objects by
-`.fold_deprecated()` (`R/options.R`), and warn once per session
-(honouring `lifecycle_verbosity`). Do not use them in new code, docs or
-tests. A new setting that belongs to one of these families goes into its
-helper, not into
+`.fold_deprecated()` (`R/options.R`), and give a lifecycle deprecation
+warning
+([`lifecycle::deprecate_warn()`](https://lifecycle.r-lib.org/reference/deprecate_soft.html),
+one per argument). Do not use them in new code, docs or tests. A new
+setting that belongs to one of these families goes into its helper, not
+into
 [`as_widget()`](https://r-vellum.github.io/vellumwidget/reference/as_widget.md).
-Argument checks live in `R/validate.R` (`.check_bool()`,
-`.check_number()`, `.check_string()`, `.check_choice()`, …); every
-argument is validated, so do the same for anything you add.
+`.check_number()`, `.check_string()`, `.check_choice()` and
+`.check_id_prefix()` are vendored from vellum in
+`R/standalone-vellum-checks.R` (do not edit it; change vellum, then
+re-vendor with `tools/vendor-vellum-checks.R`); the checks vellum has no
+counterpart for (`.check_bool()`, `.check_css_size()`, …) live in
+`R/validate.R`. Every argument is validated, so do the same for anything
+you add.
 
 **Before adding another interaction/behaviour argument, stop and
 consider whether the behaviour belongs in the `vellumplot` *spec*
