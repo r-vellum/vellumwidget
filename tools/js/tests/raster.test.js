@@ -292,6 +292,39 @@ installCrosstalk();
     return { el: e, inst: inst, ctx: ctx, canvas: canvas, img: img };
   }
 
+  // At a fractional device-pixel ratio the canvas keeps whole backing-store
+  // pixels, sized once: later draws at the same size do not reallocate it.
+  {
+    const savedDpr = window.devicePixelRatio;
+    window.devicePixelRatio = 1.5;
+    try {
+      const f = mountMS({ cond: "dim", options: { detailMarks: 1 } });
+      f.el.querySelector("svg").getBoundingClientRect = function () { return { left: 0, top: 0, width: 101, height: 67, right: 101, bottom: 67 }; };
+      const wDesc = Object.getOwnPropertyDescriptor(window.HTMLCanvasElement.prototype, "width");
+      let sets = 0;
+      Object.defineProperty(f.canvas, "width", {
+        configurable: true,
+        get() { return wDesc.get.call(this); },
+        set(v) { sets++; wDesc.set.call(this, v); }
+      });
+      f.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 }); f.inst._test.evalTier();
+      ok(f.canvas.width === 151 && f.canvas.height === 100,
+        "dpr 1.5: the backing store is the whole-pixel size (" + f.canvas.width + "x" + f.canvas.height + ")");
+      sets = 0;
+      let clears = 0;
+      const clr = f.ctx.clearRect;
+      f.ctx.clearRect = function () { clears++; return clr.apply(this, arguments); };
+      f.inst._test.setView({ x: 32, y: 25, w: 100, h: 50 }); f.inst._test.evalTier();
+      f.inst._test.setView({ x: 34, y: 25, w: 100, h: 50 }); f.inst._test.evalTier();
+      f.ctx.clearRect = clr;
+      ok(clears >= 2, "dpr 1.5: each pan step redraws the canvas (" + clears + ")");
+      ok(sets === 0 && f.canvas.width === 151, "dpr 1.5: panning redraws without resizing the canvas (" + sets + " resizes)");
+      delete f.canvas.width;
+    } finally {
+      window.devicePixelRatio = savedDpr;
+    }
+  }
+
   // A dim condition, overview -> mid -> detail -> overview.
   const d = mountMS({ cond: "dim", options: { detailMarks: 2 } });
   ok(d.canvas.style.display !== "block" && d.img() === "", "markstate: no state -> the overview is the mark image");

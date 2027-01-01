@@ -227,31 +227,56 @@ export function meshVerts(dl: DisplayList, i: number): number {
 // The mesh of the list's path records, in record order (flagged records
 // skipped). Built once per list: a draw order (the raise order) only reorders
 // the records' index ranges (glMeshOrder).
-export function glMesh(dl: DisplayList): GLMesh {
-  const V: number[] = [], M: number[] = [], I: number[] = [], R: number[] = [], S: number[] = [];
+// `firstCap` overrides the first allocation (the vertex bound), so a test
+// can make the arrays grow.
+export function glMesh(dl: DisplayList, firstCap?: number): GLMesh {
+  // Typed arrays sized from the records' vertex bound (meshVerts, which the
+  // eligibility check already sums), grown by doubling if earcut or the
+  // indices need more: growing plain arrays and copying them out cost
+  // several times the final mesh in transient heap.
+  let cap = 0;
+  for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) cap += meshVerts(dl, i);
+  cap = firstCap !== undefined ? Math.max(1, firstCap) : Math.max(16, cap);
+  let V = new Float32Array(MESH_F * cap), M = new Uint8Array(4 * cap), R = new Uint32Array(cap), S = new Uint8Array(cap);
+  let I = new Uint32Array(Math.max(firstCap !== undefined ? 1 : 16, Math.ceil(1.5 * cap)));
+  let nv = 0, ni = 0;
+  const growV = function (): void {
+    const c = 2 * R.length;
+    const V2 = new Float32Array(MESH_F * c); V2.set(V); V = V2;
+    const M2 = new Uint8Array(4 * c); M2.set(M); M = M2;
+    const R2 = new Uint32Array(c); R2.set(R); R = R2;
+    const S2 = new Uint8Array(c); S2.set(S); S = S2;
+  };
+  const pushI = function (v: number): void {
+    if (ni === I.length) { const I2 = new Uint32Array(2 * I.length); I2.set(I); I = I2; }
+    I[ni++] = v;
+  };
   const recRange = new Map<number, [number, number]>();
   const np = dl.panels.length;
   const vert = function (ax: number, ay: number, qx: number, qy: number, nx: number, ny: number, side: number, w: number,
     mode: number, end: number, panel: number, clip: number, rec: number, isStroke: number): number {
-    V.push(ax, ay, qx, qy, nx, ny, side, w);
-    M.push(mode, end, panel, clip);
-    R.push(rec); S.push(isStroke);
-    return R.length - 1;
+    if (nv === R.length) growV();
+    const o = MESH_F * nv;
+    V[o] = ax; V[o + 1] = ay; V[o + 2] = qx; V[o + 3] = qy; V[o + 4] = nx; V[o + 5] = ny; V[o + 6] = side; V[o + 7] = w;
+    const q = 4 * nv;
+    M[q] = mode; M[q + 1] = end; M[q + 2] = panel; M[q + 3] = clip;
+    R[nv] = rec; S[nv] = isStroke;
+    return nv++;
   };
   for (let i = 0; i < dl.n; i++) {
     if (dlLeft(dl, i) || dl.kind[i] !== DL_PATH) continue;
     const j = dl.row[i], pt = dl.paints[dl.paint[i]];
     const panel = dl.panel[i] <= np ? dl.panel[i] : 0, clip = dl.clip[i];
     const rs = rings(dl, i);
-    const first = I.length;
+    const first = ni;
     const closed = dl.closed[j] === 1;
     if (closed && pt.fill != null) {
       const t = fillTriangles(rs, dl.evenodd[j] === 1, recordNesting(dl, i, rs));
-      const base = R.length;
+      const base = nv;
       for (let k = 0; k < t.xy.length; k += 2) vert(t.xy[k], t.xy[k + 1], t.xy[k], t.xy[k + 1], t.xy[k], t.xy[k + 1], 0, 0, 0, 0, panel, clip, i, 0);
-      for (let k = 0; k < t.idx.length; k++) I.push(base + t.idx[k]);
+      for (let k = 0; k < t.idx.length; k++) pushI(base + t.idx[k]);
     }
-    if (pt.stroke == null || !(pt.width > 0)) { recRange.set(i, [first, I.length]); continue; }
+    if (pt.stroke == null || !(pt.width > 0)) { recRange.set(i, [first, ni]); continue; }
     const capF = pt.cap === "round" ? 1 : pt.cap === "square" ? 4 : 0;
     for (const r of rs) {
       const nPts = r.length / 2;
@@ -276,16 +301,22 @@ export function glMesh(dl: DisplayList): GLMesh {
         const v1 = vert(ax, ay, bx, by, px, py, 1, w, mode, 0, panel, clip, i, 1);
         const v2 = vert(bx, by, ax, ay, nx, ny, -1, w, mode, 1, panel, clip, i, 1);
         const v3 = vert(bx, by, ax, ay, nx, ny, 1, w, mode, 1, panel, clip, i, 1);
-        I.push(v0, v1, v2, v1, v3, v2);
+        pushI(v0); pushI(v1); pushI(v2); pushI(v1); pushI(v3); pushI(v2);
       }
     }
-    recRange.set(i, [first, I.length]);
+    recRange.set(i, [first, ni]);
   }
   return {
-    nv: R.length, ni: I.length,
-    v: Float32Array.from(V), meta: Uint8Array.from(M), idx: Uint32Array.from(I),
-    rec: Uint32Array.from(R), stroke: Uint8Array.from(S), recRange: recRange
+    nv: nv, ni: ni,
+    v: fitTo(V, MESH_F * nv), meta: fitTo(M, 4 * nv), idx: fitTo(I, ni),
+    rec: fitTo(R, nv), stroke: fitTo(S, nv), recRange: recRange
   };
+}
+
+// A typed array cut to its first n items: a view when that is most of it,
+// else a copy, so a generous bound does not keep its slack alive.
+function fitTo<A extends Float32Array | Uint8Array | Uint32Array>(a: A, n: number): A {
+  return (n >= 0.75 * a.length ? a.subarray(0, n) : a.slice(0, n)) as A;
 }
 
 // The mesh's indices with its records' ranges in draw order `order`, and
