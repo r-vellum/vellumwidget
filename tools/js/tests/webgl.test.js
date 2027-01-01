@@ -241,6 +241,15 @@ const inst = mount({
     for (let q = 0; q < mb.ni; q++) if (mb.idx[q] >= mb.nv) inRange = false;
     ok(mb.nv === K && mb.ni === 3 * (K - 2) && mb.idx.length === mb.ni && inRange,
       "a fill whose indices outgrow the first allocation meshes whole (" + mb.nv + " vertices, " + mb.ni + " indices)");
+    // the same mesh built from a one-vertex first allocation grows its
+    // vertex arrays and comes out identical
+    const mg = t.glMesh(big, 1);
+    const same = (a, b) => a.length === b.length && Array.prototype.every.call(a, (v, i) => v === b[i]);
+    ok(mg.nv === mb.nv && mg.ni === mb.ni && same(mg.v, mb.v) && same(mg.meta, mb.meta) && same(mg.idx, mb.idx) && same(mg.rec, mb.rec) && same(mg.stroke, mb.stroke),
+      "vertex arrays that outgrow their first allocation give the same mesh");
+    const ms1 = t.glMesh(dl, 1), ms0 = t.glMesh(dl);
+    ok(same(ms1.v, ms0.v) && same(ms1.idx, ms0.idx) && same(ms1.stroke, ms0.stroke) && same(Array.from(ms1.recRange.get(1)), Array.from(ms0.recRange.get(1))),
+      "fills and strokes grown from a one-vertex allocation match the preallocated mesh");
   }
 }
 

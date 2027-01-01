@@ -227,16 +227,18 @@ export function meshVerts(dl: DisplayList, i: number): number {
 // The mesh of the list's path records, in record order (flagged records
 // skipped). Built once per list: a draw order (the raise order) only reorders
 // the records' index ranges (glMeshOrder).
-export function glMesh(dl: DisplayList): GLMesh {
+// `firstCap` overrides the first allocation (the vertex bound), so a test
+// can make the arrays grow.
+export function glMesh(dl: DisplayList, firstCap?: number): GLMesh {
   // Typed arrays sized from the records' vertex bound (meshVerts, which the
   // eligibility check already sums), grown by doubling if earcut or the
   // indices need more: growing plain arrays and copying them out cost
   // several times the final mesh in transient heap.
   let cap = 0;
   for (let i = 0; i < dl.n; i++) if (!dlLeft(dl, i) && dl.kind[i] === DL_PATH) cap += meshVerts(dl, i);
-  cap = Math.max(16, cap);
+  cap = firstCap !== undefined ? Math.max(1, firstCap) : Math.max(16, cap);
   let V = new Float32Array(MESH_F * cap), M = new Uint8Array(4 * cap), R = new Uint32Array(cap), S = new Uint8Array(cap);
-  let I = new Uint32Array(Math.max(16, Math.ceil(1.5 * cap)));
+  let I = new Uint32Array(Math.max(firstCap !== undefined ? 1 : 16, Math.ceil(1.5 * cap)));
   let nv = 0, ni = 0;
   const growV = function (): void {
     const c = 2 * R.length;
