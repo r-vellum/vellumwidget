@@ -512,36 +512,69 @@ test_that("raster geometry leaves the listed keys to the display list", {
     expect_length(v, length(gx))
     expect_lt(max(abs(xy[2L * v - 1L] - gx), abs(xy[2L * v] - gy)), 0.02)
   }
-  # rings and fill rules of the kept elements are subset with them
-  geom <- list(
-    key = c("a", "b", "c"),
-    kind = rep("path", 3),
-    n = c(3L, 6L, 3L),
+})
+
+test_that("raster lines past the vertex limit keep exact picking from the display list", {
+  set.seed(49)
+  d <- data.frame(
+    t = rep(1:40, 3),
+    v = cumsum(rnorm(120)),
+    k = rep(c("p", "q", "r"), each = 40)
+  )
+  p <- vellumplot::vplot(d) |>
+    vellumplot::mark_line(x = t, y = v, color = k, data_id = k)
+  # the series alone are past the limit; the rest of the scene is not
+  local_mocked_bindings(.GEOMETRY_MAX_VERTICES = 60L)
+  expect_no_message(
+    g <- as_widget(p, render = render_options(mode = "raster"))$x$geometry
+  )
+  expect_identical(g$dl, 1L)
+  expect_false(any(c("p", "q", "r") %in% g$key))
+  expect_message(
+    svg <- as_widget(p, render = render_options(mode = "svg"))$x$geometry,
+    "falls back to bounding boxes"
+  )
+  expect_null(svg)
+})
+
+test_that("the geometry block leaves out the listed keys before the vertex limit", {
+  g <- data.frame(
+    key = rep(c("a", "b", "c"), c(3L, 6L, 3L)),
+    kind = "path",
+    vertex = c(1:3, 1:6, 1:3),
+    ring = c(1L, 1L, 1L, 1L, 1L, 1L, 2L, 2L, 2L, 1L, 1L, 1L),
     x = as.numeric(1:12),
     y = as.numeric(1:12),
-    nr = c(1L, 2L, 1L),
-    rl = c(3L, 3L, 3L, 3L),
-    eo = c(0L, 1L, 0L)
+    rule = c(rep("nonzero", 3), rep("evenodd", 6), rep("nonzero", 3))
   )
-  fake <- list(
-    n = 1L,
-    keys_given = 3L,
-    keys = character(0),
-    record = list(
-      key = list(type = "u8", n = 1L, const = 1),
-      kind = list(type = "u8", n = 1L, const = 2),
-      flags = list(type = "u8", n = 1L, const = 0)
-    )
-  )
-  out <- .drop_listed_geometry(geom, fake, c("a", "b", "c"))
+  whole <- .geometry_block(g)
+  expect_identical(whole$nr, c(1L, 2L, 1L))
+  expect_identical(whole$eo, c(0L, 1L, 0L))
+  expect_null(whole$dl)
+  # the rings and fill rule of a left-out element go with it
+  out <- .geometry_block(g, "b")
   expect_identical(out$key, c("a", "c"))
   expect_identical(out$x, as.numeric(c(1:3, 10:12)))
   expect_null(out$nr)
   expect_null(out$rl)
   expect_null(out$eo)
   expect_identical(out$dl, 1L)
-  # nothing listed: the block is returned unchanged
-  expect_identical(.drop_listed_geometry(geom, NULL, geom$key), geom)
+  # a listed key the block lacks changes nothing
+  expect_identical(.geometry_block(g, "zz"), whole)
+  # every key listed: an empty block that still points at the list
+  none <- .geometry_block(g, c("a", "b", "c"))
+  expect_length(none$key, 0L)
+  expect_identical(none$dl, 1L)
+  # the limit counts only the vertices left after the listed keys go
+  local_mocked_bindings(.GEOMETRY_MAX_VERTICES = 6L)
+  expect_identical(.geometry_block(g, "b")$key, c("a", "c"))
+  expect_message(big <- .geometry_block(g, "a"), "falls back to bounding boxes")
+  expect_length(big$key, 0L)
+  expect_identical(big$dl, 1L)
+  expect_message(
+    expect_null(.geometry_block(g)),
+    "falls back to bounding boxes"
+  )
 })
 
 test_that("a big bbox index ships as integers on the 1/100 px grid", {
