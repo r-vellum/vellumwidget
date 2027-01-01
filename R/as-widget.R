@@ -154,8 +154,8 @@
 #'   switches to the image (`raster_threshold`), and how SVG text is written
 #'   (`text`). `NULL` is the same as `render_options()`.
 #' @param elementId Optional explicit widget DOM id.
-#' @param ... Deprecated flat arguments, still accepted with a once-per-session
-#'   warning: `tooltip_delay`, `tooltip_follow`, `tooltip_sticky` and
+#' @param ... Deprecated flat arguments, still accepted with a lifecycle
+#'   deprecation warning: `tooltip_delay`, `tooltip_follow`, `tooltip_sticky` and
 #'   `tooltip_style` (now `tooltip = tooltip_options()`), `export_filename` and
 #'   `export_scale` (now `export = export_options()`), `navigator_height` (now
 #'   `navigator = navigator_options()`), and `mode`, `raster_threshold` and
@@ -288,7 +288,7 @@ as_widget <- function(
   # and are folded into the option objects. A logical `navigator` combines with
   # the old `navigator_height` (as it always did); an explicit option object
   # does not mix with its own deprecated flat arguments.
-  dep <- .fold_deprecated(list(...), supplied)
+  dep <- .fold_deprecated(list(...), supplied, user_env = parent.frame())
   tooltip <- dep$tooltip %||% tooltip
   export <- dep$export %||% export
   render <- dep$render %||% render

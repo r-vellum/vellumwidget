@@ -23,8 +23,8 @@ validated by its constructor:
 The old flat names (`tooltip_delay`, `tooltip_follow`, `tooltip_sticky`,
 `tooltip_style`, `export_filename`, `export_scale`, `navigator_height`, `mode`,
 `raster_threshold`, `text`) are soft-deprecated: they arrive through `...`, are
-folded into the option objects by `.fold_deprecated()` (`R/options.R`), and warn
-once per session (honouring `lifecycle_verbosity`). Do not use them in new code,
+folded into the option objects by `.fold_deprecated()` (`R/options.R`), and give
+a lifecycle deprecation warning (`lifecycle::deprecate_warn()`, one per argument). Do not use them in new code,
 docs or tests. A new setting that belongs to one of these families goes into its
 helper, not into `as_widget()`. Argument checks live in `R/validate.R`
 (`.check_bool()`, `.check_number()`, `.check_string()`, `.check_choice()`, …);
