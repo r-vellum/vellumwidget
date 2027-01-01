@@ -6,10 +6,10 @@
 test_that("raster_threshold = NA is a clear error, not an if() crash", {
   s <- one_point_scene()
   expect_error(render_options(raster_threshold = NA), "`raster_threshold`")
-  expect_error(render_options(raster_threshold = -1), "at least 0")
+  expect_error(render_options(raster_threshold = -1), ">= 0")
   expect_error(
     render_options(raster_threshold = c(1, 2)),
-    "single finite number"
+    "must be a single number"
   )
   # the deprecated flat argument is validated the same way
   withr::local_options(lifecycle_verbosity = "quiet")

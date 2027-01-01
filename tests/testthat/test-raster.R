@@ -870,7 +870,7 @@ test_that("the flagged runs' SVGs are dropped past the size cap, with a message"
 
 test_that("render_options(detail_marks) reaches the runtime", {
   expect_equal(render_options()$detail_marks, 3000)
-  expect_error(render_options(detail_marks = -1), "at least 0")
+  expect_error(render_options(detail_marks = -1), ">= 0")
   expect_error(render_options(detail_marks = NA), "detail_marks")
   scene <- bare_point_scene()
   w <- as_widget(
@@ -895,7 +895,7 @@ test_that("render_options(max_zoom) reaches the runtime in SVG and raster mode",
 
 test_that("render_options() validates max_marks", {
   expect_equal(render_options()$max_marks, 2e6)
-  expect_error(render_options(max_marks = -1), "at least 0")
+  expect_error(render_options(max_marks = -1), ">= 0")
   expect_error(render_options(max_marks = "a"), "max_marks")
 })
 

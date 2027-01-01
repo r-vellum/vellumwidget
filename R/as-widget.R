@@ -239,7 +239,7 @@ as_widget <- function(
   )
   a11y <- .check_bool(a11y, "a11y")
   alt <- .check_string(alt, "alt", allow_null = TRUE)
-  group <- .check_string(group, "group", allow_null = TRUE, allow_empty = FALSE)
+  group <- .check_nonempty_string(group, "group", allow_null = TRUE)
   select_mode <- .check_choice(
     select_mode,
     c("multiple", "single"),

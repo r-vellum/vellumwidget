@@ -17,3 +17,4 @@
 ^\.Rproj\.user$
 ^\.git$
 ^[.]?air[.]toml$
+^tools/vendor-vellum-checks\.R$
