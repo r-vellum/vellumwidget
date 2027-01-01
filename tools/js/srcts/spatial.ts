@@ -169,7 +169,8 @@ export function boxClosure(
   const out: number[] = [];
   for (let q = 0; q < seed.length; q++) if (!inn[seed[q]]) { inn[seed[q]] = 1; out.push(seed[q]); }
   const ord: number[] = [];
-  for (let j = 0; j < n; j++) if (!inn[j] && among(j)) ord.push(j);
+  // (a box with a NaN left edge meets nothing, and would break the x order)
+  for (let j = 0; j < n; j++) if (!inn[j] && x0[j] === x0[j] && among(j)) ord.push(j);
   ord.sort(function (a, b) { return x0[a] - x0[b]; });
   // a linked list over `ord` of the boxes still out; slot L is its head
   const L = ord.length;

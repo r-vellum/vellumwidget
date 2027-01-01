@@ -120,6 +120,8 @@ ok(T.columnTolerance([7]) === 1, "columnTolerance: fewer than two distinct posit
     if (sorted(a) !== sorted(b) || a.length !== new Set(a).size) agree = false;
   }
   ok(agree, "boxClosure finds the same region as growing pass by pass (200 random scenes)");
+  ok(sorted(T.boxClosure([0, NaN, 5, 12], [0, 0, 0, 0], [10, NaN, 15, 20], [5, 5, 5, 5], [0], () => true)) === "0,2,3",
+    "a box with NaN edges meets nothing and does not cut the chain past it");
   ok(T.boxClosure([0, 10], [0, 0], [10, 20], [5, 5], [0], () => true).length === 1,
     "boxes that only touch at an edge stay apart");
   // a chain of overlapping labels with the touched one last
