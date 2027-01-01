@@ -19,10 +19,10 @@ on pushes and PRs as r-universe binaries when those meet the floors in
 `DESCRIPTION`, otherwise (and on the nightly run) from GitHub source, as the
 `Remotes:` field in `DESCRIPTION` says. r-universe rebuilds `main` an hour or
 two after a merge, so a binary can lag `main`; the job's notice names the
-commit each was built from. A PR that needs a change merged since then raises
-that package's floor in `DESCRIPTION`, or puts `vellum-ref: main` (or
-`vellumplot-ref: main`) in its description (see below); either sends the job
-to the source build. A widget PR that builds on a vellum PR that has not been merged yet
+commit each was built from. A PR that needs a change merged since then: if
+that change bumped the package's version, raise its floor in `DESCRIPTION`;
+otherwise add `vellum-ref: main` (or `vellumplot-ref: main`) to the PR
+description (see below). Either sends the job to the source build. A widget PR that builds on a vellum PR that has not been merged yet
 would run against the old vellum, and the tests that feature-detect the new
 vellum would skip.
 
