@@ -142,17 +142,31 @@ export function legendFeature(
     applyLegend();
   }
 
-  // Double click: isolate this series (turn every other off); if it is already
-  // isolated (it alone is on), restore all: the plotly/echarts legend
-  // convention.
+  // Double click: isolate this series (turn every other of its legend off);
+  // if it is already isolated (it alone is on), restore its legend: the
+  // plotly/echarts legend convention. Only the keys of the clicked series'
+  // aesthetic ("color:" in "color:s") take part: a mark belongs to one key of
+  // every legend, so turning off another legend's keys would hide the
+  // isolated series too. The other legends keep their state.
   function legendIsolate(series: string): void {
-    const all = Object.keys(ws.legendIndex);
-    const others = all.filter((s) => s !== series);
+    const group = legendGroup(series);
+    const peers = Object.keys(ws.legendIndex).filter((s) => legendGroup(s) === group);
+    const others = peers.filter((s) => s !== series);
     const isolated = others.length > 0 && !ws.legendOff[series] && others.every((s) => ws.legendOff[s]);
-    ws.legendOff = {};
-    ws.legendMode = {};
+    ws.legendOff = Object.assign({}, ws.legendOff);
+    ws.legendMode = Object.assign({}, ws.legendMode);
+    for (let i = 0; i < peers.length; i++) {
+      delete ws.legendOff[peers[i]];
+      delete ws.legendMode[peers[i]];
+    }
     if (!isolated) for (let i = 0; i < others.length; i++) ws.legendOff[others[i]] = true;
     applyLegend();
+  }
+
+  // The aesthetic a legend series belongs to: its name up to the first ":".
+  function legendGroup(series: string): string {
+    const i = series.indexOf(":");
+    return i < 0 ? "" : series.slice(0, i);
   }
 
   // A pointer click on a swatch (the first click of a possible double-click).

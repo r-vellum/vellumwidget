@@ -422,10 +422,9 @@ as_widget <- function(
     elements = .encode_elements(.drop_listed_bboxes(elements, dlist)),
     # Raster mode with a display list: the keys the list draws exactly take
     # their shapes from it at runtime, so their vertices don't ship twice.
-    geometry = .drop_listed_geometry(
-      .vellumwidget_geometry(scene),
-      dlist,
-      elements$key
+    geometry = .vellumwidget_geometry(
+      scene,
+      .listed_geometry_keys(dlist, elements$key)
     ),
     panels = panels,
     panelRects = .vellumwidget_panel_rects(model, panels),
