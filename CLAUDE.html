@@ -101,7 +101,10 @@
 <li>Name every <code>test_that()</code> / <code>ok()</code> and write every comment after the behaviour it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, …); a GitHub issue link (<code>#123</code>) may stay where it explains why a test exists.</li>
 <li>Shared R setup lives in <code>tests/testthat/helper-*.R</code>; shared JS setup (jsdom, the bundle, <code>mount()</code>, <code>fireOn()</code>, the crosstalk stand-in) in <code>tools/js/tests/harness.js</code>. Don’t redefine a helper locally.</li>
 <li>Renaming a test file or description renames its <code>_snaps/</code> file or entry; move snapshots with their tests and keep their content unchanged.</li>
-<li>Source comments in <code>R/</code> and <code>tools/js/srcts/</code> explain why; they cite no tracker ids, sprints or review rounds (those belong in PR bodies).</li>
+</ul></div>
+<div class="section level2">
+<h2 id="source-comments">Source comments<a class="anchor" aria-label="anchor" href="#source-comments"></a></h2>
+<ul><li>Comments in <code>R/</code> and <code>tools/js/srcts/</code> explain why the code does what it does, in the present tense. They do not cite tracker ids (VW-, VP-, VL-, VR-, X-, D-, F-), sprints or review rounds, and do not narrate history; those belong in PR bodies. A GitHub issue link (<code>#123</code>) may stay where it explains why.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="commit-messages-and-pr-titles-newsmd-via-fledge">Commit messages and PR titles (NEWS.md via fledge)<a class="anchor" aria-label="anchor" href="#commit-messages-and-pr-titles-newsmd-via-fledge"></a></h2>

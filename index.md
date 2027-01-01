@@ -75,19 +75,22 @@ On Linux the same call builds from source (see below), unless you point
 binaries](https://docs.r-universe.dev/install/binaries.html).
 
 This also installs the [vellum](https://github.com/r-vellum/vellum)
-backend and [vellumplot](https://github.com/r-vellum/vellumplot), whose
-plots it works with.
+backend. [vellumplot](https://github.com/r-vellum/vellumplot), whose
+plots the widget draws in the examples below, is optional and not
+installed with it: install it the same way, or install
+[vellumverse](https://github.com/r-vellum/vellumverse), which brings
+vellum, vellumplot and vellumwidget together.
 
 ### Building from source
 
 vellum compiles a Rust crate, so building from source needs a Rust
-toolchain (`cargo`, and `rustc` \>= 1.92); pak pulls vellum and
-vellumplot in automatically:
+toolchain (`cargo`, and `rustc` \>= 1.92); pak pulls vellum in
+automatically, and vellumplot when you name it:
 
 ``` r
 
 # install.packages("pak")
-pak::pak("r-vellum/vellumwidget")
+pak::pak(c("r-vellum/vellumwidget", "r-vellum/vellumplot"))
 ```
 
 ## Usage

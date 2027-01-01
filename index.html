@@ -101,14 +101,14 @@
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"vellumwidget"</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://schochastics.r-universe.dev"</span>, <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"repos"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>On Linux the same call builds from source (see below), unless you point <code>repos</code> at r-universe’s <a href="https://docs.r-universe.dev/install/binaries.html" class="external-link">Ubuntu binaries</a>.</p>
-<p>This also installs the <a href="https://github.com/r-vellum/vellum" class="external-link">vellum</a> backend and <a href="https://github.com/r-vellum/vellumplot" class="external-link">vellumplot</a>, whose plots it works with.</p>
+<p>This also installs the <a href="https://github.com/r-vellum/vellum" class="external-link">vellum</a> backend. <a href="https://github.com/r-vellum/vellumplot" class="external-link">vellumplot</a>, whose plots the widget draws in the examples below, is optional and not installed with it: install it the same way, or install <a href="https://github.com/r-vellum/vellumverse" class="external-link">vellumverse</a>, which brings vellum, vellumplot and vellumwidget together.</p>
 <div class="section level3">
 <h3 id="building-from-source">Building from source<a class="anchor" aria-label="anchor" href="#building-from-source"></a>
 </h3>
-<p>vellum compiles a Rust crate, so building from source needs a Rust toolchain (<code>cargo</code>, and <code>rustc</code> &gt;= 1.92); pak pulls vellum and vellumplot in automatically:</p>
+<p>vellum compiles a Rust crate, so building from source needs a Rust toolchain (<code>cargo</code>, and <code>rustc</code> &gt;= 1.92); pak pulls vellum in automatically, and vellumplot when you name it:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
-<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"r-vellum/vellumwidget"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r-vellum/vellumwidget"</span>, <span class="st">"r-vellum/vellumplot"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
