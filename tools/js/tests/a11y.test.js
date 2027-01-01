@@ -188,6 +188,17 @@ const { ok, window, document, mount, finish } = require("./harness");
   svgA.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   ok(yNode.classList.contains("vellumwidget-selected"), "a11y: Enter selects the focused mark");
   ok(live.textContent.indexOf("selected") !== -1, "a11y: selection is announced");
+  // Ctrl/Cmd + Enter still toggles the focused mark (selecting without
+  // following a link); Alt + arrow is left to the browser
+  svgA.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+  ok(!yNode.classList.contains("vellumwidget-selected"), "a11y: Ctrl+Enter toggles the focused mark's selection off");
+  svgA.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+  ok(yNode.classList.contains("vellumwidget-selected"), "a11y: Ctrl+Enter selects the focused mark");
+  svgA.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", metaKey: true, bubbles: true }));
+  ok(!yNode.classList.contains("vellumwidget-selected"), "a11y: Cmd+Space toggles the focused mark");
+  const altNav = new window.KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true });
+  svgA.dispatchEvent(altNav);
+  ok(yNode.getAttribute("tabindex") === "0" && !altNav.defaultPrevented, "a11y: Alt+ArrowLeft is left to the browser");
 
   // a11y OFF -> no chart role override, no focusable marks, no table
   const elOff = mount({
