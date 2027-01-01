@@ -360,11 +360,37 @@ test_that("a failing source payload warns and the widget renders without it", {
   p <- vellumplot::vplot(df) |>
     vellumplot::mark_point(x = wt, y = mpg) |>
     vellumplot::inspect_source()
-  local_mocked_bindings(
-    provenance_payload = function(...) stop("no rows for you"),
-    .package = "vellumplot"
-  )
+  fail <- function(...) stop("no rows for you", call. = FALSE)
+  local_mocked_bindings(provenance_payload = fail, .package = "vellumplot")
+  if (.has_payload_from_scene()) {
+    local_mocked_bindings(
+      provenance_payload_from_scene = fail,
+      .package = "vellumplot"
+    )
+  }
   expect_snapshot(w <- as_widget(p))
   expect_null(w$x$provenance)
   expect_match(w$x$svg, "<svg")
+})
+
+test_that("the source payload is built from the scene the widget compiled", {
+  skip_if_not(.has_payload_from_scene(), "installed vellumplot takes no scene")
+  df <- data.frame(wt = mtcars$wt, mpg = mtcars$mpg)
+  p <- vellumplot::vplot(df) |>
+    vellumplot::mark_point(x = wt, y = mpg) |>
+    vellumplot::inspect_source(values = TRUE)
+  from_scene <- vellumplot::provenance_payload_from_scene
+  handed <- NULL
+  local_mocked_bindings(
+    provenance_payload = function(...) stop("compiled the plot again"),
+    provenance_payload_from_scene = function(x, scene, values = FALSE) {
+      handed <<- scene
+      from_scene(x, scene, values = values)
+    },
+    .package = "vellumplot"
+  )
+  w <- as_widget(p)
+  expect_s3_class(handed, "vellum::vellum_scene")
+  expect_false(is.null(w$x$provenance))
+  expect_length(w$x$provenance$values, nrow(df))
 })

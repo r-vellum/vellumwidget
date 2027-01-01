@@ -488,7 +488,8 @@ as_widget <- function(
     payload$provenance <- .vellumwidget_provenance(
       x,
       interactions$source,
-      element_ids = .keyed_element_ids(model)
+      element_ids = .keyed_element_ids(model),
+      scene = scene0
     )
   }
 
@@ -778,16 +779,34 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
 #            of hover and selection; every other element is as before.
 # An untagged element (older vellumplot, no `source`) is the plot data.
 # `element_ids` is the grob id of each element of the widget's element table.
-.vellumwidget_provenance <- function(x, src, element_ids = NULL) {
+# `scene` is the scene the widget compiled `x` to.
+.vellumwidget_provenance <- function(
+  x,
+  src,
+  element_ids = NULL,
+  scene = NULL
+) {
   if (!requireNamespace("vellumplot", quietly = TRUE)) {
     return(NULL)
   }
   with_values <- isTRUE(src$values)
-  provenance_payload <- getExportedValue("vellumplot", "provenance_payload")
+  # The widget has compiled the plot already: a vellumplot that takes the
+  # scene builds the payload from it rather than compile the plot again.
+  build <- function() {
+    if (!is.null(scene) && .has_payload_from_scene()) {
+      from_scene <- getExportedValue(
+        "vellumplot",
+        "provenance_payload_from_scene"
+      )
+      return(from_scene(x, scene, values = with_values))
+    }
+    provenance_payload <- getExportedValue("vellumplot", "provenance_payload")
+    provenance_payload(x, values = with_values)
+  }
   # Click-to-source is an inspection aid on top of the plot: when its payload
   # can't be built the plot still renders, without it, and says why.
   pl <- tryCatch(
-    provenance_payload(x, values = with_values),
+    build(),
     error = function(e) {
       cli::cli_warn(
         "Can't build the click-to-source payload; the widget has none.",
@@ -848,6 +867,11 @@ drop_null <- function(x) x[!vapply(x, is.null, logical(1))]
     }
   }
   out
+}
+
+# Does the installed vellumplot export `provenance_payload_from_scene()`?
+.has_payload_from_scene <- function() {
+  "provenance_payload_from_scene" %in% getNamespaceExports("vellumplot")
 }
 
 # The grob id (`data-vellum-id`) of each element of the widget's element

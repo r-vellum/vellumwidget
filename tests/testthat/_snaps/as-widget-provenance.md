@@ -5,6 +5,6 @@
     Condition
       Warning in `as_widget()`:
       Can't build the click-to-source payload; the widget has none.
-      Caused by error in `provenance_payload()`:
+      Caused by error:
       ! no rows for you
 
