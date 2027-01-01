@@ -329,6 +329,9 @@ two-finger pinch zooms; with the widget focused, the arrow keys pan,
 <code>+</code>/<code>-</code> zoom, and <code>0</code> resets. The
 on-hover toolbar adds zoom-to-selection, reset, SVG/PNG download,
 copy-to-clipboard (where supported), and fullscreen.</p>
+<p>The wheel zooms by how far it turns, so a trackpad zooms as smoothly
+as a mouse wheel; a sideways scroll does not zoom. Zooming out with the
+wheel, pinch or <code>-</code> key stops at the full view.</p>
 <p>Zoom stops at <code>render_options(max_zoom =)</code> times the full
 view, per axis (default <code>100</code>). Every way of zooming respects
 it: the wheel, pinch, keys, box zoom, zoom-to-selection,
