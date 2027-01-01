@@ -21,7 +21,7 @@ test_that("option helpers return classed objects with the defaults", {
   expect_identical(r$max_zoom, 100)
   expect_identical(render_options(max_zoom = 1000)$max_zoom, 1000)
   expect_identical(render_options(max_zoom = 1)$max_zoom, 1)
-  expect_error(render_options(max_zoom = 0.5), "at least 1")
+  expect_error(render_options(max_zoom = 0.5), ">= 1")
   expect_error(render_options(max_zoom = 20000), "at most 10000")
   expect_error(render_options(max_zoom = Inf), "finite")
   expect_error(render_options(max_zoom = NA), "max_zoom")
@@ -72,33 +72,48 @@ test_that("navigator takes TRUE/FALSE or navigator_options()", {
 test_that("old flat arguments still work, with a deprecation warning", {
   s <- one_point_scene()
   withr::local_options(lifecycle_verbosity = "warning")
+  # one lifecycle warning per old argument
   expect_warning(
-    w <- as_widget(s, tooltip_delay = 250, tooltip_follow = FALSE),
+    expect_warning(
+      w <- as_widget(s, tooltip_delay = 250, tooltip_follow = FALSE),
+      "tooltip_delay",
+      class = "lifecycle_warning_deprecated"
+    ),
+    "tooltip_follow",
     class = "lifecycle_warning_deprecated"
   )
   expect_identical(w$x$options$tooltipDelay, 250)
   expect_false(w$x$options$tooltipFollow)
 
   expect_warning(
-    w <- as_widget(
-      s,
-      tooltip_sticky = TRUE,
-      tooltip_style = list(color = "red")
+    expect_warning(
+      w <- as_widget(
+        s,
+        tooltip_sticky = TRUE,
+        tooltip_style = list(color = "red")
+      ),
+      "tooltip_options\\(sticky = \\)"
     ),
-    "tooltip_options"
+    "tooltip_options\\(style = \\)"
   )
   expect_true(w$x$options$tooltipSticky)
   expect_identical(w$x$options$style$tipFg, "#ff0000")
 
   expect_warning(
-    w <- as_widget(s, export_filename = "f", export_scale = 3),
-    "export = export_options\\(scale = \\)"
+    expect_warning(
+      w <- as_widget(s, export_filename = "f", export_scale = 3),
+      "export = export_options\\(scale = \\)"
+    ),
+    "export = export_options\\(filename = \\)"
   )
   expect_identical(w$x$options$export, list(filename = "f", scale = 3))
 
   expect_warning(
-    w <- as_widget(s, mode = "raster", raster_threshold = 5),
-    "render_options"
+    expect_warning(
+      w <- as_widget(s, mode = "raster", raster_threshold = 5),
+      "render_options\\(mode = \\)"
+    ),
+    "render_options\\(raster_threshold = \\)"
   )
   expect_true(w$x$options$raster)
 
@@ -123,23 +138,32 @@ test_that("old flat arguments still work, with a deprecation warning", {
     as_widget(s, render = render_options(text = "outline"))$x$svg
   )
   # NULL meant "the default" for the old arguments
-  expect_warning(w <- as_widget(s, tooltip_delay = NULL, export_scale = NULL))
+  expect_warning(
+    expect_warning(
+      w <- as_widget(s, tooltip_delay = NULL, export_scale = NULL),
+      "tooltip_delay"
+    ),
+    "export_scale"
+  )
   expect_identical(w$x$options$tooltipDelay, 0)
   expect_identical(w$x$options$export$scale, 1)
 })
 
-test_that("the deprecation warning fires once per session by default", {
+test_that("the deprecation warning follows lifecycle's frequency and verbosity", {
   s <- one_point_scene()
-  withr::local_options(lifecycle_verbosity = NULL)
-  env <- .deprecation_env
-  rm(list = ls(env), envir = env)
-  withr::defer(rm(list = ls(env), envir = env))
-  expect_warning(as_widget(s, tooltip_delay = 1), "once per session")
+  # by default lifecycle warns about an argument once, then stays quiet
+  withr::local_options(lifecycle_verbosity = "default")
+  suppressWarnings(as_widget(s, tooltip_delay = 1))
   expect_no_warning(as_widget(s, tooltip_delay = 1))
-  # a different old argument still warns the first time
-  expect_warning(as_widget(s, export_scale = 2), "export_scale")
   withr::local_options(lifecycle_verbosity = "quiet")
   expect_no_warning(as_widget(s, tooltip_follow = FALSE))
+  withr::local_options(lifecycle_verbosity = "warning")
+  expect_warning(as_widget(s, tooltip_delay = 1), "tooltip_delay")
+  withr::local_options(lifecycle_verbosity = "error")
+  expect_error(
+    as_widget(s, tooltip_delay = 1),
+    class = "defunctError"
+  )
 })
 
 test_that("an option object and its own old flat arguments do not mix", {

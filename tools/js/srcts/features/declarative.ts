@@ -9,8 +9,14 @@ export function declarativeFeature(
   ws: WidgetState
 ): Pick<
   WidgetFns,
-  "setupInteractions" | "reevaluateInteractions"
+  "setupInteractions" | "reevaluateInteractions" | "hoverDriven"
 > {
+  // Per condition (by index), which tagged keys the last pass styled as
+  // non-members (SVG mode), so the next pass touches only keys that flipped.
+  // Null where a key carries several conditions: their passes clear each
+  // other's styling, so those run whole as before.
+  let condStyled: (Uint8Array | null)[] | null = null;
+
   // --- declarative interactivity (spec-driven; DECLARATIVE-INTERACTIVITY) ---
   // Build the per-render indexes from the interaction block: which keys carry
   // each condition tag ("<sel>:<aes>"). Called once per render.
@@ -18,6 +24,7 @@ export function declarativeFeature(
     ws.condTagElems = {};
     ws.condTagVals = {};
     ws.filtSelElems = {};
+    condStyled = null;
     // ws.joinOf is built with the other per-render indexes (render.ts): crosstalk needs it too
     if (!ws.interactions) return;
     // Per tag, the keys' own if_false colours, kept only for a tag
@@ -42,6 +49,32 @@ export function declarativeFeature(
       }
     }
     for (const tag in vals) ws.condTagVals[tag] = any[tag] ? vals[tag] : null;
+    condStyled = sharedCondKeys() ? null : (ws.interactions.conditions || []).map(function () { return null; });
+  }
+
+  // Whether some key carries more than one condition.
+  function sharedCondKeys(): boolean {
+    const seen: Record<string, boolean> = {};
+    const cs = (ws.interactions && ws.interactions.conditions) || [];
+    for (let ci = 0; ci < cs.length; ci++) {
+      const c = cs[ci];
+      const tagged = ws.condTagElems[c.tag || c.selection + ":" + c.aes] || [];
+      for (let i = 0; i < tagged.length; i++) {
+        if (seen[tagged[i]]) return true;
+        seen[tagged[i]] = true;
+      }
+    }
+    return false;
+  }
+
+  // Whether a condition or filter reads a hover selection.
+  function hoverDriven(): boolean {
+    const ix = ws.interactions;
+    if (!ix || !ix.selections) return false;
+    const used: Record<string, boolean> = {};
+    (ix.conditions || []).forEach((c) => (used[c.selection] = true));
+    (ix.filters || []).forEach((f) => (used[f.selection] = true));
+    return ix.selections.some((s) => s.on === "hover" && used[s.name]);
   }
 
   // The member key set of a selection given the current gesture state. A
@@ -163,16 +196,24 @@ export function declarativeFeature(
       const members = ws.composition ? joinedMembers(sm, tagged) : sm;
       if (ms) ws.fx.condStateSet(tag, tagged, members, active, look, vals, !colorAes);
       if (ring) continue;
+      // SVG mode keeps its nodes for the render: restyle only keys whose
+      // state flipped since the last pass. (The raster detail tier builds
+      // new nodes as the view moves, so it restyles them all.)
+      const prev = !ws.rasterMode && condStyled && condStyled.length > ci ? condStyled[ci] : null;
+      const now = new Uint8Array(tagged.length);
       for (let i = 0; i < tagged.length; i++) {
+        const styled = active && !members[tagged[i]];
+        now[i] = styled ? 1 : 0;
+        if (prev && prev[i] === now[i]) continue;
         const nodes = ws.fx.elementsForKey(tagged[i]);
-        const member = !!members[tagged[i]];
         const own = vals ? vals[i] : null;
         const lk: CondLook = own == null ? look : colorAes ? { kind: "color", color: own } : ownAlpha(own, look);
         for (let j = 0; j < nodes.length; j++) {
           clearCondNode(nodes[j]);
-          if (active && !member) styleCondNode(nodes[j], lk);
+          if (styled) styleCondNode(nodes[j], lk);
         }
       }
+      if (!ws.rasterMode && condStyled && condStyled.length > ci) condStyled[ci] = now;
     }
   }
 
@@ -286,5 +327,5 @@ export function declarativeFeature(
     ws.fx.applyScaleBinds(); // bind_scale(): bound panels follow their selection
   }
 
-  return { setupInteractions, reevaluateInteractions };
+  return { setupInteractions, reevaluateInteractions, hoverDriven };
 }

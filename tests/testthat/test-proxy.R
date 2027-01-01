@@ -187,5 +187,5 @@ test_that("the animation verbs play, pause and seek from frame 1", {
   expect_equal(m$method, "animSeek")
   expect_equal(m$args, 2) # the runtime counts from 0
   p <- vellumwidget_proxy("plot", session = fake_session())
-  expect_error(vw_anim_seek(p, 0), "at least 1")
+  expect_error(vw_anim_seek(p, 0), ">= 1")
 })

@@ -65,7 +65,9 @@ tooltip_options <- function(
 ) {
   structure(
     list(
-      delay = .check_number(delay, "delay", min = 0, allow_null = TRUE) %||% 0,
+      delay = as.double(
+        .check_number(delay, "delay", min = 0, allow_null = TRUE) %||% 0
+      ),
       follow = .check_bool(follow, "follow"),
       sticky = .check_bool(sticky, "sticky"),
       style = .check_tooltip_style(style, "style")
@@ -83,8 +85,10 @@ tooltip_options <- function(
 export_options <- function(filename = "plot", scale = 1) {
   structure(
     list(
-      filename = .check_string(filename, "filename", allow_empty = FALSE),
-      scale = .check_number(scale, "scale", min = 0, min_inclusive = FALSE)
+      filename = .check_nonempty_string(filename, "filename"),
+      scale = as.double(
+        .check_number(scale, "scale", min = 0, inclusive = FALSE)
+      )
     ),
     class = "vellumwidget_export_options"
   )
@@ -99,7 +103,9 @@ export_options <- function(filename = "plot", scale = 1) {
 navigator_options <- function(height = 56) {
   structure(
     list(
-      height = .check_number(height, "height", min = 0, min_inclusive = FALSE)
+      height = as.double(
+        .check_number(height, "height", min = 0, inclusive = FALSE)
+      )
     ),
     class = "vellumwidget_navigator_options"
   )
@@ -221,14 +227,14 @@ render_options <- function(
   structure(
     list(
       mode = .check_choice(mode, c("auto", "svg", "raster"), "mode"),
-      raster_threshold = .check_number(
-        raster_threshold,
-        "raster_threshold",
-        min = 0
+      raster_threshold = as.double(
+        .check_number(raster_threshold, "raster_threshold", min = 0)
       ),
       text = .check_choice(text, c("native", "outline"), "text"),
-      max_marks = .check_number(max_marks, "max_marks", min = 0),
-      detail_marks = .check_number(detail_marks, "detail_marks", min = 0),
+      max_marks = as.double(.check_number(max_marks, "max_marks", min = 0)),
+      detail_marks = as.double(
+        .check_number(detail_marks, "detail_marks", min = 0)
+      ),
       webgl = .check_choice(webgl, c("auto", "always", "never"), "webgl"),
       precision = .check_choice(precision, c("compact", "f32"), "precision"),
       max_zoom = .check_max_zoom(max_zoom),
@@ -287,7 +293,7 @@ print.vellumwidget_render_options <- function(x, ...) {
 .MAX_ZOOM_LIMIT <- 10000
 
 .check_max_zoom <- function(x, call = parent.frame()) {
-  x <- .check_number(x, "max_zoom", min = 1, call = call)
+  x <- as.double(.check_number(x, "max_zoom", min = 1, call = call))
   if (x > .MAX_ZOOM_LIMIT) {
     cli::cli_abort(
       c(
@@ -321,8 +327,8 @@ print.vellumwidget_render_options <- function(x, ...) {
 # --- deprecated flat arguments ----------------------------------------------
 
 # The old flat as_widget() arguments, each mapped to its option helper and the
-# helper's argument. They still work through `...`, with a once-per-session
-# deprecation warning.
+# helper's argument. They still work through `...`, with a lifecycle
+# deprecation warning per argument.
 .deprecated_args <- list(
   tooltip_delay = c("tooltip", "tooltip_options", "delay"),
   tooltip_follow = c("tooltip", "tooltip_options", "follow"),
@@ -336,56 +342,18 @@ print.vellumwidget_render_options <- function(x, ...) {
   text = c("render", "render_options", "text")
 )
 
-# Which deprecated arguments have warned this session.
-.deprecation_env <- new.env(parent = emptyenv())
-
-# Warn that the as_widget() arguments `olds` are deprecated in favour of their
-# option helpers, lifecycle-style: once per session per argument, in a single
-# warning per call. The `lifecycle_verbosity` option is honoured ("quiet" never
-# warns, "warning" always does) so tests and users can control it as for
-# lifecycle itself.
-.warn_deprecated_args <- function(olds) {
-  verbosity <- getOption("lifecycle_verbosity", "default")
-  if (identical(verbosity, "quiet")) {
-    return(invisible())
-  }
-  always <- identical(verbosity, "warning")
-  if (!always) {
-    olds <- olds[!vapply(olds, function(o) isTRUE(.deprecation_env[[o]]), TRUE)]
-  }
-  if (!length(olds)) {
-    return(invisible())
-  }
-  for (o in olds) {
-    .deprecation_env[[o]] <- TRUE
-  }
-  use <- vapply(
-    olds,
-    function(o) {
-      m <- .deprecated_args[[o]]
-      cli::format_inline(
-        "{.arg {o}}: use {.code {m[[1]]} = {m[[2]]}({m[[3]]} = )}"
-      )
-    },
-    ""
-  )
-  names(use) <- rep("i", length(use))
-  cli::cli_warn(
-    c(
-      "{cli::qty(length(olds))}The {.arg {olds}} argument{?s} of {.fn as_widget} {?is/are} deprecated as of vellumwidget 0.11.0.",
-      use,
-      if (!always) c(" " = "This warning is displayed once per session.")
-    ),
-    class = c("lifecycle_warning_deprecated", "vellumwidget_deprecated_arg")
-  )
-}
-
 # Fold the deprecated flat arguments in `dots` into the option objects. Returns
 # a list with `tooltip`, `export`, `navigator` and `render` (each `NULL` when
 # no deprecated argument touched it, so the caller keeps its own value).
 # `supplied` names the option arguments the caller passed explicitly; mixing an
-# explicit option object with its old flat arguments is an error.
-.fold_deprecated <- function(dots, supplied, call = parent.frame()) {
+# explicit option object with its old flat arguments is an error. `user_env`
+# is the environment as_widget() was called from, which lifecycle names.
+.fold_deprecated <- function(
+  dots,
+  supplied,
+  user_env = parent.frame(2),
+  call = parent.frame()
+) {
   out <- list()
   if (!length(dots)) {
     return(out)
@@ -404,7 +372,18 @@ print.vellumwidget_render_options <- function(x, ...) {
       call = call
     )
   }
-  .warn_deprecated_args(nms)
+  for (old in nms) {
+    m <- .deprecated_args[[old]]
+    lifecycle::deprecate_warn(
+      "0.11.0",
+      paste0("as_widget(", old, ")"),
+      paste0("as_widget(", m[[1]], ")"),
+      details = cli::format_inline(
+        "Pass {.code {m[[1]]} = {m[[2]]}({m[[3]]} = )}."
+      ),
+      user_env = user_env
+    )
+  }
   targets <- unique(vapply(.deprecated_args[nms], `[[`, "", 1L))
   for (target in targets) {
     olds <- nms[vapply(.deprecated_args[nms], `[[`, "", 1L) == target]

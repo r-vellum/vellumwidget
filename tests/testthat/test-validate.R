@@ -6,10 +6,10 @@
 test_that("raster_threshold = NA is a clear error, not an if() crash", {
   s <- one_point_scene()
   expect_error(render_options(raster_threshold = NA), "`raster_threshold`")
-  expect_error(render_options(raster_threshold = -1), "at least 0")
+  expect_error(render_options(raster_threshold = -1), ">= 0")
   expect_error(
     render_options(raster_threshold = c(1, 2)),
-    "single finite number"
+    "must be a single number"
   )
   # the deprecated flat argument is validated the same way
   withr::local_options(lifecycle_verbosity = "quiet")
@@ -55,6 +55,18 @@ test_that("choice arguments report the allowed values and the argument", {
   expect_error(as_widget(s, select_mode = "nope"), "multiple")
   expect_error(render_options(mode = c("svg", "raster")), "`mode`")
   expect_error(render_options(text = 1), "`text`")
+  # a value that is not a single string is named by its type
+  expect_error(render_options(mode = NULL), "not NULL", class = "rlang_error")
+  expect_error(
+    render_options(mode = list("a")),
+    "not a list",
+    class = "rlang_error"
+  )
+  expect_error(
+    render_options(mode = mean),
+    "not a function",
+    class = "rlang_error"
+  )
 })
 
 test_that("numeric options are checked", {
