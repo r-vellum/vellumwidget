@@ -193,19 +193,8 @@ export function rasterFeature(
       showMarksLayer(true);
       return;
     }
-    const rect = (ws.svgEl || ws.el).getBoundingClientRect();
-    const cw = Math.max(1, Math.round(rect.width || ws.vb0.w));
-    const ch = Math.max(1, Math.round(rect.height || ws.vb0.h));
-    const dpr = (window as unknown as { devicePixelRatio?: number }).devicePixelRatio || 1;
-    if (ws.canvasEl.width !== cw * dpr || ws.canvasEl.height !== ch * dpr) {
-      ws.canvasEl.width = cw * dpr;
-      ws.canvasEl.height = ch * dpr;
-    }
-    ws.canvasEl.style.width = cw + "px";
-    ws.canvasEl.style.height = ch + "px";
-    ws.canvasEl.style.display = "block";
+    const [W, H] = fitCanvas();
     const ctx = ws.ctx;
-    const W = ws.canvasEl.width, H = ws.canvasEl.height;
     ctx.clearRect(0, 0, W, H);
     const cx = ws.ptCx, cy = ws.ptCy, rad = ws.ptRad, rgb = ws.ptRGB, n = ws.ptN;
     const shp = ws.ptShape && ws.ptShape.length === n ? ws.ptShape : null;
@@ -288,7 +277,10 @@ export function rasterFeature(
     const cw = Math.max(1, Math.round(rect.width || ws.vb0!.w));
     const ch = Math.max(1, Math.round(rect.height || ws.vb0!.h));
     const dpr = (window as unknown as { devicePixelRatio?: number }).devicePixelRatio || 1;
-    if (c.width !== cw * dpr || c.height !== ch * dpr) { c.width = cw * dpr; c.height = ch * dpr; }
+    // Whole backing-store pixels (what the canvas keeps of a fractional
+    // size), so a ratio like 1.5 does not reallocate and clear it each draw.
+    const bw = Math.floor(cw * dpr), bh = Math.floor(ch * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     c.style.width = cw + "px";
     c.style.height = ch + "px";
     c.style.display = "block";
