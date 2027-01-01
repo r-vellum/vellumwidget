@@ -15,11 +15,16 @@ rebuilds it and fails when the committed copy is stale. Before a PR, run
 ## A PR that needs an unmerged vellum or vellumplot change
 
 vellumwidget's CI installs `vellum` and `vellumplot` as they are on `main`:
-on pushes and PRs as r-universe binaries when r-universe has built the head
-of `main`, otherwise (and on the nightly run) from GitHub source, as the
-`Remotes:` field in `DESCRIPTION` says. A widget PR that builds on a vellum
-PR that has not been merged yet would therefore run against the old vellum,
-and the tests that feature-detect the new vellum would skip.
+on pushes and PRs as r-universe binaries when those meet the floors in
+`DESCRIPTION`, otherwise (and on the nightly run) from GitHub source, as the
+`Remotes:` field in `DESCRIPTION` says. r-universe rebuilds `main` an hour or
+two after a merge, so a binary can lag `main`; the job's notice names the
+commit each was built from. A PR that needs a change merged since then raises
+that package's floor in `DESCRIPTION`, or puts `vellum-ref: main` (or
+`vellumplot-ref: main`) in its description (see below); either sends the job
+to the source build. A widget PR that builds on a vellum PR that has not been merged yet
+would run against the old vellum, and the tests that feature-detect the new
+vellum would skip.
 
 To check such a PR against the vellum branch, put a line like this in the PR
 description (on its own line, anywhere in the text):
