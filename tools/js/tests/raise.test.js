@@ -84,4 +84,47 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(e.querySelector('[data-key="a"]').classList.contains("vellumwidget-selected") === false, "svg: (and the selection classes)");
 }
 
+// A selection change moves only the nodes that joined or left it, and the
+// paint order it leaves is the one raising that selection afresh gives.
+{
+  const svgP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
+    '<g data-vellum-id="layer-1-point-g1"><circle data-key="a"/><circle data-key="b"/><circle data-key="b" fill="none"/><circle data-key="c"/></g>' +
+    '<g data-vellum-id="layer-1-point-g2"><circle data-key="d"/><circle data-key="e"/></g>' +
+    '<g data-vellum-id="layer-2-text-g1"><text data-key="t1">1</text><text data-key="t2">2</text></g>' +
+    '<g id="raw"><circle data-key="r1"/><circle data-key="r2"/><rect data-key="r3"/><rect data-key="r4"/><circle data-key="r5"/></g>' +
+    "</g></svg>";
+  const keys = ["a", "b", "c", "d", "e", "t1", "t2", "r1", "r2", "r3", "r4", "r5"];
+  const opts = { hover: true, select: true, selectMode: "multiple" };
+  const inc = mount({ svg: svgP, elements: { key: keys }, options: opts }, 200, 100);
+  const ref = mount({ svg: svgP, elements: { key: keys }, options: opts }, 200, 100);
+  const paint = (el) => Array.from(el.querySelectorAll("[data-key]")).map((n) => n.parentNode.getAttribute("data-vellum-id") + ":" + n.getAttribute("data-key") + (n.getAttribute("fill") === "none" ? "~" : "")).join(",");
+  const original = paint(inc.el);
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let sel = [], same = true, firstBad = "";
+  for (let step = 0; step < 300 && same; step++) {
+    // add or drop a key or two, now and then replace the whole selection
+    const r = rnd();
+    if (r < 0.1) sel = keys.filter(() => rnd() < 0.4);
+    else {
+      const k = keys[Math.floor(rnd() * keys.length)];
+      sel = sel.indexOf(k) >= 0 ? sel.filter((x) => x !== k) : sel.concat([k]);
+    }
+    inc.inst._call("select", sel.slice());
+    ref.inst._call("clearSelection");
+    ref.inst._call("select", sel.slice());
+    if (paint(inc.el) !== paint(ref.el)) { same = false; firstBad = "[" + sel.join(",") + "] " + paint(inc.el) + " vs " + paint(ref.el); }
+  }
+  ok(same, "300 selection changes leave the paint order a fresh raise gives " + firstBad);
+  inc.inst._call("clearSelection");
+  ok(paint(inc.el) === original && !inc.el.querySelector("svg").innerHTML.includes("vw-home"), "clearing after the changes restores the paint order exactly");
+  // one more key moves one node, not the selection
+  inc.inst._call("select", ["a", "c", "d", "r1", "r4"]);
+  const proto = window.Node.prototype, origIns = proto.insertBefore;
+  let moves = 0;
+  proto.insertBefore = function (n, b) { if (n.nodeType === 1) moves++; return origIns.call(this, n, b); };
+  try { inc.inst._call("select", ["a", "c", "d", "r1", "r4", "t1"]); } finally { proto.insertBefore = origIns; }
+  ok(moves === 1, "adding one key to a selection moves one node (" + moves + ")");
+}
+
 finish();
