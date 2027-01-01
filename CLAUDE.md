@@ -258,8 +258,14 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
   `tools/js/tests/harness.js`. Don't redefine a helper locally.
 - Renaming a test file or description renames its `_snaps/` file or entry;
   move snapshots with their tests and keep their content unchanged.
-- Source comments in `R/` and `tools/js/srcts/` explain why; they cite no tracker ids,
-  sprints or review rounds (those belong in PR bodies).
+
+## Source comments
+
+- Comments in `R/` and `tools/js/srcts/` explain why the code does what it
+  does, in the present tense. They do not cite tracker ids (VW-, VP-, VL-,
+  VR-, X-, D-, F-), sprints or review rounds, and do not narrate history;
+  those belong in PR bodies. A GitHub issue link (`#123`) may stay where it
+  explains why.
 
 ## Commit messages and PR titles (NEWS.md via fledge)
 
