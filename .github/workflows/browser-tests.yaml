@@ -14,10 +14,12 @@ name: browser-tests.yaml
 
 permissions: read-all
 
-# A new push to the same PR or branch cancels the run it replaces.
+# A new push to a pull request cancels that pull request's earlier run.
+# Every other run (a push to main, a scheduled or manual run) gets a group
+# of its own, so none of them is cancelled or left pending behind another.
 concurrency:
-  group: browser-tests-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   browser:
@@ -29,7 +31,7 @@ jobs:
       VELLUMWIDGET_BROWSER_TESTS: "true"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -234,7 +236,7 @@ jobs:
       # The checks drive the runtime through its test seams, which only the
       # test bundle has (the shipped one is minified without them):
       # helper-browser.R builds it with esbuild and swaps it into each page.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
