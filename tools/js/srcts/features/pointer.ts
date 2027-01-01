@@ -616,6 +616,10 @@ export function pointerFeature(
       ws.focusIdx = -1;
       return;
     }
+    // Ctrl, Cmd and Alt chords belong to the browser and the system: Ctrl/Cmd
+    // + "+", "-", "0" zoom the page (an accessibility feature), Alt+Left goes
+    // back, Cmd+Arrow scrolls to the page's ends.
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     // Accessibility: while a mark has keyboard focus, arrows traverse marks
     // (roving tabindex) and Enter/Space toggles its selection — this takes
     // precedence over pan/zoom, which owns the arrows when no mark is focused.

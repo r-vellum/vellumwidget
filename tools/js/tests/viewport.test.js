@@ -190,4 +190,29 @@ const { ok, untype, window, T, mount, firePointer, finish } = require("./harness
   ok(eA.querySelector("svg").getAttribute("viewBox") === "0 0 400 100", "max zoom: axis-aware zoom keeps the frame fixed at the cap");
 }
 
+// ============ browser shortcuts with Ctrl, Cmd or Alt stay with the browser ============
+{
+  const { el: e, svg: s } = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><path data-key="a" d="M10 10h10v10z"/></svg>',
+    elements: [{ key: "a", x0: 10, y0: 10, x1: 20, y1: 20 }],
+    options: { hover: true, select: true, zoom: true }
+  }, 200, 100);
+  const key = (k, mods) => {
+    const ev = new window.KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, mods));
+    e.dispatchEvent(ev);
+    return ev;
+  };
+  const vb = () => s.getAttribute("viewBox");
+  const v0 = vb();
+  const chords = [["+", { ctrlKey: true }], ["-", { metaKey: true }], ["=", { ctrlKey: true }], ["ArrowLeft", { altKey: true }], ["ArrowDown", { metaKey: true }]];
+  const taken = chords.filter((c) => key(c[0], c[1]).defaultPrevented || vb() !== v0);
+  ok(taken.length === 0, "Ctrl/Cmd/Alt + zoom and arrow keys are left to the browser (" + taken.map((c) => c[0]).join(" ") + ")");
+  const plus = key("+", {});
+  const zoomed = vb();
+  ok(plus.defaultPrevented && zoomed !== v0, "a plain + still zooms the plot");
+  const zero = key("0", { ctrlKey: true });
+  ok(!zero.defaultPrevented && vb() === zoomed, "Ctrl+0 leaves the plot's zoom and resets the page's");
+  ok(key("0", {}).defaultPrevented && vb() === v0, "a plain 0 still resets the plot");
+}
+
 finish();
