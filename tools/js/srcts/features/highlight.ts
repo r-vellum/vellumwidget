@@ -1,8 +1,10 @@
 // Highlight plumbing: key -> SVG nodes, class toggles, and the graph / join
 // neighbourhoods a hover or selection extends to.
 
-import { cssEscape } from "../css";
 import type { WidgetFns, WidgetState } from "../state";
+
+// (shared, never written to)
+const NONE: Element[] = [];
 
 export function highlightFeature(
   ws: WidgetState
@@ -15,14 +17,14 @@ export function highlightFeature(
   // touches many keys is O(keys) map lookups instead of a `querySelectorAll`
   // per key — the main per-interaction cost at large N. The DOM is static after
   // render, so the cache stays valid.
+  //
+  // Every keyed node is indexed where it is made (the scene at render, the
+  // detail tier's nodes as it builds them), so a key missing from the index
+  // has no node: it is never looked up in the DOM. A linked view with other
+  // keys (a table, an aggregated plot) sends such keys on every selection
+  // change, and a scan per key over a big SVG took seconds.
   function elementsForKey(k: string): Element[] {
-    const cached = ws.nodesByKey[k];
-    if (cached) return cached;
-    // Raster mode's svg has no keyed mark nodes beyond those already indexed
-    // (legend swatches, detail-tier nodes): never scan it per key, which over
-    // a big plot's 100k+ keys would freeze a condition pass for seconds.
-    if (!ws.holder || ws.rasterMode) return [];
-    return Array.prototype.slice.call(ws.holder.querySelectorAll('[data-key="' + cssEscape(k) + '"]'));
+    return ws.nodesByKey[k] || NONE;
   }
 
   function addClassForKeys(keys: string[], cls: string): void {
