@@ -452,7 +452,12 @@ export function rasterFeature(
           hideCanvas();
           showMarksLayer(true);
         }
-        settleTimer = window.setTimeout(function () { settleTimer = 0; if (ws.dl === dl) { fitCanvas(); drawList(dl, true); } }, SETTLE_MS);
+        // The view may settle into the detail tier before this comes due;
+        // its nodes then stand in for the canvas, as in drawPoints().
+        settleTimer = window.setTimeout(function () {
+          settleTimer = 0;
+          if (ws.dl === dl && ws.markTier !== "detail") { fitCanvas(); drawList(dl, true); }
+        }, SETTLE_MS);
         return;
       }
     }

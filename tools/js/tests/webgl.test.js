@@ -362,4 +362,21 @@ const inst = mount({
   }));
 }
 
+// A shader that fails to compile: the painter gives its context back at once
+// instead of leaving it to the garbage collector.
+{
+  const proto = window.HTMLCanvasElement.prototype, orig = proto.getContext;
+  let lost = 0, onLost = 0;
+  const fake = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3,
+    createShader: function () { return {}; }, shaderSource: function () {}, compileShader: function () {},
+    getShaderParameter: function () { return false; }, getShaderInfoLog: function () { return "no"; },
+    getExtension: function (nm) { return nm === "WEBGL_lose_context" ? { loseContext: function () { lost++; } } : null; }
+  };
+  proto.getContext = function (type) { return type === "webgl2" ? fake : null; };
+  const p = inst._test.createGLPainter(function () { onLost++; });
+  proto.getContext = orig;
+  ok(p === null && lost === 1 && onLost === 0, "webgl: a failed shader compile loses the context it made");
+}
+
 finish();
