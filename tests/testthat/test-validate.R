@@ -108,7 +108,42 @@ test_that("tooltip_options(style) must be a named list of known fields", {
     tooltip = tooltip_options(style = list(background = "red", fontsize = 14))
   )
   expect_identical(w$x$options$style$tipBg, "#ff0000")
-  expect_identical(w$x$options$style$tipFontSize, "14")
+  expect_identical(w$x$options$style$tipFontSize, "14px")
+})
+
+test_that("tooltip_options(style) takes a bare-number size as pixels", {
+  s <- one_point_scene()
+  st <- function(...) {
+    as_widget(s, tooltip = tooltip_options(style = list(...)))$x$options$style
+  }
+  o <- st(fontsize = 12, max_width = 200)
+  expect_identical(o$tipFontSize, "12px")
+  expect_identical(o$tipMaxWidth, "200px")
+  expect_identical(st(fontsize = "12.5")$tipFontSize, "12.5px")
+  expect_identical(
+    st(fontsize = "0.9em", max_width = "40%")$tipFontSize,
+    "0.9em"
+  )
+  expect_identical(st(max_width = "40%")$tipMaxWidth, "40%")
+})
+
+test_that("tooltip_options(style) passes CSS colour strings through", {
+  s <- one_point_scene()
+  st <- function(...) {
+    as_widget(s, tooltip = tooltip_options(style = list(...)))$x$options$style
+  }
+  expect_identical(st(background = "rgba(0,0,0,0.5)")$tipBg, "rgba(0,0,0,0.5)")
+  expect_identical(st(color = "hsl(210 50% 40%)")$tipFg, "hsl(210 50% 40%)")
+  expect_identical(st(background = "grey35")$tipBg, "#595959")
+  expect_identical(st(background = "#1d3557")$tipBg, "#1d3557")
+  expect_error(
+    tooltip_options(style = list(background = "notacolour")),
+    "`style\\$background` must be an R or CSS colour"
+  )
+  expect_error(
+    tooltip_options(style = list(color = "rgb 0 0 0")),
+    "`style\\$color`"
+  )
 })
 
 test_that("errors are attributed to as_widget()", {

@@ -43,8 +43,10 @@ in it (build the HTML via \verb{tooltip =} in the plot). A tooltip link is
 attribute; it opens in a new tab. Default \code{FALSE}.}
 
 \item{style}{Optional named list styling the tooltip box: \code{background} /
-\code{color} (any R or CSS colour), \code{fontsize}, and \code{max_width} (any CSS length;
-a bare number is used as is). \code{NULL} (default) uses the built-in style.
+\code{color} (an R colour such as \code{"steelblue"}, or a CSS colour string such as
+\code{"rgba(0, 0, 0, 0.5)"} or \code{"hsl(210 50\% 40\%)"}), \code{fontsize}, and
+\code{max_width} (any CSS length such as \code{"0.9em"}; a bare number such as \code{12}
+is taken as pixels). \code{NULL} (default) uses the built-in style.
 Tooltip text is rendered as safe HTML --- an author-built \verb{tooltip =} (e.g.
 via \code{glue()}) may use \verb{<b>}/\verb{<i>}/\verb{<br>} for bold/italic/line breaks; data
 values are escaped and only those inert tags are honoured (no
