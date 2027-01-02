@@ -26,9 +26,9 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
       { key: "eb2", tooltip: "Group B", x0: 85, y0: 30, x1: 95, y1: 70 }
     ],
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  }, 200, 100).el;
-  const svgEb = eb.querySelector("svg");
-  const eb1 = eb.querySelectorAll('[data-key="eb1"]');
+  }, 200, 100);
+  const svgEb = eb.el.querySelector("svg");
+  const eb1 = eb.el.querySelectorAll('[data-key="eb1"]');
   ok(eb1.length === 3, "error bar: three segments share one data-key");
 
   fireOn(svgEb, "pointermove", eb1[1]); // hover the lower cap
@@ -38,7 +38,7 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
       eb1[2].classList.contains("vellumwidget-hl"),
     "error bar: hovering any segment highlights the whole bar"
   );
-  ok(eb.querySelector(".vellumwidget-tip").textContent === "Group A", "error bar: tooltip from the shared key");
+  ok(eb.el.querySelector(".vellumwidget-tip").textContent === "Group A", "error bar: tooltip from the shared key");
   fireOn(svgEb, "pointerleave", svgEb);
 
   fireOn(svgEb, "click", eb1[2]); // click the upper cap
@@ -47,16 +47,10 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
     "error bar: clicking any segment selects the whole bar"
   );
 
-  const ebEls = [
-    { key: "eb1", x0: 25, y0: 20, x1: 35, y1: 80 },
-    { key: "eb1", x0: 25, y0: 80, x1: 35, y1: 80 },
-    { key: "eb1", x0: 25, y0: 20, x1: 35, y1: 20 },
-    { key: "eb2", x0: 85, y0: 30, x1: 95, y1: 70 }
-  ];
-  const brushed = T.brushKeys(ebEls, { x0: 0, y0: 0, x1: 200, y1: 100 });
+  const brushed = eb.inst._test.brushKeysIn({ x0: 0, y0: 0, x1: 200, y1: 100 });
   ok(
     JSON.stringify(brushed.slice().sort()) === JSON.stringify(["eb1", "eb2"]),
-    "brushKeys: a key spanning several elements is returned once (no double-count)"
+    "brush: a key spanning several elements is returned once (no double-count)"
   );
 }
 
@@ -109,23 +103,29 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
     "columnar: a single-element (auto-unboxed scalar) payload expands correctly");
 
   // multi-element: sparse tooltip (null where absent) + ragged legend list-column
-  const many = T.normalizeElements({
+  const manyCols = {
     key: ["a", "b", "c"],
     x0: [0, 10, 20], y0: [0, 0, 0], x1: [5, 15, 25], y1: [5, 5, 5],
     tooltip: ["A", null, "C"],
     legend: ["color:s", ["color:s", "color:t"], []]
-  });
+  };
+  const many = T.normalizeElements(manyCols);
+  // A widget given the columns hit-tests them.
+  const brushCols = (cols, rect) => mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10" viewBox="0 0 40 10"></svg>',
+    elements: cols, options: { hover: true, brush: true, selectMode: "multiple" }
+  }, 40, 10).inst._test.brushKeysIn(rect);
   ok(many.length === 3, "columnar: expands one ElemMeta per key");
   ok(many[0].tooltip === "A" && many[1].tooltip === undefined && many[2].tooltip === "C",
     "columnar: a null in a column means that element lacks the field");
   ok(many[0].legend === "color:s" && Array.isArray(many[1].legend) && many[1].legend.length === 2,
     "columnar: legend list-column keeps scalar vs multi-series shape");
   ok(many[2].legend === undefined, "columnar: an empty ([]) legend entry is treated as absent");
-  ok(T.brushKeys(many, { x0: -1, y0: -1, x1: 6, y1: 6 }).length === 1,
+  ok(brushCols(manyCols, { x0: -1, y0: -1, x1: 6, y1: 6 }).length === 1,
     "columnar: expanded elements carry usable bboxes for hit-testing");
 
   // The compact encoding (raster mode): dictionary {levels, codes} + sparse {at, v}.
-  const enc = T.normalizeElements({
+  const encCols = {
     key: ["a", "b", "c", "d"],
     x0: [0, 10, 20, 30], y0: [0, 0, 0, 0], x1: [5, 15, 25, 35], y1: [5, 5, 5, 5],
     mark: { levels: "point", codes: [0, 0, 0, 0] },
@@ -134,7 +134,8 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
     legend_for: { at: [1, 2], v: ["legend:x", "legend:y"] },
     filter_value: { at: [0], v: [2.5] },
     cond: { levels: ["s:color"], codes: [0, null, 0, null] }
-  });
+  };
+  const enc = T.normalizeElements(encCols);
   ok(enc.every((e) => e.mark === "point"), "encoded: a one-level (unboxed) dictionary column decodes for every element");
   ok(enc[0].legend === "color:s" && enc[1].legend === "color:t" && enc[2].legend === undefined,
     "encoded: dictionary codes map to levels, a null code is absent");
@@ -145,7 +146,7 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
   ok(enc[0].filter_value === 2.5 && enc[1].filter_value === undefined, "encoded: a sparse numeric column");
   ok(Array.isArray(enc[0].cond) && enc[0].cond[0] === "s:color" && enc[1].cond === undefined,
     "encoded: a flattened one-value cond column is re-wrapped as an array");
-  ok(T.brushKeys(enc, { x0: -1, y0: -1, x1: 16, y1: 6 }).length === 2, "encoded: bboxes still hit-test");
+  ok(brushCols(encCols, { x0: -1, y0: -1, x1: 16, y1: 6 }).length === 2, "encoded: bboxes still hit-test");
   ok(T.normalizeElements([]).length === 0 && T.normalizeElements(null).length === 0,
     "columnar: empty / null payloads yield no elements");
 

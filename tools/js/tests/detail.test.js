@@ -78,6 +78,34 @@ const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./h
     "tier: zooming out leaves detail; the selection is drawn as a ring again");
   ok(t.el.querySelector("svg").getAttribute("role") === "img" && t.el.querySelector("use.vellumwidget-marks").style.visibility === "",
     "tier: out of detail the chart is an image again and the mark image shows");
+  // A re-render that lands outside the detail tier does not keep the focused
+  // mark's key for later: entering detail afterwards moves no focus, neither
+  // from another input nor from the page.
+  {
+    const payload = {
+      svg: svg,
+      elements: { key: ["p1", "p2", "p3", "p4", "r1"], mark: ["point", "point", "point", "point", "rect"] },
+      panels: [panel],
+      marks: { href: "data:image/png;base64,", width: 200, height: 100, panels: "panel-1-1" },
+      displayList: DL,
+      options: { raster: true, hover: true, select: true, zoom: true, selectMode: "multiple", a11y: true, detailMarks: 4 }
+    };
+    const f = mountTier({ detailMarks: 4 });
+    f.inst._test.setView({ x: 46, y: 40, w: 19, h: 20 }); f.inst._test.evalTier();
+    f.el.querySelector('.vellumwidget-detail [data-key="p1"]').focus();
+    f.inst.renderValue(payload);
+    const inp = document.createElement("input");
+    document.body.appendChild(inp);
+    inp.focus();
+    f.inst._test.setView({ x: 46, y: 40, w: 19, h: 20 }); f.inst._test.evalTier();
+    ok(f.inst._test.markTier() === "detail" && document.activeElement === inp,
+      "a11y: entering detail after a re-render does not take focus from another input");
+    inp.blur(); inp.remove();
+    f.inst._test.setView({ x: 0, y: 0, w: 200, h: 100 }); f.inst._test.evalTier();
+    f.inst._test.setView({ x: 46, y: 40, w: 19, h: 20 }); f.inst._test.evalTier();
+    ok(!f.el.contains(document.activeElement), "a11y: nor does it focus the old mark later");
+    f.el.remove();
+  }
   // hysteresis: in detail, 4 visible (<= 1.5 x 4 = 6) stays detail
   t.inst._test.setView({ x: 46, y: 40, w: 19, h: 20 }); t.inst._test.evalTier();
   t.inst._test.setView({ x: 45, y: 40, w: 40, h: 20 }); t.inst._test.evalTier();
