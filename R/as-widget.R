@@ -639,12 +639,23 @@ as_widget <- function(
   if (is.null(ts)) {
     return(list())
   }
-  colour <- function(v) {
-    if (is.null(v)) NULL else tryCatch(.css_color(v), error = function(e) v)
+  # A hand-built options object skips tooltip_options(): check here too, so
+  # nothing but a colour reaches the CSS custom property.
+  colour <- function(v, nm) {
+    if (is.null(v)) {
+      return(NULL)
+    }
+    if (!.is_tooltip_colour(v)) {
+      cli::cli_abort(
+        "{.code tooltip$style${nm}} must be an R or CSS colour, not {.val {v}}.",
+        call = quote(as_widget())
+      )
+    }
+    tryCatch(.css_color(v), error = function(e) v)
   }
   drop_null(list(
-    tipBg = colour(ts$background),
-    tipFg = colour(ts$color),
+    tipBg = colour(ts$background, "background"),
+    tipFg = colour(ts$color, "color"),
     tipFontSize = .css_length(ts$fontsize),
     tipMaxWidth = .css_length(ts$max_width)
   ))
@@ -665,17 +676,30 @@ as_widget <- function(
 
 # Is `x` a colour the tooltip style takes: one R knows (col2rgb), or a CSS
 # colour string the browser reads (hex, a colour function, a keyword, a
-# custom property)?
+# custom property)? The value ends up in a CSS custom property that
+# `background` reads, so anything that could load a resource or close the
+# declaration (a url(), an image function, `;`, braces, quotes, escapes) is
+# refused: a simple colour function takes no nested parentheses, and the
+# nesting forms (color-mix(), light-dark(), var()) none of those tokens.
 .is_tooltip_colour <- function(x) {
+  if (!is.character(x)) {
+    return(
+      !inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")
+    )
+  }
+  x <- tolower(trimws(x))
+  if (grepl("[;{}\\\"'<>]|url[(]|image|element[(]|cross-fade", x)) {
+    return(FALSE)
+  }
   if (!inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")) {
     return(TRUE)
   }
-  x <- tolower(trimws(x))
   grepl("^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", x) ||
     grepl(
-      "^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|var)[(].*[)]$",
+      "^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)[(][^()]*[)]$",
       x
     ) ||
+    grepl("^(color-mix|light-dark|var)[(].*[)]$", x) ||
     x %in% c("currentcolor", "transparent", "rebeccapurple", "inherit")
 }
 

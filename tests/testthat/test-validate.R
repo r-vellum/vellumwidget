@@ -138,11 +138,44 @@ test_that("tooltip_options(style) passes CSS colour strings through", {
   expect_identical(st(background = "#1d3557")$tipBg, "#1d3557")
   expect_error(
     tooltip_options(style = list(background = "notacolour")),
-    "`style\\$background` must be an R or CSS colour"
+    "`style\\$background`\\s+must\\s+be\\s+an\\s+R\\s+or\\s+CSS\\s+colour"
   )
   expect_error(
     tooltip_options(style = list(color = "rgb 0 0 0")),
     "`style\\$color`"
+  )
+  expect_identical(
+    st(background = "color-mix(in srgb, red 40%, white)")$tipBg,
+    "color-mix(in srgb, red 40%, white)"
+  )
+})
+
+test_that("tooltip_options(style) refuses colours that smuggle in CSS", {
+  s <- one_point_scene()
+  bad <- c(
+    "rgba(0,0,0,0.5) url(https://x/c.png)",
+    "rgb(0 0 0) , url(https://x/c.png)",
+    "var(--a, url(https://x/c.png))",
+    "color-mix(in srgb, red, image-set('https://x/c.png'))",
+    "red; background-image: url(https://x/c.png)",
+    "red}body{background:red",
+    "rgb(0,0,0\\29 url(x)",
+    "light-dark(red, \"blue\")",
+    "hsl(0 0% 0% / 1) cross-fade(red, blue)"
+  )
+  for (b in bad) {
+    expect_error(
+      tooltip_options(style = list(background = b)),
+      "`style\\$background`\\s+must\\s+be\\s+an\\s+R\\s+or\\s+CSS\\s+colour",
+      info = b
+    )
+  }
+  # a hand-built options object is checked when the payload is built
+  opts <- tooltip_options()
+  opts$style <- list(color = "rgba(0,0,0,0.5) url(https://x/c.png)")
+  expect_error(
+    as_widget(s, tooltip = opts),
+    "`tooltip\\$style\\$color`\\s+must\\s+be\\s+an\\s+R\\s+or\\s+CSS\\s+colour"
   )
 })
 
