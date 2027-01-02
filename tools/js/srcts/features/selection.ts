@@ -69,12 +69,13 @@ export function selectionFeature(
     return Object.keys(ws.selected).filter((k) => ws.selected[k]);
   }
 
-  // A legend swatch (`legend_for`, keys "legend:<aes>:<value>") is not data:
+  // A legend swatch (an element carrying `legend_for`) is not data:
   // clicking it selects its series and styles the swatch, but its own key
-  // never leaves the widget.
+  // never leaves the widget. A data mark whose key merely starts with
+  // "legend:" is data like any other.
   function isSwatch(k: string): boolean {
     const m = ws.meta[k];
-    return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
+    return m != null && m.legend_for != null;
   }
 
   // A mark's data id outside the widget: in a composition its join (the
