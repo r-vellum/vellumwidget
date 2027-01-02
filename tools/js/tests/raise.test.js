@@ -168,6 +168,17 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(bad === 0, "mixed series groups: " + steps + " selection changes match a fresh raise (" + bad + " differ) " + firstBad);
   inc.inst._call("clearSelection");
   ok(paint(inc.el) === original, "mixed series groups: clearing restores the paint order");
+
+  // The same claim with a paint order written out by hand, so it does not
+  // rest on a fresh raise being right. Selecting d first moves it from the end
+  // of g1 to the end of the layer's last group, after k. Adding k must not let
+  // d join k's run: k's own run still reaches g3's end, so k joins the layer's
+  // raised zone, where the two members keep document order (d before k).
+  const two = mount({ svg: svgM, elements: { key: keys }, options: opts }, 200, 100);
+  two.inst._call("select", ["d"]);
+  two.inst._call("select", ["d", "k"]);
+  const g3 = Array.from(two.el.querySelectorAll('[data-vellum-id="layer-1-point-g3"] > [data-key]')).map((n) => n.getAttribute("data-key")).join(",");
+  ok(g3 === "h,i,j,l,d,k", "mixed series groups: selecting d then k paints the last group h,i,j,l,d,k (" + g3 + ")");
 }
 
 finish();
