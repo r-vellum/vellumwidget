@@ -66,8 +66,10 @@ hovering \code{"p1"} in one cell and then in another does not re-fire.}
 \item{Legend swatches in \verb{_click} and \verb{_hover}}{These two report the
 element under the pointer, so a click on or hover over a legend swatch
 reports the swatch's own key (\code{"legend:<aes>:<value>"}, e.g.
-\code{"legend:color:s"}). Tell it apart from a data key by that prefix.
-\verb{_selected}, crosstalk and linked widgets never carry it.}
+\code{"legend:color:s"}). Tell it apart from a data key by that prefix,
+unless your own \code{data_id}s start with \code{"legend:"}: those are data
+like any other. \verb{_selected}, crosstalk and linked widgets never carry a
+swatch's key.}
 \item{\code{input$plot_brush}}{A list \code{list(keys=, x0=, y0=, x1=, y1=)} when a
 brush (or lasso) gesture completes: the selected keys and the region's
 bounding rectangle in the scene's device-pixel (viewBox) coordinates. A
