@@ -387,9 +387,13 @@ export function rasterFeature(
 
   // On a new render: a painter that lost its context, or WebGL switched off
   // after a loss or a failed creation, gets a fresh try. A live painter stays,
-  // so a re-render does not cost a new context and its shaders.
+  // so a re-render does not cost a new context and its shaders, but lets go
+  // of the old list: its buffers and the references kept to decide on it.
   function reviveGL(): void {
-    if (glOff || (glp && !glp.alive())) releaseGL();
+    if (glOff || (glp && !glp.alive())) { releaseGL(); return; }
+    if (glp) glp.release();
+    glFail = null;
+    glForDl = null; glForRuns = null; glWhy = null;
   }
 
   // For tests: whether the GL layer shows, and why the last drawList() did
@@ -596,7 +600,9 @@ export function rasterFeature(
   // composited with that mode, and the records after it on another fresh
   // layer composited normally. Without a sink it is drawn onto `ctx` with the
   // mode as its composite operation (it then blends with `ctx` alone).
-  function paintList(ctx0: CanvasRenderingContext2D, dl: DisplayList, W: number, H: number, L: ListLayout, styled: boolean, sink?: LayerSink): void {
+  // Scratch layers (opacity groups, patched runs) come from `pool`, the
+  // screen's by default.
+  function paintList(ctx0: CanvasRenderingContext2D, dl: DisplayList, W: number, H: number, L: ListLayout, styled: boolean, sink?: LayerSink, pool: HTMLCanvasElement[] = layerPool): void {
     const aff = L.aff, gs = L.gs, pclip = L.pclip, base = L.base, np = dl.panels.length;
     let ctx = ctx0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -644,7 +650,7 @@ export function rasterFeature(
         dst.globalAlpha = dl.groups[lay.g - 1].alpha;
         dst.drawImage(lay.c, 0, 0);
         dst.restore();
-        layerPool.push(lay.c);
+        pool.push(lay.c);
       }
     };
     // Make record group `g`'s chain of layers the open one.
@@ -658,7 +664,7 @@ export function rasterFeature(
       tgt.restore();
       closeTo(k);
       while (open_.length < want.length) {
-        const c = layerPool.pop() || document.createElement("canvas");
+        const c = pool.pop() || document.createElement("canvas");
         if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
         const x = typeof c.getContext === "function" ? c.getContext("2d") : null;
         if (!x) break; // no layer: draw into the parent (alpha lost), as before
@@ -719,7 +725,7 @@ export function rasterFeature(
         return;
       }
       const cut = patch.cut;
-      const lc = layerPool.pop() || document.createElement("canvas");
+      const lc = pool.pop() || document.createElement("canvas");
       if (lc.width !== W || lc.height !== H) { lc.width = W; lc.height = H; }
       const x = typeof lc.getContext === "function" ? lc.getContext("2d") : null;
       if (x) {
@@ -730,7 +736,7 @@ export function rasterFeature(
         for (let q = 0; q < cut.length; q += 4) x.clearRect(cut[q], cut[q + 1], cut[q + 2] - cut[q], cut[q + 3] - cut[q + 1]);
         ctx.save(); clip(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lc, 0, 0); ctx.restore();
       }
-      layerPool.push(lc);
+      pool.push(lc);
       if (patch.fill) {
         ctx.save(); clip(ctx);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -965,7 +971,9 @@ export function rasterFeature(
         return lx;
       }
     } : undefined;
-    if (dl.n) paintList(ctx, dl, W, H, listLayout(dl, W, H), styled, sink);
+    // Scratch layers of the export's own: at export size (up to 32 Mpx) they
+    // would otherwise stay in the screen's pool until a draw shrank them.
+    if (dl.n) paintList(ctx, dl, W, H, listLayout(dl, W, H), styled, sink, []);
     if (failed) return null;
     const url = function (cv: HTMLCanvasElement): string | null {
       let h = "";

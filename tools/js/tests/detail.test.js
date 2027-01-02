@@ -453,7 +453,9 @@ const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./h
   {
     const exp = recCtx();
     const saved = { gc: proto.getContext, tdu: proto.toDataURL };
-    proto.getContext = function () { return this._rc || (this._rc = exp); };
+    // the export's canvas records into `exp`; its scratch layers each into their own
+    let expMade = 0;
+    proto.getContext = function () { return this._rc || (this._rc = expMade++ ? recCtx() : exp); };
     proto.toDataURL = function () { return "data:image/png;base64,REDRAWN"; };
     const r = st.inst._test.exportMarksImage ? st.inst._test.exportMarksImage(2) : null;
     proto.getContext = saved.gc; proto.toDataURL = saved.tdu;
@@ -473,7 +475,9 @@ const { ok, window, document, T, mount, fireOn, f32, u8, finish } = require("./h
       "a run's marks restyle at the alpha if_false, not as a colour [" + fs.map((i) => (svgOf(i.src) || "").match(/style="[^"]*"/)).join(" | ") + "]");
     const exp = recCtx();
     const saved = { gc: proto.getContext, tdu: proto.toDataURL };
-    proto.getContext = function () { return this._rc || (this._rc = exp); };
+    // the export's canvas records into `exp`; its scratch layers each into their own
+    let expMade = 0;
+    proto.getContext = function () { return this._rc || (this._rc = expMade++ ? recCtx() : exp); };
     proto.toDataURL = function () { return "data:image/png;base64,REDRAWN"; };
     const r = ra.inst._test.exportMarksImage ? ra.inst._test.exportMarksImage(2) : null;
     proto.getContext = saved.gc; proto.toDataURL = saved.tdu;

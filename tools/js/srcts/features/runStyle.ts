@@ -46,7 +46,7 @@ import { asColumn } from "../elements";
 import { applyAffine6, parseTransformList } from "../geometry";
 import { boxClosure } from "../spatial";
 import { GLYPH_MARKS } from "../scales";
-import type { WidgetFns, WidgetState } from "../state";
+import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
 interface Styled { img: HTMLImageElement; href: string; ready: boolean; failed?: boolean }
 
@@ -89,7 +89,7 @@ const ATLAS_MAX = 4000;
 // a few states).
 const CACHE_PER_RUN = 4;
 
-export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" | "runPatch" | "runStyled" | "runSplit" | "markSplitInDetail" | "constAnchor"> {
+export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" | "runPatch" | "runStyled" | "runSplit" | "markSplitInDetail" | "constAnchor"> & FeatureHooks {
   let forDl: unknown = null;
   let keyIdx: Map<string, number> = new Map();
   let runKeys: Uint32Array[] = []; // per run (0-based): the distinct key ids of its records
@@ -105,7 +105,7 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
 
   function sync(): boolean {
     const dl = ws.dl;
-    if (!dl || !dl.runImgs || !ws.runSvg) { forDl = null; return false; }
+    if (!dl || !dl.runImgs || !ws.runSvg) { if (forDl) reset(); return false; }
     if (forDl === dl) return true;
     forDl = dl;
     svgs = ws.runSvg;
@@ -590,7 +590,17 @@ export function runStyleFeature(ws: WidgetState): Pick<WidgetFns, "restyleRuns" 
     return null;
   }
 
-  return { restyleRuns, runPatch, runStyled, runSplit, markSplitInDetail, constAnchor };
+  // Drop everything built for the current list: the parsed run SVGs, the
+  // restyled images, the splits and the full-size PNG copies (tens of MB for
+  // a large run), so a re-render does not keep the old scene's.
+  function reset(): void {
+    forDl = null; geoDl = null;
+    keyIdx = new Map(); runKeys = []; svgs = [];
+    docs = []; cache = []; cur = []; want = [];
+    geos = []; svgBroken = []; splits = []; pngCopies = [];
+  }
+
+  return { restyleRuns, runPatch, runStyled, runSplit, markSplitInDetail, constAnchor, reset };
 }
 
 // The run SVGs of a flagged payload, or null when absent or the

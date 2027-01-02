@@ -356,6 +356,27 @@ const { ok, window, document, widgetDef, T, mount, fireOn, b64, f32, u8, finish 
   ok(m.ctx.log.some((r) => r.op === "fill" && r.style === "#cccccc") && !m.ctx.log.some((r) => r.style === "gradient:linear"),
     "dlv2 canvas: a condition colour replaces the gradient");
   m.restore();
+  // An export draws its opacity-group layers on canvases of its own: the
+  // screen's pooled layer keeps its size, and no export-sized layer is left
+  // in the pool for the screen to hold.
+  {
+    const x = mountV2();
+    const made = [];
+    const origCreate = document.createElement;
+    document.createElement = function (tag) { const el = origCreate.apply(this, arguments); if (String(tag).toLowerCase() === "canvas") made.push(el); return el; };
+    x.inst._call("select", ["p1", "p2", "p3", "p4"]); // the overview canvas draws, p3 through a group layer
+    const screenLayers = made.slice();
+    const before = screenLayers.map((c) => c.width + "x" + c.height).join(",");
+    made.length = 0;
+    x.inst._test.exportMarksImage(2);
+    const exportLayers = made.slice();
+    x.inst._call("select", ["p1", "p2", "p3"]); // the screen draws its group again
+    document.createElement = origCreate;
+    const after = screenLayers.map((c) => c.width + "x" + c.height).join(",");
+    ok(screenLayers.length > 0 && exportLayers.length >= 2 && before === after && exportLayers.every((c) => screenLayers.indexOf(c) < 0),
+      "dlv2 export: group layers come from the export's own pool, not the screen's (" + before + " -> " + after + ", export " + exportLayers.map((c) => c.width).join(",") + ")");
+    x.restore();
+  }
   // a gradient ref past the table is not drawable: the record is flagged
   const bad = mountV2({ badGrad: true });
   bad.inst._test.setView({ x: 25, y: 12, w: 150, h: 75 }); bad.inst._test.evalTier();
