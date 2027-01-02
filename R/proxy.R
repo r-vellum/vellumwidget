@@ -103,8 +103,8 @@ vellumwidget_proxy <- function(outputId, session = NULL) {
 }
 
 # Send one proxy command to the browser. The JS runtime routes `method`/`args`
-# to the matching client action (see tools/js/srcts/index.ts, the
-# "vellumwidget-calls" handler).
+# to the matching client action (see registerProxyHandler() in
+# tools/js/srcts/shiny.ts, the "vellumwidget-calls" handler).
 .vw_proxy_call <- function(proxy, method, args = NULL) {
   if (!inherits(proxy, "vellumwidget_proxy")) {
     stop(

@@ -167,8 +167,6 @@ export function pointerFeature(
     ws.lassoEl = null;
   }
 
- // > 0 while a two-pointer pinch is in progress
-
   // Hover is SVG-local (fires only over this widget's svg). While a press is
   // in progress the drag handlers (below) own movement, so hover backs off.
   function hoverAt(k: string | null, clientX: number, clientY: number, target: EventTarget | null = null): void {

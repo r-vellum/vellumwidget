@@ -10,7 +10,7 @@ import type { AxisScale, Bbox, ElemMeta, PanelInfo, SelDef } from "./types";
 // object (e.g. log2, pseudo_log) reports some other name, which we CANNOT invert —
 // so we decline data-space mapping for that axis rather than return a native value
 // as if it were data (which would be silently wrong).
-export const INVERTIBLE: Record<string, boolean> = { identity: true, log10: true, sqrt: true, reverse: true };
+const INVERTIBLE: Record<string, boolean> = { identity: true, log10: true, sqrt: true, reverse: true };
 // Glyph marks whose pixel size is decorative, so under axis-aware zoom they keep a
 // constant size (position re-maps, size does not) — the "real chart" behaviour.
 // Positional marks (rect/segment/line/path/polygon) instead scale with the data;

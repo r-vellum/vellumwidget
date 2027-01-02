@@ -16,8 +16,6 @@ export function coordsFeature(
   | "fmtPan" | "calibrateXform" | "sceneToClient" | "clientToScene" | "panelAt" | "dataRangeOf"
   | "brushDataFields" | "brushPanels" | "clientToBase" | "elemPanel" | "elemPanelInfo"
 > {
- // crosstalk filter handle
-
   // --- coordinates: client px -> SVG user space (viewBox coords) ---
   // The live viewBox: the zoom/pan state `vb`, else the svg's viewBox attribute,
   // else the rendered box (a raw vellum scene may omit a viewBox).

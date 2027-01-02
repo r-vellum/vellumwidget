@@ -17,7 +17,7 @@ import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import type { RunPatch, RunSplit } from "./runStyle";
 import { isZoomedIn } from "../viewbox";
 
-export const DETAIL_DEFAULT = 3000;
+const DETAIL_DEFAULT = 3000;
 
 export function detailFeature(
   ws: WidgetState

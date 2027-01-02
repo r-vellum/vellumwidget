@@ -116,6 +116,10 @@ open_widget <- function(
   b
 }
 
+# The value of the JavaScript expression `js` evaluated in page `b` (a
+# chromote session from open_widget()).
+page_eval <- function(b, js) b$Runtime$evaluate(js)$result$value
+
 # Let the page run what it has queued: every timer due within `seconds` of
 # now (the widget's settle and double-click delays among them), then two
 # animation frames, so the result is painted. A loaded machine can run the page
@@ -166,7 +170,7 @@ panel_rect <- function(b, i = 1) {
       var r=g.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()",
     i - 1
   )
-  as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]])
+  as.numeric(strsplit(page_eval(b, js), ",")[[1]])
 }
 
 wheel_in <- function(b, r, n = 4) {
