@@ -677,7 +677,15 @@ export function createGLPainter(onLost: () => void, msaa = true, onRestored?: ()
     return pr;
   };
   const prog = link(VS, FS), mprog = link(MESH_VS, MESH_FS);
-  if (!prog || !mprog) return null;
+  if (!prog || !mprog) {
+    // Give the context back now: the owner retries on the next render, and
+    // every context left to the garbage collector counts toward the page's
+    // limit, past which the browser drops other widgets' contexts.
+    disposed = true;
+    const lose = g.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+    return null;
+  }
   const uniforms = function (pr: WebGLProgram) {
     const U = (nm: string): WebGLUniformLocation | null => g.getUniformLocation(pr, nm);
     return { aff: U("u_aff"), pclip: U("u_pclip"), clip: U("u_clip"), gs: U("u_gs"), base: U("u_base"), vp: U("u_vp"), zn: U("u_zn") };

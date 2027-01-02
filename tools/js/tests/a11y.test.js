@@ -1,7 +1,7 @@
 // Accessibility: screen-reader names, the keyboard cursor and the data table
 // (srcts/features/a11y.ts).
 "use strict";
-const { ok, window, document, mount, finish } = require("./harness");
+const { ok, window, document, mount, svg2paths, finish } = require("./harness");
 
 // A tip-less auto-keyed label reads its own text to a screen
 // reader: a text mark's own text, a label box the unkeyed text anchored in it
@@ -290,6 +290,24 @@ const { ok, window, document, mount, finish } = require("./harness");
   }).el.querySelector("table.vellumwidget-data-table");
   ok(short.querySelectorAll("tr").length === 501 && short.querySelector("caption").textContent === "Data table",
     "data table: 500 marks are all listed, with no summary row");
+}
+
+// A re-render keeps keyboard focus on the mark that had it.
+{
+  const P = { svg: svg2paths, elements: [{ key: "x", tooltip: "X", x0: 1, y0: 1, x1: 10, y1: 10 }, { key: "y", tooltip: "Y", x0: 40, y0: 1, x1: 49, y1: 10 }], options: { hover: true, a11y: true } };
+  const m = mount(P);
+  m.el.querySelector('[data-key="y"]').focus();
+  m.inst.renderValue(P);
+  const a = document.activeElement, ny = m.el.querySelector('[data-key="y"]');
+  ok(a === ny && ny.getAttribute("tabindex") === "0" && m.el.querySelector('[data-key="x"]').getAttribute("tabindex") === "-1",
+    "a11y: a re-render moves focus and the roving tabindex to the focused mark's new node");
+  m.el.querySelector("svg").dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  ok(ny.classList.contains("vellumwidget-focus") === false && document.activeElement === m.el.querySelector('[data-key="x"]'),
+    "a11y: the restored mark is the keyboard cursor (an arrow key moves on from it)");
+  // A mark the new scene lacks: focus is not forced anywhere.
+  m.inst.renderValue({ svg: svg2paths, elements: [{ key: "y", tooltip: "Y", x0: 40, y0: 1, x1: 49, y1: 10 }], options: { hover: true, a11y: true } });
+  ok(!m.el.contains(document.activeElement) && m.el.querySelector('[data-key="y"]').getAttribute("tabindex") === "0",
+    "a11y: without the focused mark in the new scene the first mark takes the tabindex");
 }
 
 finish();

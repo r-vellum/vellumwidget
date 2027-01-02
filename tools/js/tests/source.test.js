@@ -595,4 +595,38 @@ for (const on of ["click", "hover"]) {
   }
 }
 
+// The source popover stays inside the window: a widget at the window's
+// bottom-right corner opens it up and to the left of the clicked mark.
+{
+  const e = document.createElement("div");
+  document.body.appendChild(e);
+  const inst = widgetDef.factory(e, 200, 100);
+  inst.renderValue({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+      '<path data-key="a" data-vellum-id="g1" d="M180 80h5v5h-5z"/></svg>',
+    elements: [{ key: "a" }],
+    provenance: { on: "click", byId: { g1: [1] }, fields: ["wt"], values: [{ wt: 2.1 }] },
+    options: { select: true }
+  });
+  const saved = { w: window.innerWidth, h: window.innerHeight };
+  window.innerWidth = 1024; window.innerHeight = 768;
+  e.getBoundingClientRect = () => ({ left: 800, top: 600, width: 200, height: 100, right: 1000, bottom: 700 });
+  const node = e.querySelector('[data-key="a"]');
+  node.getBoundingClientRect = () => ({ left: 980, top: 680, width: 5, height: 5, right: 985, bottom: 685 });
+  const proto = window.HTMLElement.prototype;
+  const dW = Object.getOwnPropertyDescriptor(proto, "offsetWidth"), dH = Object.getOwnPropertyDescriptor(proto, "offsetHeight");
+  Object.defineProperty(proto, "offsetWidth", { configurable: true, get() { return this.classList.contains("vellumwidget-source") ? 300 : 0; } });
+  Object.defineProperty(proto, "offsetHeight", { configurable: true, get() { return this.classList.contains("vellumwidget-source") ? 150 : 0; } });
+  const ev = new window.MouseEvent("click", { bubbles: true, clientX: 982, clientY: 682 });
+  Object.defineProperty(ev, "target", { value: node, enumerable: true });
+  e.querySelector("svg").dispatchEvent(ev);
+  Object.defineProperty(proto, "offsetWidth", dW); Object.defineProperty(proto, "offsetHeight", dH);
+  window.innerWidth = saved.w; window.innerHeight = saved.h;
+  const pop = e.querySelector(".vellumwidget-source");
+  const l = parseFloat(pop.style.left), t = parseFloat(pop.style.top);
+  ok(800 + l >= 0 && 800 + l + 300 <= 1024 && 600 + t >= 0 && 600 + t + 150 <= 768,
+    "source popover: kept inside the window (left " + pop.style.left + ", top " + pop.style.top + ")");
+  e.remove();
+}
+
 finish();

@@ -27,8 +27,10 @@
 #'   `<a href="...">` with an `http://`, `https://` or relative URL and no other
 #'   attribute; it opens in a new tab. Default `FALSE`.
 #' @param style Optional named list styling the tooltip box: `background` /
-#'   `color` (any R or CSS colour), `fontsize`, and `max_width` (any CSS length;
-#'   a bare number is used as is). `NULL` (default) uses the built-in style.
+#'   `color` (an R colour such as `"steelblue"`, or a CSS colour string such as
+#'   `"rgba(0, 0, 0, 0.5)"` or `"hsl(210 50% 40%)"`), `fontsize`, and
+#'   `max_width` (any CSS length such as `"0.9em"`; a bare number such as `12`
+#'   is taken as pixels). `NULL` (default) uses the built-in style.
 #'   Tooltip text is rendered as safe HTML --- an author-built `tooltip =` (e.g.
 #'   via `glue()`) may use `<b>`/`<i>`/`<br>` for bold/italic/line breaks; data
 #'   values are escaped and only those inert tags are honoured (no
