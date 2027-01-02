@@ -778,7 +778,7 @@ test_that("a multi-ring path ships its ring boundaries", {
     vellum::vl_draw(vellum::vl_path_grob(
       x = c(0.1, 0.9, 0.9, 0.1, 0.4, 0.6, 0.6, 0.4),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
-      id = rep(1:2, each = 4),
+      path_id = rep(1:2, each = 4),
       rule = "evenodd",
       gp = vellum::vl_gpar(fill = "steelblue"),
       key = "holed"
@@ -800,7 +800,7 @@ test_that("an even-odd fill ships its rule so the runtime finds the hole", {
     vellum::vl_path_grob(
       x = c(0.1, 0.9, 0.9, 0.1, 0.4, 0.6, 0.6, 0.4),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
-      id = rep(1:2, each = 4),
+      path_id = rep(1:2, each = 4),
       rule = rule,
       gp = vellum::vl_gpar(fill = "steelblue"),
       key = rule
@@ -861,7 +861,7 @@ test_that("ring boundaries survive several elements in one payload", {
     vellum::vl_draw(vellum::vl_path_grob(
       x = c(0.4, 0.9, 0.9, 0.4, 0.55, 0.75, 0.75, 0.55),
       y = c(0.1, 0.1, 0.9, 0.9, 0.4, 0.4, 0.6, 0.6),
-      id = rep(1:2, each = 4),
+      path_id = rep(1:2, each = 4),
       rule = "evenodd",
       key = "b"
     )) |>
