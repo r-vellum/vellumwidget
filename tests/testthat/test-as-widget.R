@@ -300,7 +300,7 @@ test_that("panel axis descriptors carry the static breaks + labels (axis-zoom re
 
 test_that("data-space inversion round-trips a mark's pixel position back to its data value", {
   skip_if_not_installed("vellumplot")
-  # Replicate the runtime's px -> data inversion (tools/js/srcts/index.ts) in
+  # Replicate the runtime's px -> data inversion (tools/js/srcts/scales.ts) in
   # R, and assert that a mark's device-px centre inverts back to its known data
   # value — across continuous / log10 / date / reverse / coord_flip / facets.
   # This is the end-to-end guard the identity-only JS unit tests can't provide.

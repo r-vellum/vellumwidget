@@ -9,8 +9,8 @@ test_that("proxy legend, zoom-range and brush messages act on a real widget", {
     vellumplot::mark_point(x = wt, y = mpg, color = cyl, data_id = id) |>
     as_widget(elementId = "w1")
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
-  ev(
+  page_eval(
+    b,
     "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
   )
   # Every message a verb sends, as Shiny's sendCustomMessage() writes it.
@@ -25,25 +25,32 @@ test_that("proxy legend, zoom-range and brush messages act on a real widget", {
   apply_sent <- function() {
     for (m in sent) {
       json <- jsonlite::toJSON(m, auto_unbox = TRUE, null = "null", digits = NA)
-      ev(sprintf(
-        "(function(m){HTMLWidgets.find('#w1')._call(m.method, m.args); return 1})(%s)",
-        json
-      ))
+      page_eval(
+        b,
+        sprintf(
+          "(function(m){HTMLWidgets.find('#w1')._call(m.method, m.args); return 1})(%s)",
+          json
+        )
+      )
     }
     sent <<- list()
     page_wait(b, 0.3)
   }
   last <- function(name) {
-    ev(sprintf(
-      "JSON.stringify((window.__calls.filter(function(c){return c[0]==='w1_%s'}).pop()||[])[1])",
-      name
-    ))
+    page_eval(
+      b,
+      sprintf(
+        "JSON.stringify((window.__calls.filter(function(c){return c[0]==='w1_%s'}).pop()||[])[1])",
+        name
+      )
+    )
   }
 
   vw_legend_hide(p, "6")
   apply_sent()
   six <- mt$id[mt$cyl == "6"]
-  hidden <- ev(
+  hidden <- page_eval(
+    b,
     "JSON.stringify(Array.prototype.map.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(n){return n.getAttribute('data-key')}))"
   )
   expect_setequal(jsonlite::fromJSON(hidden), six)
@@ -76,8 +83,8 @@ test_that("a proxy zoom to a data range frames that range in the named facet", {
     vellumplot::facet_wrap(~am) |>
     as_widget(elementId = "w1")
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
-  ev(
+  page_eval(
+    b,
     "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
   )
   sent <- NULL
@@ -87,13 +94,17 @@ test_that("a proxy zoom to a data range frames that range in the named facet", {
   )
   vellumwidget_proxy("w1", session = session) |>
     vw_zoom_range(x = c(3, 4), y = c(15, 20), panel = "panel-1-2")
-  ev(sprintf(
-    "(function(m){HTMLWidgets.find('#w1')._call(m.method, m.args); return 1})(%s)",
-    jsonlite::toJSON(sent, auto_unbox = TRUE, null = "null", digits = NA)
-  ))
+  page_eval(
+    b,
+    sprintf(
+      "(function(m){HTMLWidgets.find('#w1')._call(m.method, m.args); return 1})(%s)",
+      jsonlite::toJSON(sent, auto_unbox = TRUE, null = "null", digits = NA)
+    )
+  )
   page_wait(b, 0.3)
   zoom <- jsonlite::fromJSON(
-    ev(
+    page_eval(
+      b,
       "JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_zoom'}).pop()[1])"
     ),
     simplifyVector = FALSE

@@ -18,16 +18,19 @@ test_that("a lone plot hosting a plot-as-mark reports data_ids, a composition ad
     )
   click_input <- function(x, key) {
     b <- open_widget(as_widget(x, elementId = "w1"))
-    ev <- function(js) b$Runtime$evaluate(js)$result$value
-    ev(
+    page_eval(
+      b,
       "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
     )
     # the first mark with the key prefix whose centre is not covered by
     # another mark: its key and centre
-    found <- ev(sprintf(
-      "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
-      key
-    ))
+    found <- page_eval(
+      b,
+      sprintf(
+        "(function(){var ns=document.querySelectorAll('#w1 svg [data-key^=\"%s\"]');for(var i=0;i<ns.length;i++){var r=ns[i].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);if(t&&t.closest('[data-key]')===ns[i])return [ns[i].getAttribute('data-key'),x,y].join('|');}return ''})()",
+        key
+      )
+    )
     # no mark to click: say so, rather than fail on the CDP call
     if (!is.character(found) || !nzchar(found)) {
       stop(
@@ -57,10 +60,13 @@ test_that("a lone plot hosting a plot-as-mark reports data_ids, a composition ad
     )
     page_wait(b, 0.3)
     last <- function(id) {
-      ev(sprintf(
-        "JSON.stringify(window.__calls.filter(function(c){return c[0]==='%s'}).pop()[1])",
-        id
-      ))
+      page_eval(
+        b,
+        sprintf(
+          "JSON.stringify(window.__calls.filter(function(c){return c[0]==='%s'}).pop()[1])",
+          id
+        )
+      )
     }
     list(key = hit[1], click = last("w1_click"), selected = last("w1_selected"))
   }
@@ -103,20 +109,22 @@ test_that("a real double-click on a swatch isolates its series without hiding it
     vellumplot::mark_point(x = x, y = y, color = g, data_id = id)
   w <- as_widget(p, elementId = "w1", legend_click = "hide")
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
   r <- as.numeric(strsplit(
-    ev(
+    page_eval(
+      b,
       "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:a\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
     ),
     ","
   )[[1]])
   hidden <- function() {
-    ev(
+    page_eval(
+      b,
       "[].filter.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(e){return !/^legend:/.test(e.getAttribute('data-key'))}).length"
     )
   }
   # record whether series a was ever hidden while the double-click lands
-  ev(
+  page_eval(
+    b,
     "window.__blink=0; new MutationObserver(function(){ if (document.querySelector('#w1 [data-key=\"1\"]').classList.contains('vellumwidget-legend-hidden')) window.__blink++; }).observe(document.getElementById('w1'), {attributes:true, subtree:true, attributeFilter:['class']}); 1"
   )
   for (n in 1:2) {
@@ -137,9 +145,9 @@ test_that("a real double-click on a swatch isolates its series without hiding it
     )
   }
   page_wait(b, 0.6)
-  expect_identical(ev("window.__blink"), 0L)
+  expect_identical(page_eval(b, "window.__blink"), 0L)
   expect_identical(
-    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    page_eval(b, "HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
     "color:b,color:c"
   )
   expect_identical(hidden(), 20L)
@@ -161,12 +169,13 @@ test_that("a real double-click on a swatch isolates its series without hiding it
   )
   page_wait(b, 0.6)
   expect_identical(
-    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    page_eval(b, "HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
     "color:a,color:b,color:c"
   )
   # two quick clicks on two swatches toggle both
   r2 <- as.numeric(strsplit(
-    ev(
+    page_eval(
+      b,
       "(function(){var r=document.querySelector('#w1 [data-key=\"legend:color:b\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
     ),
     ","
@@ -190,7 +199,7 @@ test_that("a real double-click on a swatch isolates its series without hiding it
   }
   page_wait(b, 0.6)
   expect_identical(
-    ev("HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
+    page_eval(b, "HTMLWidgets.find('#w1')._test.legendOff().sort().join()"),
     "color:c"
   )
 })
@@ -209,7 +218,6 @@ test_that("a click on a binned size legend key hides the marks in its bin", {
   members <- el$key[!is.na(el$legend) & el$legend == series]
   expect_gt(length(members), 0)
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
   r <- mark_centre(b, swatch)
   for (type in c("mousePressed", "mouseReleased")) {
     b$Input$dispatchMouseEvent(
@@ -223,10 +231,11 @@ test_that("a click on a binned size legend key hides the marks in its bin", {
   }
   page_wait(b, 0.6)
   expect_identical(
-    ev("HTMLWidgets.find('#w1')._test.legendOff().join()"),
+    page_eval(b, "HTMLWidgets.find('#w1')._test.legendOff().join()"),
     series
   )
-  hidden <- jsonlite::fromJSON(ev(
+  hidden <- jsonlite::fromJSON(page_eval(
+    b,
     "JSON.stringify([].filter.call(document.querySelectorAll('#w1 .vellumwidget-legend-hidden'), function(e){return !/^legend:/.test(e.getAttribute('data-key'))}).map(function(e){return e.getAttribute('data-key')}))"
   ))
   expect_setequal(hidden, members)
@@ -245,14 +254,17 @@ test_that("the shipped minified bundle renders and selects in a browser", {
     ) |>
     as_widget(elementId = "w1")
   b <- open_widget(w, bundle = "shipped")
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
-  expect_identical(ev("typeof HTMLWidgets.find('#w1')._test"), "undefined")
   expect_identical(
-    ev("document.querySelector('#w1 svg').getAttribute('role')"),
+    page_eval(b, "typeof HTMLWidgets.find('#w1')._test"),
+    "undefined"
+  )
+  expect_identical(
+    page_eval(b, "document.querySelector('#w1 svg').getAttribute('role')"),
     "graphics-document"
   )
   xy <- as.numeric(strsplit(
-    ev(
+    page_eval(
+      b,
       "(function(){var r=document.querySelector('#w1 svg [data-key=\"b\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].join(',')})()"
     ),
     ","
@@ -267,7 +279,8 @@ test_that("the shipped minified bundle renders and selects in a browser", {
     )
   }
   page_wait(b, 0.3)
-  expect_true(ev(
+  expect_true(page_eval(
+    b,
     "document.querySelector('#w1 svg [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
   ))
 })
@@ -278,46 +291,53 @@ test_that("a proxy call in the same Shiny cycle as a re-render applies to the ne
   p <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = x, y = y, data_id = id)
   b <- open_widget(as_widget(p, elementId = "w1"))
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
   # A Shiny-like page: Shiny with its custom-message handlers, the jQuery
   # shiny:busy event, and the widget's payload to re-render it with.
-  ev(paste0(
-    "window.__h={}; window.__busy=null; HTMLWidgets.shinyMode=true;",
-    "window.Shiny={setInputValue:function(){},addCustomMessageHandler:function(t,cb){window.__h[t]=cb}};",
-    "window.jQuery=function(t){return {on:function(e,cb){if(t===document&&e==='shiny:busy')window.__busy=cb}}};",
-    "window.__x=JSON.parse(document.querySelector('script[data-for=\"w1\"]').textContent).x;",
-    "HTMLWidgets.find('#w1').renderValue(window.__x); 1"
-  ))
+  page_eval(
+    b,
+    paste0(
+      "window.__h={}; window.__busy=null; HTMLWidgets.shinyMode=true;",
+      "window.Shiny={setInputValue:function(){},addCustomMessageHandler:function(t,cb){window.__h[t]=cb}};",
+      "window.jQuery=function(t){return {on:function(e,cb){if(t===document&&e==='shiny:busy')window.__busy=cb}}};",
+      "window.__x=JSON.parse(document.querySelector('script[data-for=\"w1\"]').textContent).x;",
+      "HTMLWidgets.find('#w1').renderValue(window.__x); 1"
+    )
+  )
   # Each step is one websocket message, handled in its own task, in the
   # order a Shiny app sends them: busy, the observer's vw_select() (written
   # at once), idle, then the output's new value (written after the cycle).
   busy <- function() {
-    ev(
+    page_eval(
+      b,
       "document.documentElement.classList.add('shiny-busy'); window.__busy(); 1"
     )
   }
   call <- function(key) {
-    ev(sprintf(
-      "window.__h['vellumwidget-calls']({id:'w1',method:'select',args:['%s']}); 1",
-      key
-    ))
+    page_eval(
+      b,
+      sprintf(
+        "window.__h['vellumwidget-calls']({id:'w1',method:'select',args:['%s']}); 1",
+        key
+      )
+    )
   }
   idle <- function() {
-    ev("document.documentElement.classList.remove('shiny-busy'); 1")
+    page_eval(b, "document.documentElement.classList.remove('shiny-busy'); 1")
   }
   rerender <- function() {
-    ev("HTMLWidgets.find('#w1').renderValue(window.__x); 1")
+    page_eval(b, "HTMLWidgets.find('#w1').renderValue(window.__x); 1")
   }
   selected <- function() {
-    ev("HTMLWidgets.find('#w1')._test.selectedKeys().join(',')")
+    page_eval(b, "HTMLWidgets.find('#w1')._test.selectedKeys().join(',')")
   }
-  expect_identical(ev("typeof window.__busy"), "function")
+  expect_identical(page_eval(b, "typeof window.__busy"), "function")
   busy()
   call("b")
   idle()
   rerender()
   expect_identical(selected(), "b")
-  expect_true(ev(
+  expect_true(page_eval(
+    b,
     "document.querySelector('#w1 [data-key=\"b\"]').classList.contains('vellumwidget-selected')"
   ))
   # a later cycle's re-render starts with nothing selected

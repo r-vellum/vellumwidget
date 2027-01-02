@@ -100,7 +100,7 @@ export const DL_FLAG_PICK = 16;
 // Inside a group with a blend mode: the mark mixes with what is
 // beneath it, so its run raster, rendered on its own, stands in for it only
 // when composited with the run's blend mode (`run_blend`).
-export const DL_FLAG_BLEND = 32;
+const DL_FLAG_BLEND = 32;
 
 // A decoded display list: per record (paint order) its kind, paint, key,
 // flags, clip and panel, the row in its kind's table (`row`), and its bbox.
@@ -149,7 +149,7 @@ export interface DisplayList {
 
 // The blend modes a run image can composite with: CSS `mix-blend-mode`
 // keywords, which are also canvas `globalCompositeOperation` values.
-export const BLEND_MODES: Record<string, boolean> = {
+const BLEND_MODES: Record<string, boolean> = {
   multiply: true, screen: true, overlay: true, darken: true, lighten: true,
   "color-dodge": true, "color-burn": true, "hard-light": true, "soft-light": true,
   difference: true, exclusion: true, hue: true, saturation: true, color: true, luminosity: true
@@ -445,18 +445,13 @@ export function traceClipPath(ctx: CanvasRenderingContext2D, dl: DisplayList, sh
 // canvas px). The path was traced in canvas px; a canvas paint is interpreted
 // in the transform current at fill time, so the gradient is built in its own
 // local px under A * m and the path is unaffected.
-export function fillGradient(ctx: CanvasRenderingContext2D, g: Gradient, A: Affine, rule: CanvasFillRule, override?: string | null): void {
+export function fillGradient(ctx: CanvasRenderingContext2D, g: Gradient, A: Affine, rule: CanvasFillRule): void {
   ctx.save();
   ctx.setTransform(A.ax, 0, 0, A.ay, A.bx, A.by);
   ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
-  let paint: string | CanvasGradient;
-  if (override) paint = override;
-  else {
-    const cg = g.radial ? ctx.createRadialGradient(g.x1, g.y1, g.r1, g.x2, g.y2, g.r2) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
-    for (let k = 0; k < g.stops.length; k++) cg.addColorStop(Math.min(1, Math.max(0, g.stops[k].o)), g.stops[k].c);
-    paint = cg;
-  }
-  ctx.fillStyle = paint;
+  const cg = g.radial ? ctx.createRadialGradient(g.x1, g.y1, g.r1, g.x2, g.y2, g.r2) : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+  for (let k = 0; k < g.stops.length; k++) cg.addColorStop(Math.min(1, Math.max(0, g.stops[k].o)), g.stops[k].c);
+  ctx.fillStyle = cg;
   ctx.fill(rule);
   ctx.restore();
 }

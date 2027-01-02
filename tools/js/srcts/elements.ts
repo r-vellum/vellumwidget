@@ -207,7 +207,7 @@ function decodeTemplate(o: TemplateColumn, n: number, keys: string[] | undefined
 // expands the sparse / dictionary / template encodings, and otherwise behaves
 // as `asColumn`. Returns `null` when the column is absent. `keys` (the decoded
 // element keys) serves a template's `"key"` stream.
-export function decodeColumn<T>(v: EncodedColumn<T>, n: number, keys?: string[]): (T | null)[] | null {
+function decodeColumn<T>(v: EncodedColumn<T>, n: number, keys?: string[]): (T | null)[] | null {
   if (v == null) return null;
   if (typeof v === "object" && !Array.isArray(v)) {
     if ((v as TemplateColumn).tpl !== undefined && (v as TemplateColumn).tc !== undefined) {

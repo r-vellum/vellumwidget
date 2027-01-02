@@ -44,12 +44,11 @@ test_that("wheeling past max_zoom stops at it, with the cursor's point held stil
       render = render_options(mode = mode, max_zoom = 20)
     )
     b <- open_widget(w)
-    ev <- function(js) b$Runtime$evaluate(js)$result$value
     # whole client px: Chrome delivers a mouse event's clientX/Y as integers
     r <- round(panel_rect(b))
     r[3:4] <- r[3:4] - r[3:4] %% 10
     view <- function() {
-      ev("JSON.stringify(HTMLWidgets.find('#w1')._test.getView())")
+      page_eval(b, "JSON.stringify(HTMLWidgets.find('#w1')._test.getView())")
     }
     # the scene point under the cursor, before and after
     at <- sprintf(
@@ -58,14 +57,15 @@ test_that("wheeling past max_zoom stops at it, with the cursor's point held stil
       as.integer(r[2] + r[4] * 0.5)
     )
     v0 <- jsonlite::fromJSON(view())
-    p0 <- jsonlite::fromJSON(ev(at))
+    p0 <- jsonlite::fromJSON(page_eval(b, at))
     wheel_in(b, r, n = 25) # 1.2^25 = 95x requested
     v1 <- jsonlite::fromJSON(view())
     expect_equal(v0$w / v1$w, 20, tolerance = 1e-9, label = paste(mode, "zoom"))
-    expect_true(ev(
+    expect_true(page_eval(
+      b,
       "document.getElementById('w1').classList.contains('vellumwidget-zoom-max')"
     ))
-    p1 <- jsonlite::fromJSON(ev(at))
+    p1 <- jsonlite::fromJSON(page_eval(b, at))
     expect_equal(
       c(p1$x, p1$y),
       c(p0$x, p0$y),
@@ -95,13 +95,13 @@ test_that("wheel zoom moves every panel of an inset over a plot with marginals",
       render = render_options(mode = mode)
     ))
     b <- open_widget(w)
-    ev <- function(js) b$Runtime$evaluate(js)$result$value
     expect_true(
-      ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
+      page_eval(b, "HTMLWidgets.find('#w1')._test.axisZoomActive()"),
       label = mode
     )
     wheel_in(b, round(panel_rect(b)))
-    tf <- ev(
+    tf <- page_eval(
+      b,
       "JSON.stringify([].map.call(document.querySelectorAll('#w1 [data-vellum-pan]'), function(g){return g.getAttribute('transform')||''}))"
     )
     tf <- jsonlite::fromJSON(tf)
@@ -124,9 +124,8 @@ test_that("marginal strips follow their panel's axis zoom", {
       lab <- paste(type, mode)
       w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
       b <- open_widget(w)
-      ev <- function(js) b$Runtime$evaluate(js)$result$value
       expect_true(
-        ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"),
+        page_eval(b, "HTMLWidgets.find('#w1')._test.axisZoomActive()"),
         label = lab
       )
       wheel_in(b, round(panel_rect(b)))
@@ -136,12 +135,16 @@ test_that("marginal strips follow their panel's axis zoom", {
       # the transforms of every drawn piece of a strip, and whether each sits
       # in a moved wrapper inside its clip group
       strip <- function(side) {
-        jsonlite::fromJSON(ev(sprintf(
-          "(function(){var s=document.querySelector('#w1 svg [data-vellum-panel=\"marginal-%s\"]');return JSON.stringify([].map.call(s.querySelectorAll('path'),function(n){var g=n.closest('.vellumwidget-marginal-pan');return g&&g.parentNode.closest('[clip-path]')?g.getAttribute('transform')||'':'none'}))})()",
-          side
-        )))
+        jsonlite::fromJSON(page_eval(
+          b,
+          sprintf(
+            "(function(){var s=document.querySelector('#w1 svg [data-vellum-panel=\"marginal-%s\"]');return JSON.stringify([].map.call(s.querySelectorAll('path'),function(n){var g=n.closest('.vellumwidget-marginal-pan');return g&&g.parentNode.closest('[clip-path]')?g.getAttribute('transform')||'':'none'}))})()",
+            side
+          )
+        ))
       }
-      pan <- num(ev(
+      pan <- num(page_eval(
+        b,
         "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
       ))
       expect_gt(pan[1], 1.1)
@@ -171,16 +174,19 @@ test_that("raster mode with no keyed marks zooms by axis", {
     vellumplot::mark_point(x = eruptions, y = waiting)
   w <- as_widget(p, elementId = "w1", render = render_options(mode = "raster"))
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
-  expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"))
-  vb0 <- ev("document.querySelector('#w1 svg').getAttribute('viewBox')")
+  expect_true(page_eval(b, "HTMLWidgets.find('#w1')._test.axisZoomActive()"))
+  vb0 <- page_eval(
+    b,
+    "document.querySelector('#w1 svg').getAttribute('viewBox')"
+  )
   wheel_in(b, round(panel_rect(b)))
   # the frame holds still (no viewBox zoom); the panel's pan group scales
   expect_identical(
-    ev("document.querySelector('#w1 svg').getAttribute('viewBox')"),
+    page_eval(b, "document.querySelector('#w1 svg').getAttribute('viewBox')"),
     vb0
   )
-  tf <- ev(
+  tf <- page_eval(
+    b,
     "document.querySelector('#w1 [data-vellum-pan=\"panel-1-1\"]').getAttribute('transform')"
   )
   expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", tf)), 1.1)
@@ -201,20 +207,20 @@ test_that("marginal strips carry no keyed marks to hit-test under zoom", {
         render = render_options(mode = mode)
       )
       b <- open_widget(w)
-      ev <- function(js) b$Runtime$evaluate(js)$result$value
       wheel_in(b, round(panel_rect(b)))
       # vellumplot keys no marginal mark: the strips hold no keyed node, and
       # every hit-testable element is one of the scatter's points, whose
       # picking follows the panel's own transform
       expect_identical(
-        ev(
+        page_eval(
+          b,
           "document.querySelectorAll('#w1 [data-vellum-panel*=\"marginal-\"] [data-key]').length"
         ),
         0L,
         label = lab
       )
       expect_identical(
-        ev("HTMLWidgets.find('#w1')._test.indexSize()"),
+        page_eval(b, "HTMLWidgets.find('#w1')._test.indexSize()"),
         nrow(mt),
         label = lab
       )
@@ -324,19 +330,22 @@ test_that("a brush in the facet gap under axis zoom clears the selection", {
   for (mode in c("svg", "raster")) {
     w <- as_widget(p, elementId = "w1", render = render_options(mode = mode))
     b <- open_widget(w)
-    ev <- function(js) b$Runtime$evaluate(js)$result$value
     # Shiny's inputs, captured (the widget reads shinyMode and Shiny lazily)
-    ev(
+    page_eval(
+      b,
       "window.__calls=[]; HTMLWidgets.shinyMode=true; window.Shiny={setInputValue:function(n,v){window.__calls.push([n.split(':')[0],v])}}; 1"
     )
     # the scene's device px -> client px
     s2c <- function(x, y) {
       as.numeric(strsplit(
-        ev(sprintf(
-          "(function(){var s=document.querySelector('#w1 svg');var r=s.getBoundingClientRect();var vb=s.viewBox.baseVal;var k=Math.min(r.width/vb.width,r.height/vb.height);return [r.left+(r.width-vb.width*k)/2+(%f-vb.x)*k, r.top+(r.height-vb.height*k)/2+(%f-vb.y)*k].join(',')})()",
-          x,
-          y
-        )),
+        page_eval(
+          b,
+          sprintf(
+            "(function(){var s=document.querySelector('#w1 svg');var r=s.getBoundingClientRect();var vb=s.viewBox.baseVal;var k=Math.min(r.width/vb.width,r.height/vb.height);return [r.left+(r.width-vb.width*k)/2+(%f-vb.x)*k, r.top+(r.height-vb.height*k)/2+(%f-vb.y)*k].join(',')})()",
+            x,
+            y
+          )
+        ),
         ","
       )[[1]])
     }
@@ -367,34 +376,37 @@ test_that("a brush in the facet gap under axis zoom clears the selection", {
       s2c((p1$px0 + p1$px1) / 2, (p1$py0 + p1$py1) / 2)
     )
     expect_gt(
-      length(jsonlite::fromJSON(ev(
+      length(jsonlite::fromJSON(page_eval(
+        b,
         "JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"
       ))),
       0,
       label = mode
     )
-    ev("window.__calls=[]; 1")
+    page_eval(b, "window.__calls=[]; 1")
     drag(s2c(p1$px1 + 0.5, p1$py0 + 20), s2c(p2$px0 - 0.5, p1$py1 - 20))
     expect_identical(
-      ev("JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"),
+      page_eval(b, "JSON.stringify(HTMLWidgets.find('#w1')._test.intervals())"),
       "{}",
       label = mode
     )
     expect_identical(
-      ev("HTMLWidgets.find('#w1')._test.intervalBands().length"),
+      page_eval(b, "HTMLWidgets.find('#w1')._test.intervalBands().length"),
       0L,
       label = mode
     )
     # `_brush` turns NULL
     expect_identical(
-      ev(
+      page_eval(
+        b,
         "JSON.stringify(window.__calls.filter(function(c){return c[0]==='w1_brush'}))"
       ),
       '[["w1_brush",null]]',
       label = mode
     )
     if (mode == "svg") {
-      greys <- ev(
+      greys <- page_eval(
+        b,
         "[].filter.call(document.querySelectorAll('#w1 svg [data-key]'), function(e){return /204, 204, 204/.test(getComputedStyle(e).fill)}).length"
       )
       expect_identical(greys, 0L)
@@ -421,21 +433,23 @@ test_that("a panel missing from the scene model leaves the others zooming", {
   ghost$name <- "cell-9-panel-1-1"
   w$x$panels <- c(w$x$panels[-inset], list(ghost))
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
   # before, either turned axis zoom off for the whole widget
-  expect_true(ev("HTMLWidgets.find('#w1')._test.axisZoomActive()"))
+  expect_true(page_eval(b, "HTMLWidgets.find('#w1')._test.axisZoomActive()"))
   # the skipped inset keeps its static tick labels and gridlines; the zoomed
   # panel's are hidden (re-ticked instead)
   shown <- function(sel) {
-    ev(sprintf(
-      paste0(
-        "Array.from(document.querySelectorAll('#w1 svg %s')).map(function (e) {",
-        " for (var n = e; n && n.nodeType === 1; n = n.parentNode)",
-        " if (getComputedStyle(n).display === 'none') return false;",
-        " return true; }).join(',')"
-      ),
-      sel
-    ))
+    page_eval(
+      b,
+      sprintf(
+        paste0(
+          "Array.from(document.querySelectorAll('#w1 svg %s')).map(function (e) {",
+          " for (var n = e; n && n.nodeType === 1; n = n.parentNode)",
+          " if (getComputedStyle(n).display === 'none') return false;",
+          " return true; }).join(',')"
+        ),
+        sel
+      )
+    )
   }
   inset_text <- shown(
     '[data-vellum-panel*=\"inset\"][data-vellum-panel*=\"axis-\"] text'
@@ -457,10 +471,13 @@ test_that("a panel missing from the scene model leaves the others zooming", {
     expect_false(grepl("true", main_text))
   }
   wheel_in(b, round(panel_rect(b)))
-  main <- ev(sprintf(
-    "document.querySelector('#w1 [data-vellum-pan=\"%s\"]').getAttribute('transform')||''",
-    nm[setdiff(seq_along(nm), inset)[1]]
-  ))
+  main <- page_eval(
+    b,
+    sprintf(
+      "document.querySelector('#w1 [data-vellum-pan=\"%s\"]').getAttribute('transform')||''",
+      nm[setdiff(seq_along(nm), inset)[1]]
+    )
+  )
   expect_gt(as.numeric(sub("^matrix\\(([-0-9.e]+) .*", "\\1", main)), 1.1)
 })
 
@@ -490,7 +507,7 @@ test_that("secondary-axis ticks keep each re-tick on its own edge", {
         else{if(Math.abs(x1-bg.x)<1)c.l++;else if(Math.abs(x1-bg.x-bg.width)<1)c.r++;}});
       return [c.l,c.r,c.t,c.b].join(',')})()"
     stats::setNames(
-      as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]]),
+      as.numeric(strsplit(page_eval(b, js), ",")[[1]]),
       c("left", "right", "top", "bottom")
     )
   }
@@ -527,7 +544,7 @@ test_that("the navigator's mini-map draws the plot's marks in SVG and raster mod
       return [i && i.complete ? i.naturalWidth : 0,
         document.querySelectorAll('.vellumwidget-nav-mini *').length,
         r.left, r.top, r.width, r.height].join(',')})()"
-    v <- as.numeric(strsplit(b$Runtime$evaluate(js)$result$value, ",")[[1]])
+    v <- as.numeric(strsplit(page_eval(b, js), ",")[[1]])
     expect_gt(v[1], 0, label = paste(mode, "mini-map image loaded"))
     expect_identical(v[2], 1, label = paste(mode, "mini-map nodes"))
     img <- screenshot_png(b, v[3:6])
@@ -545,14 +562,15 @@ test_that("zoomed axes keep their ticks, pointing the way vellumplot drew them",
   # A vellumplot that draws ticks outward, as ggplot2 does, puts them in
   # the axis groups; an older one draws them inward, in the pan group.
   b <- open_widget(w)
-  ev <- function(js) b$Runtime$evaluate(js)$result$value
-  out <- ev(
+  out <- page_eval(
+    b,
     "document.querySelectorAll('[data-vellum-panel^=\"axis-\"] > g[role=presentation]').length > 0"
   )
   wheel_in(b, panel_rect(b))
   # each re-tick on the bottom / left edge: +1 pointing out of the panel,
   # -1 into it; and whether it is drawn where the panel clip can't cut it
-  res <- jsonlite::fromJSON(ev(
+  res <- jsonlite::fromJSON(page_eval(
+    b,
     "JSON.stringify((function(){var bg=document.querySelector('[data-vw-panel-bg]').getBBox();
       var o={dir:[],layer:[]};
       [].forEach.call(document.querySelectorAll('.vellumwidget-retick-tick'),function(l){

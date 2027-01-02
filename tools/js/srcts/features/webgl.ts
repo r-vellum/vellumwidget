@@ -46,7 +46,7 @@ import { MS_DIM, MS_HIDDEN, MS_MUTED, MUTED_ALPHA } from "./markState";
 
 // Panels and record clip rects travel as uniform arrays: at most this many
 // of each (slot 0 is "none"). More, and the list stays on the canvas.
-export const GL_MAX_SLOTS = 48;
+const GL_MAX_SLOTS = 48;
 // `webgl = "auto"`: only lists of at least this many records (the canvas is
 // live below it: LIVE_DRAW_MAX), so small widgets never take a GL context.
 export const GL_AUTO_MIN = 50000;
@@ -141,7 +141,7 @@ export function glUnsupported(dl: DisplayList): string | null {
 // The draw order as alternating batches: `mesh` false = instances [a, b),
 // true = mesh indices [a, b). Null when there are more than GL_MAX_BATCHES
 // (marks and paths interleaved record by record: the canvas paints it).
-export const GL_MAX_BATCHES = 512;
+const GL_MAX_BATCHES = 512;
 export interface GLBatch { mesh: boolean; a: number; b: number }
 export function glBatches(dl: DisplayList, ord: ArrayLike<number> | null, recRange: Map<number, [number, number]>): GLBatch[] | null {
   const out: GLBatch[] = [];

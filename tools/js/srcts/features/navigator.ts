@@ -6,7 +6,7 @@ import { windowDrag } from "../dom";
 import { fmtViewBox, zoomCap } from "../viewbox";
 
 // The thinnest stroke the mini-map draws, in screen px.
-export const NAV_MIN_STROKE = 1;
+const NAV_MIN_STROKE = 1;
 
 // Nearest value of a presentation attribute (or inline style) on `el` or an
 // ancestor up to `top`, as stroke and stroke-width inherit.
@@ -27,7 +27,7 @@ function inherited(el: Element, top: Element, attr: string, prop: string): strin
 // at their own width in screen px instead (vector-effect:
 // non-scaling-stroke), never thinner than NAV_MIN_STROKE. Fills still
 // stretch with the strip.
-export function navStrokes(clone: Element): void {
+function navStrokes(clone: Element): void {
   const shapes = clone.querySelectorAll("path,line,polyline,polygon,rect,circle,ellipse");
   for (let i = 0; i < shapes.length; i++) {
     const el = shapes[i] as SVGElement;
@@ -43,7 +43,7 @@ export function navStrokes(clone: Element): void {
 
 // An SVG document as an image URL: a blob URL where the browser has them
 // (the string is not copied again into an encoded URL), else a data URL.
-export function navImageUrl(svg: string): string {
+function navImageUrl(svg: string): string {
   const W = window as unknown as { URL?: typeof URL; Blob?: typeof Blob };
   if (W.Blob && W.URL && typeof W.URL.createObjectURL === "function") {
     return W.URL.createObjectURL(new W.Blob([svg], { type: "image/svg+xml" }));
@@ -51,7 +51,7 @@ export function navImageUrl(svg: string): string {
   return navDataUrl(svg);
 }
 
-export function navDataUrl(svg: string): string {
+function navDataUrl(svg: string): string {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 

@@ -22,7 +22,7 @@
 import { cssEscape } from "../css";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
-export interface AnimInfo {
+interface AnimInfo {
   prefix: string;
   frames: Element[];
   // Per frame, the magnitude of its animation-delay, in seconds.
@@ -63,7 +63,7 @@ function seconds(v: string): number {
 }
 
 // Read the frame structure of an anim_save() SVG, or null if `svg` is not one.
-export function parseAnimation(svg: Element): AnimInfo | null {
+function parseAnimation(svg: Element): AnimInfo | null {
   let prefix: string | null = null;
   const gs = svg.querySelectorAll("g[class]");
   for (let i = 0; i < gs.length && prefix == null; i++) prefix = frameToken(gs[i]);

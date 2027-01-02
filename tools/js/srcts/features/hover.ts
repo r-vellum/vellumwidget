@@ -138,7 +138,6 @@ export function hoverFeature(
     if (hm !== "x") ws.crosshairLayer.appendChild(crosshairLine(x0, cy, x1, cy));
   }
 
- // pending sticky hide grace
   function tipDelay(): number {
     const d = ws.opts.tooltipDelay;
     return typeof d === "number" && d > 0 ? d : 0;

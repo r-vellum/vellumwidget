@@ -69,7 +69,7 @@ function inRing(x: number, y: number, r: number[]): boolean {
 }
 
 // Rings a fill can nest at most (above, the record is too complex here).
-export const GL_MAX_RINGS = 1000;
+const GL_MAX_RINGS = 1000;
 
 // Is (x, y) on ring r's boundary (within eps scene px)?
 function onRing(x: number, y: number, r: number[], eps: number): boolean {

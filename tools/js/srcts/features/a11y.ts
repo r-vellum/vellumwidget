@@ -14,7 +14,7 @@ import type { AxisScale } from "../types";
 // read thousands of rows, and each is DOM the page carries; past this the
 // table ends with a row saying how many marks it leaves out, which the
 // keyboard traversal still reaches one by one.
-export const MAX_TABLE_ROWS = 500;
+const MAX_TABLE_ROWS = 500;
 
 // The svgs that already carry the delegated focus listeners.
 const delegated = new WeakSet<Element>();
