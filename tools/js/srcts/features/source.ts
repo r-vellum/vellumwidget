@@ -1,6 +1,6 @@
 // Click-to-source: provenance read-back and the source-row popover.
 
-import { sourceTable, vellumIdOf } from "../dom";
+import { fitSpan, popupRange, sourceTable, vellumIdOf } from "../dom";
 import type { Provenance } from "../types";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 
@@ -205,10 +205,19 @@ export function sourceFeature(ws: WidgetState): Pick<WidgetFns, "emitSource"> & 
       left = at.x;
       top = at.y;
     }
-    pop.style.left = Math.min(left - cb.left + 8, Math.max(0, cb.width - 220)) + "px";
-    pop.style.top = Math.max(0, top - cb.top + 8) + "px";
+    // Placed once in the page, so its size is known: kept inside the visible
+    // part of the widget, or inside the window when it is bigger than that.
     ws.el.appendChild(pop);
     ws.sourcePopover = pop;
+    const pw = pop.offsetWidth || 0, ph = pop.offsetHeight || 0;
+    const vw = window.innerWidth || cb.right, vh = window.innerHeight || cb.bottom;
+    let x = left + 8, y = top + 8;
+    if (pw) { const [lo, hi] = popupRange(cb.left, cb.right, vw, pw); x = fitSpan(x, pw, lo, hi); }
+    else x = Math.min(x, cb.left + Math.max(0, cb.width - 220));
+    if (ph) { const [lo, hi] = popupRange(cb.top, cb.bottom, vh, ph); y = fitSpan(y, ph, lo, hi); }
+    else y = Math.max(cb.top, y);
+    pop.style.left = (x - cb.left) + "px";
+    pop.style.top = (y - cb.top) + "px";
   }
 
   return { emitSource, reset: hideSourcePopover };
