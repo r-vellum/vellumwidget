@@ -97,7 +97,7 @@
 <div class="section level2">
 <h2 id="tests">Tests<a class="anchor" aria-label="anchor" href="#tests"></a></h2>
 <ul><li>
-<code>tests/testthat/test-&lt;file&gt;.R</code> tests <code>R/&lt;file&gt;.R</code>; a file past ~1,500 lines splits as <code>test-&lt;file&gt;-&lt;topic&gt;.R</code> (e.g. <code>test-as-widget-raster.R</code>). The browser suite is <code>test-browser-&lt;topic&gt;.R</code>. JS suites are <code>tools/js/tests/&lt;module&gt;.test.js</code>, one per <code>srcts/</code> module or feature, run by <code>npm test</code>.</li>
+<code>tests/testthat/test-&lt;file&gt;.R</code> tests <code>R/&lt;file&gt;.R</code>; a file past ~1,500 lines splits as <code>test-&lt;file&gt;-&lt;topic&gt;.R</code> (e.g. <code>test-as-widget-animation.R</code>). The browser suite is <code>test-browser-&lt;topic&gt;.R</code>. JS suites are <code>tools/js/tests/&lt;module&gt;.test.js</code>, one per <code>srcts/</code> module or feature, run by <code>npm test</code>.</li>
 <li>Name every <code>test_that()</code> / <code>ok()</code> and write every comment after the behaviour it checks. No sprint numbers, review rounds or board ids (VW-, VP-, X-, …); a GitHub issue link (<code>#123</code>) may stay where it explains why a test exists.</li>
 <li>Shared R setup lives in <code>tests/testthat/helper-*.R</code>; shared JS setup (jsdom, the bundle, <code>mount()</code>, <code>fireOn()</code>, the crosstalk stand-in) in <code>tools/js/tests/harness.js</code>. Don’t redefine a helper locally.</li>
 <li>Renaming a test file or description renames its <code>_snaps/</code> file or entry; move snapshots with their tests and keep their content unchanged.</li>

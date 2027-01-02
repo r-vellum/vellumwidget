@@ -283,7 +283,7 @@ decodes to a `Float32Array` (`lo + u * step`). `"f32"` ships floats.
 
 - `tests/testthat/test-<file>.R` tests `R/<file>.R`; a file past ~1,500
   lines splits as `test-<file>-<topic>.R`
-  (e.g. `test-as-widget-raster.R`). The browser suite is
+  (e.g. `test-as-widget-animation.R`). The browser suite is
   `test-browser-<topic>.R`. JS suites are
   `tools/js/tests/<module>.test.js`, one per `srcts/` module or feature,
   run by `npm test`.
