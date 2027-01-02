@@ -13,25 +13,23 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
     elemsN.push({ key: "p" + i, tooltip: "pt " + i, x0: x, y0: y, x1: x + 1, y1: y + 1 });
   }
   svgN += "</svg>";
-  const elN = mount({
+  const { el: elN, inst: iN } = mount({
     svg: svgN, elements: elemsN,
     options: { tooltip: true, hover: true, select: true, selectMode: "multiple" }
-  }, 200, 200).el;
+  }, 200, 200);
   const target = elN.querySelector('[data-key="p2500"]');
   fireOn(elN.querySelector("svg"), "pointermove", target);
   ok(target.classList.contains("vellumwidget-hl"), "large-N: hover over a mark highlights it (via node cache)");
-  // brushKeys still correct at scale (pure helper unchanged)
-  const picked = T.brushKeys(elemsN, { x0: 0.2, y0: 0.2, x1: 1.5, y1: 0.5 });
+  const picked = iN._test.brushKeysIn({ x0: 0.2, y0: 0.2, x1: 1.5, y1: 0.5 });
   ok(picked.indexOf("p0") !== -1 && picked.indexOf("p1") !== -1 && picked.indexOf("p3000") === -1,
-    "large-N: brushKeys selects the overlapping marks and excludes far ones");
+    "large-N: a brush selects the overlapping marks and excludes far ones");
 }
 
 // ============ spatial index (nearest / brush) ============
 // The runtime hit-tests hover (nearest) and brush against a Flatbush index instead
 // of an O(n) scan. jsdom has no layout (client->user mapping is degenerate), so we
 // drive the index-backed functions directly via the instance `_test` seam with
-// explicit user-space coordinates, and cross-check against the pure O(n) helpers
-// over the same elements — they must agree.
+// explicit user-space coordinates, against the keys the grid puts there.
 {
   // A grid of marks, shipped columnar (as R now does).
   const M = 2500; // > DIM_OVERLAY_MIN, so this also puts the widget in large-dim mode
@@ -41,7 +39,6 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
     key.push("p" + i); x0.push(gx); y0.push(gy); x1.push(gx + 2); y1.push(gy + 2);
   }
   const cols = { key: key, x0: x0, y0: y0, x1: x1, y1: y1 };
-  const pureEls = T.normalizeElements(cols);
 
   const iIdx = mount({
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">' +
@@ -53,17 +50,15 @@ const { ok, T, mount, fireOn, finish } = require("./harness");
   ok(iIdx._test && iIdx._test.indexSize() === M, "index: built one entry per bboxed element");
   ok(iIdx._test.largeDim() === true, "index: >DIM_OVERLAY_MIN elements enables large-dim mode");
 
-  // brush: index result === pure result over the same elements (order-insensitive)
-  const rect = { x0: -1, y0: -1, x1: 9, y1: 9 };
-  const viaIndex = iIdx._test.brushKeysIn(rect).slice().sort();
-  const viaPure = T.brushKeys(pureEls, rect).slice().sort();
-  ok(viaIndex.length > 0 && JSON.stringify(viaIndex) === JSON.stringify(viaPure),
-    "index: brushKeysIn matches the pure brushKeys over the same region");
+  // brush: the 3x3 grid cells the rectangle meets (cells at 0, 4 and 8 on each axis)
+  const viaIndex = iIdx._test.brushKeysIn({ x0: -1, y0: -1, x1: 9, y1: 9 }).slice().sort();
+  const want = ["p0", "p1", "p2", "p50", "p51", "p52", "p100", "p101", "p102"].sort();
+  ok(JSON.stringify(viaIndex) === JSON.stringify(want), "index: a brush picks exactly the marks it meets (" + viaIndex.join(",") + ")");
+  ok(iIdx._test.brushKeysIn({ x0: 300, y0: 300, x1: 400, y1: 400 }).length === 0, "index: a brush over no mark picks nothing");
 
-  // nearest: index result === pure result
-  const nIndex = iIdx._test.nearestKeyAt(101, 101, 1000);
-  const nPure = T.nearestKey(pureEls, 101, 101, 1000);
-  ok(nIndex === nPure, "index: nearestKeyAt matches the pure nearestKey");
+  // nearest: (101, 101) lies inside the cell at (100, 100), row 25 column 25
+  ok(iIdx._test.nearestKeyAt(101, 101, 1000) === "p1275", "index: the nearest mark to a point inside one is that mark");
+  ok(iIdx._test.nearestKeyAt(103.5, 101, 1000) === "p1276", "index: the nearest mark to a point between two is the closer one");
   ok(iIdx._test.nearestKeyAt(5000, 5000, 3) === null, "index: nearest returns null beyond maxDist");
 
   // Correct even for a small scene (index still built; queries agree).
