@@ -3,7 +3,7 @@
 import { SVGNS } from "./constants";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { windowDrag } from "../dom";
-import { fmtViewBox } from "../viewbox";
+import { fmtViewBox, zoomCap } from "../viewbox";
 
 // The thinnest stroke the mini-map draws, in screen px.
 export const NAV_MIN_STROKE = 1;
@@ -67,10 +67,13 @@ export function navigatorFeature(
   // Set the visible x-range from window fractions of the full extent (0..1), then
   // apply — reused by the drag handlers and the test seam. `xFrac` = left edge,
   // `wFrac` = width, both fractions of vb0's width; clamped to keep the window
-  // on-strip and a minimum width so it stays grabbable.
+  // on-strip and a minimum width so it stays grabbable. The width is also held
+  // to the zoom cap before x is clamped: widening it afterwards (as the view's
+  // own cap does, about its centre) would push the window off the strip.
   function navToView(xFrac: number, wFrac: number): void {
     if (!ws.vb0) return;
-    wFrac = Math.min(1, Math.max(0.02, wFrac));
+    const cap = zoomCap(ws.opts.maxZoom);
+    wFrac = Math.min(1, Math.max(0.02, cap ? 1 / cap : 0, wFrac));
     xFrac = Math.min(1 - wFrac, Math.max(0, xFrac));
     const w = wFrac * ws.vb0.w;
     if (ws.xZoom) {
