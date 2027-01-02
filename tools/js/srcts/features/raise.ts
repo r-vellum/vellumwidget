@@ -10,9 +10,10 @@
 // siblings in paint order: a node in such a group goes to the end of the
 // layer's last group instead, when every group it crosses is a plain one
 // (no attribute but its id, role and class, so nothing it inherits changes). A
-// comment marks each segment's end, made the first time a parent is needed,
-// and a placeholder comment holds each moved node's place, so a node goes
-// back exactly where it was. Members keep their own paint order. Moving a
+// comment marks each segment's end, made the first time a parent is needed
+// from the parent's own nodes (those raised into it from an earlier group
+// are passed over), and a placeholder comment holds each moved node's place,
+// so a node goes back exactly where it was. Members keep their own paint order. Moving a
 // node keeps it in its parent, so its pan group's transform and counter-scale
 // variables still apply.
 //
@@ -94,6 +95,9 @@ export function raiseFeature(ws: WidgetState): Pick<WidgetFns, "raiseSelected" |
       const keyed = k.nodeType === 1 && k.hasAttribute("data-key");
       // text (whitespace) and comments (markers, placeholders) neither join nor split
       if (k.nodeType !== 1) continue;
+      // nor does a node another series group raised into this one: the runs
+      // are this parent's own, as drawn, whatever was raised into it first
+      if (raised.has(k)) continue;
       if (keyed && (!run.length || k.tagName === tag)) { run.push(k); tag = k.tagName; continue; }
       close(k);
       if (keyed) { run.push(k); tag = k.tagName; }

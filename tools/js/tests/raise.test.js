@@ -84,11 +84,8 @@ const { ok, window, document, mount, finish } = require("./harness");
   ok(e.querySelector('[data-key="a"]').classList.contains("vellumwidget-selected") === false, "svg: (and the selection classes)");
 }
 
-// A selection change moves only the nodes that joined or left it. On this
-// fixture the paint order it leaves is the one a fresh raise of the same
-// selection gives. (Where a layer mixes several series groups and mark types
-// the order can depend on the selection's history, as it did before nodes
-// were moved incrementally.)
+// A selection change moves only the nodes that joined or left it, and the
+// paint order it leaves is the one a fresh raise of the same selection gives.
 {
   const svgP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
     '<g data-vellum-id="layer-1-point-g1"><circle data-key="a"/><circle data-key="b"/><circle data-key="b" fill="none"/><circle data-key="c"/></g>' +
@@ -128,6 +125,49 @@ const { ok, window, document, mount, finish } = require("./harness");
   proto.insertBefore = function (n, b) { if (n.nodeType === 1) moves++; return origIns.call(this, n, b); };
   try { inc.inst._call("select", ["a", "c", "d", "r1", "r4", "t1"]); } finally { proto.insertBefore = origIns; }
   ok(moves === 1, "adding one key to a selection moves one node (" + moves + ")");
+}
+
+// A layer of several series groups that mix mark types: raising a node into
+// the layer's last group must not change how that group's own runs are split
+// later, so any selection history leaves the paint order a raise on a fresh
+// widget gives.
+{
+  const svgM = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g data-vellum-panel="panel-1-1">' +
+    '<g data-vellum-id="layer-1-point-g1"><circle data-key="a"/><path data-key="b"/><circle data-key="c"/><path data-key="d"/></g>' +
+    '<g data-vellum-id="layer-1-point-g2"><path data-key="e"/><circle data-key="f"/><path data-key="g"/></g>' +
+    '<g data-vellum-id="layer-1-point-g3"><circle data-key="h"/><path data-key="i"/><circle data-key="j"/><path data-key="l"/><circle data-key="k"/></g>' +
+    '<g data-vellum-id="layer-2-text-g1"><text data-key="t1">1</text><text data-key="t2">2</text></g>' +
+    "</g></svg>";
+  const keys = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "t1", "t2"];
+  const opts = { hover: true, select: true, selectMode: "multiple" };
+  const inc = mount({ svg: svgM, elements: { key: keys }, options: opts }, 200, 100);
+  const paint = (el) => Array.from(el.querySelectorAll("[data-key]")).map((n) => n.parentNode.getAttribute("data-vellum-id") + ":" + n.getAttribute("data-key")).join(",");
+  const original = paint(inc.el);
+  const fresh = (sel) => {
+    const ref = mount({ svg: svgM, elements: { key: keys }, options: opts }, 200, 100);
+    ref.inst._call("select", sel.slice());
+    const out = paint(ref.el);
+    ref.el.remove();
+    return out;
+  };
+  let seed = 29;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let sel = [], bad = 0, firstBad = "";
+  const steps = 300;
+  for (let step = 0; step < steps; step++) {
+    const r = rnd();
+    if (r < 0.1) sel = keys.filter(() => rnd() < 0.4);
+    else {
+      const k = keys[Math.floor(rnd() * keys.length)];
+      sel = sel.indexOf(k) >= 0 ? sel.filter((x) => x !== k) : sel.concat([k]);
+    }
+    inc.inst._call("select", sel.slice());
+    const want = fresh(sel);
+    if (paint(inc.el) !== want) { bad++; if (!firstBad) firstBad = "[" + sel.join(",") + "] " + paint(inc.el) + " vs " + want; }
+  }
+  ok(bad === 0, "mixed series groups: " + steps + " selection changes match a fresh raise (" + bad + " differ) " + firstBad);
+  inc.inst._call("clearSelection");
+  ok(paint(inc.el) === original, "mixed series groups: clearing restores the paint order");
 }
 
 finish();
