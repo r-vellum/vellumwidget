@@ -1,7 +1,7 @@
 // Hover: tooltips, highlight, unified hover, the overlay for large scenes and
 // pointer calibration (srcts/features/hover.ts).
 "use strict";
-const { ok, window, document, widgetDef, T, mount, fireOn, finish } = require("./harness");
+const { ok, window, document, widgetDef, T, mount, fireOn, svg2paths, finish } = require("./harness");
 
 ok(widgetDef && widgetDef.name === "vellumwidget", "bundle registers the vellumwidget widget");
 ok(typeof widgetDef.factory === "function", "widget exposes a factory");
@@ -466,6 +466,39 @@ ok(el2.querySelector(".vellumwidget-tip").textContent === "k9", "tooltip default
   ok(!iR._test.hovering(), "a re-render clears the hovering flag");
   ok(!tR.classList.contains("vellumwidget-show"), "a re-render hides the old tooltip");
   ok(!eR.classList.contains("vellumwidget-hovering"), "a re-render drops the hover dimming");
+}
+
+// The tip stays on screen: below the pointer when the widget's top is scrolled
+// away, and inside the window when it is wider than the widget or the widget
+// runs past the window's right edge.
+{
+  const m = mount({ svg: svg2paths, elements: [{ key: "x", tooltip: "X" }, { key: "y", tooltip: "Y" }], options: { tooltip: true, hover: true } }, 60, 30);
+  const tp = m.el.querySelector(".vellumwidget-tip"), sv = m.el.querySelector("svg"), x = m.el.querySelector('[data-key="x"]');
+  const saved = { w: window.innerWidth, h: window.innerHeight };
+  window.innerWidth = 1024; window.innerHeight = 768;
+  let box = { left: 0, top: 0, width: 200, height: 300 };
+  m.el.getBoundingClientRect = () => ({ left: box.left, top: box.top, width: box.width, height: box.height, right: box.left + box.width, bottom: box.top + box.height });
+  let tw = 100, th = 50;
+  Object.defineProperty(tp, "offsetWidth", { configurable: true, get: () => tw });
+  Object.defineProperty(tp, "offsetHeight", { configurable: true, get: () => th });
+  const at = (cx, cy) => { fireOn(sv, "pointermove", x, { clientX: cx, clientY: cy }); return tp.style.transform; };
+  // the widget's top is 100px above the window; the pointer 20px below the window's top
+  box = { left: 0, top: -100, width: 200, height: 300 };
+  ok(/translate\(-50%, 12px\)/.test(at(100, 20)), "tooltip: flips below when the room above is scrolled off screen [" + tp.style.transform + "]");
+  fireOn(sv, "pointerleave", sv);
+  // plenty of room above: stays above
+  box = { left: 0, top: 0, width: 200, height: 300 };
+  ok(/calc\(-100% - 12px\)/.test(at(100, 200)), "tooltip: stays above when there is room [" + tp.style.transform + "]");
+  fireOn(sv, "pointerleave", sv);
+  // a tip wider than the widget is centred on the pointer inside the window
+  box = { left: 100, top: 0, width: 100, height: 300 }; tw = 300;
+  ok(/^translate\(50px,/.test(at(150, 200)), "tooltip: wider than the widget, it stays centred in the window [" + tp.style.transform + "]");
+  fireOn(sv, "pointerleave", sv);
+  // a widget running past the window's right edge: the tip ends at the window's edge
+  box = { left: 900, top: 0, width: 300, height: 300 }; tw = 100;
+  ok(/^translate\(74px,/.test(at(1000, 200)), "tooltip: kept inside the window's right edge [" + tp.style.transform + "]");
+  window.innerWidth = saved.w; window.innerHeight = saved.h;
+  m.el.remove();
 }
 
 finish();

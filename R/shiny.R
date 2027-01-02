@@ -41,8 +41,10 @@
 #'   \item{Legend swatches in `_click` and `_hover`}{These two report the
 #'     element under the pointer, so a click on or hover over a legend swatch
 #'     reports the swatch's own key (`"legend:<aes>:<value>"`, e.g.
-#'     `"legend:color:s"`). Tell it apart from a data key by that prefix.
-#'     `_selected`, crosstalk and linked widgets never carry it.}
+#'     `"legend:color:s"`). Tell it apart from a data key by that prefix,
+#'     unless your own `data_id`s start with `"legend:"`: those are data
+#'     like any other. `_selected`, crosstalk and linked widgets never carry a
+#'     swatch's key.}
 #'   \item{`input$plot_brush`}{A list `list(keys=, x0=, y0=, x1=, y1=)` when a
 #'     brush (or lasso) gesture completes: the selected keys and the region's
 #'     bounding rectangle in the scene's device-pixel (viewBox) coordinates. A

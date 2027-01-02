@@ -57,11 +57,11 @@ export function pointerFeature(
     return under != null ? under : k;
   }
 
-  // A legend swatch ("legend:<aes>:<value>", or any element carrying
-  // `legend_for`) is not data: its key never leaves the widget.
+  // A legend swatch (an element carrying `legend_for`) is not data: its key
+  // never leaves the widget. A data mark keyed "legend:..." is data.
   function isSwatchKey(k: string): boolean {
     const m = ws.meta[k];
-    return (m != null && m.legend_for != null) || k.lastIndexOf("legend:", 0) === 0;
+    return m != null && m.legend_for != null;
   }
 
   // The lasso path in the fixed base frame, kept beside the scene path under

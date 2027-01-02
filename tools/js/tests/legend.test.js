@@ -1,7 +1,7 @@
 // Legend interaction: hover, click-to-hide/isolate, double-click and cross-
 // filters (srcts/features/legend.ts).
 "use strict";
-const { ok, untype, window, HTMLWidgets, T, installCrosstalk, mount, fireOn, slowChecks, finish } = require("./harness");
+const { ok, untype, window, HTMLWidgets, T, installCrosstalk, mount, fireOn, firePointer, slowChecks, finish } = require("./harness");
 
 installCrosstalk();
 
@@ -164,6 +164,38 @@ ok(!elL.querySelector('[data-key="q1"]').classList.contains("vellumwidget-select
   ok(JSON.stringify(ct) === '["p1"]', "crosstalk gets the series' data keys only (" + JSON.stringify(ct) + ")");
   const sel = calls.filter((c) => c.id === "swatchkey_selected").pop();
   ok(sel && JSON.stringify(sel.v) === '["p1"]', "input$<id>_selected carries no legend key (" + JSON.stringify(sel && sel.v) + ")");
+  HTMLWidgets.shinyMode = false;
+  delete window.Shiny;
+}
+
+// ============ a data mark keyed "legend:..." is data, not a swatch ============
+// Only `legend_for` makes an element a swatch; a user's data_id that happens to
+// start with "legend:" reaches _selected, crosstalk and _brush$keys.
+{
+  const calls = [];
+  window.Shiny = { setInputValue: (nm, v, o, iid = untype(nm)) => calls.push({ id: iid, v: v, o: o }) };
+  HTMLWidgets.shinyMode = true;
+  const e = mount({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30" viewBox="0 0 60 30">' +
+      '<path data-key="legend:a" d="M1 1h9v9z"/><path data-key="b" d="M20 1h9v9z"/></svg>',
+    elements: [{ key: "legend:a", x0: 1, y0: 1, x1: 10, y1: 10 }, { key: "b", x0: 20, y0: 1, x1: 29, y1: 10 }],
+    options: { hover: true, select: true, brush: true, zoom: true, nearest: false, selectMode: "multiple", crosstalk: "legendIdCt" }
+  }, 60, 30, "legendid").el;
+  let ct = null;
+  const peer = new window.crosstalk.SelectionHandle("legendIdCt");
+  peer.on("change", (ev) => { if (ev.sender !== peer) ct = ev.value; });
+  const svgL = e.querySelector("svg");
+  fireOn(svgL, "click", e.querySelector('[data-key="legend:a"]'), { clientX: 5, clientY: 5 });
+  const sel = calls.filter((c) => c.id === "legendid_selected").pop();
+  ok(sel && JSON.stringify(sel.v) === '["legend:a"]', "a data mark keyed legend:a reaches input$<id>_selected (" + JSON.stringify(sel && sel.v) + ")");
+  ok(JSON.stringify(ct) === '["legend:a"]', "a data mark keyed legend:a reaches crosstalk (" + JSON.stringify(ct) + ")");
+  fireOn(svgL, "click", e.querySelector('[data-key="legend:a"]'), { clientX: 5, clientY: 5 });
+  svgL.getBoundingClientRect = () => ({ left: 0, top: 0, width: 60, height: 30, right: 60, bottom: 30 });
+  firePointer(svgL, "pointerdown", 1, 0, 0);
+  firePointer(svgL, "pointermove", 1, 59, 20, true);
+  firePointer(svgL, "pointerup", 1, 59, 20, true);
+  const br = calls.filter((c) => c.id === "legendid_brush").pop();
+  ok(br && JSON.stringify(br.v.keys) === '["legend:a","b"]', "a data mark keyed legend:a is in _brush$keys (" + JSON.stringify(br && br.v.keys) + ")");
   HTMLWidgets.shinyMode = false;
   delete window.Shiny;
 }

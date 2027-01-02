@@ -55,6 +55,22 @@ export function sourceTable(
   return { source: name, fields, values: tbl.values };
 }
 
+// Where a span of `size` starts so that it lies within [lo, hi], moved as
+// little as possible from `start`; at `lo` when it is longer than the range.
+export function fitSpan(start: number, size: number, lo: number, hi: number): number {
+  if (size >= hi - lo) return lo;
+  return Math.min(Math.max(start, lo), hi - size);
+}
+
+// The client range a popup (tooltip, popover) keeps to on one axis: the part
+// of the widget's [a, b] inside the window's [0, view], or the whole window
+// when `size` does not fit there (a tip wider than the widget, a widget
+// scrolled mostly off screen).
+export function popupRange(a: number, b: number, view: number, size: number): [number, number] {
+  const lo = Math.max(a, 0), hi = Math.min(b, view);
+  return size <= hi - lo ? [lo, hi] : [0, view];
+}
+
 export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
