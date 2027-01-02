@@ -568,12 +568,17 @@ test_that("the geometry block leaves out the listed keys before the vertex limit
   # the limit counts only the vertices left after the listed keys go
   local_mocked_bindings(.GEOMETRY_MAX_VERTICES = 6L)
   expect_identical(.geometry_block(g, "b")$key, c("a", "c"))
-  expect_message(big <- .geometry_block(g, "a"), "falls back to bounding boxes")
+  # past the limit with a display list, only the unlisted marks fall back
+  expect_message(
+    big <- .geometry_block(g, "a"),
+    "bounding\\s+boxes\\s+for\\s+the\\s+2\\s+marks\\s+the\\s+display\\s+list\\s+does\\s+not\\s+draw"
+  )
   expect_length(big$key, 0L)
   expect_identical(big$dl, 1L)
+  # without one, every mark does
   expect_message(
     expect_null(.geometry_block(g)),
-    "falls back to bounding boxes"
+    "bounding\\s+boxes\\s+for\\s+this\\s+widget"
   )
 })
 
