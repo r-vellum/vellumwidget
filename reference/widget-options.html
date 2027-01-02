@@ -101,8 +101,10 @@ attribute; it opens in a new tab. Default <code>FALSE</code>.</p></dd>
 
 <dt id="arg-style">style<a class="anchor" aria-label="anchor" href="#arg-style"></a></dt>
 <dd><p>Optional named list styling the tooltip box: <code>background</code> /
-<code>color</code> (any R or CSS colour), <code>fontsize</code>, and <code>max_width</code> (any CSS length;
-a bare number is used as is). <code>NULL</code> (default) uses the built-in style.
+<code>color</code> (an R colour such as <code>"steelblue"</code>, or a CSS colour string such as
+<code>"rgba(0, 0, 0, 0.5)"</code> or <code>"hsl(210 50% 40%)"</code>), <code>fontsize</code>, and
+<code>max_width</code> (any CSS length such as <code>"0.9em"</code>; a bare number such as <code>12</code>
+is taken as pixels). <code>NULL</code> (default) uses the built-in style.
 Tooltip text is rendered as safe HTML — an author-built <code>tooltip =</code> (e.g.
 via <code>glue()</code>) may use <code>&lt;b&gt;</code>/<code>&lt;i&gt;</code>/<code>&lt;br&gt;</code> for bold/italic/line breaks; data
 values are escaped and only those inert tags are honoured (no

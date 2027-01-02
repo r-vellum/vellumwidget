@@ -133,8 +133,10 @@ hovering <code>"p1"</code> in one cell and then in another does not re-fire.</p>
 <dd><p>These two report the
 element under the pointer, so a click on or hover over a legend swatch
 reports the swatch's own key (<code>"legend:&lt;aes&gt;:&lt;value&gt;"</code>, e.g.
-<code>"legend:color:s"</code>). Tell it apart from a data key by that prefix.
-<code>_selected</code>, crosstalk and linked widgets never carry it.</p></dd>
+<code>"legend:color:s"</code>). Tell it apart from a data key by that prefix,
+unless your own <code>data_id</code>s start with <code>"legend:"</code>: those are data
+like any other. <code>_selected</code>, crosstalk and linked widgets never carry a
+swatch's key.</p></dd>
 
 <dt><code>input$plot_brush</code></dt>
 <dd><p>A list <code>list(keys=, x0=, y0=, x1=, y1=)</code> when a
