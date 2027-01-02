@@ -1076,7 +1076,7 @@
 # exceeds `.GEOMETRY_MAX_VERTICES` -- above that the payload cost outweighs the
 # picking accuracy and the runtime falls back to boxes, as it does for an older
 # payload (the listed keys keep their exact shapes: the block is then empty
-# with `dl = 1`).
+# with `dl = 1`, and the message names only the marks that fall back).
 .GEOMETRY_MAX_VERTICES <- 500000L
 
 .vellumwidget_geometry <- function(scene, listed = character()) {
@@ -1113,12 +1113,30 @@
     return(empty)
   }
   if (nrow(g) > .GEOMETRY_MAX_VERTICES) {
+    # With a display list, only the marks it does not draw lose their shapes:
+    # the listed ones are picked from the list's paths, so the message names
+    # the ones that fall back rather than the whole widget.
+    scope <- if (is.null(dl)) {
+      "this widget"
+    } else {
+      n_out <- length(unique(as.character(g$key)))
+      paste0(
+        "the ",
+        n_out,
+        " mark",
+        if (n_out != 1L) "s",
+        " the display list does not draw (the marks it draws keep exact",
+        " picking)"
+      )
+    }
     message(
       "scene geometry is ",
       nrow(g),
       " vertices (limit ",
       .GEOMETRY_MAX_VERTICES,
-      "); hit-testing falls back to bounding boxes for this widget."
+      "); hit-testing falls back to bounding boxes for ",
+      scope,
+      "."
     )
     return(if (!is.null(dl)) empty)
   }
