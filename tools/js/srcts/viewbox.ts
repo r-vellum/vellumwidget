@@ -18,7 +18,7 @@ export function zoomViewBox(vb: ViewBox, factor: number, cx: number, cy: number)
 // past ~16,000x a 32-bit float can't place a mark at all. A zoom is the ratio
 // vb0.w / vb.w (and vb0.h / vb.h); a `maxZoom` that isn't a finite number >= 1
 // means no cap.
-function zoomCap(maxZoom: number | undefined): number {
+export function zoomCap(maxZoom: number | undefined): number {
   return typeof maxZoom === "number" && isFinite(maxZoom) && maxZoom >= 1 ? maxZoom : 0;
 }
 

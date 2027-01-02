@@ -273,7 +273,7 @@ export function decodeDisplayList(raw: DLPayload | null | undefined, elemKeys?: 
     // Pick-only records (16) paint nothing, so they don't make the list inexact.
     if (dl.flags[i] & ~DL_FLAG_PICK) dl.exact = false;
     const pg = dl.paints[dl.paint[i]];
-    if ((pg && pg.grad < 0) || dl.group[i] > dl.groups.length) { dl.flags[i] |= 1; dl.exact = false; }
+    if (!pg || pg.grad < 0 || dl.clip[i] > dl.clips.length || dl.group[i] > dl.groups.length) { dl.flags[i] |= 1; dl.exact = false; }
     if (dl.flags[i] & ~DL_FLAG_PICK) dl.above = i + 1;
     if ((dl.flags[i] & ~DL_FLAG_PICK) && !(dl.run[i] > 0 && dl.run[i] <= dl.nRuns)) dl.covered = false;
     // Under a blend mode: only with a vellum that composites runs by blend

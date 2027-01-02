@@ -382,7 +382,7 @@ export function pickingFeature(
 
   // Distinct keys whose box intersects `rect` — index-backed when available.
   // Item ids are mapped back to element order and de-duplicated so a key spanning
-  // several elements is returned once (parity with the pure `brushKeys`). A
+  // several elements is returned once. A
   // constant-size mark under axis zoom is tested at its drawn box, as hover
   // hit-tests it, not at its T-scaled record box.
   function brushKeysIn(rect: Bbox): string[] {

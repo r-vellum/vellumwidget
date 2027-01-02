@@ -496,6 +496,20 @@ installCrosstalk();
       resolve();
     }, 200);
   }));
+
+  // A state redraw deferred past LIVE_DRAW_MAX that comes due after the view
+  // settled into the detail tier leaves the canvas hidden: the detail nodes
+  // stand in for it.
+  const bd = mountMS({ n: 50001, cond: "dim", options: { detailMarks: 60000 } });
+  bd.inst._test.setView({ x: 30, y: 25, w: 100, h: 50 });
+  bd.inst._call("select", ["p1"]);
+  slowChecks.push(new Promise(function (resolve) {
+    setTimeout(function () {
+      ok(bd.inst._test.markTier() === "detail" && bd.canvas.style.display !== "block",
+        "markstate: a deferred redraw due after entering the detail tier does not show the canvas (tier " + bd.inst._test.markTier() + ")");
+      resolve();
+    }, 400);
+  }));
 }
 
 // ============ raster export draws the marks as currently drawn ============

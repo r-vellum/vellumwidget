@@ -36,6 +36,29 @@ const { ok, window, document, widgetDef, T, mount, fireOn, b64, f32, u8, finish 
   ok(dl.exact === false && dl.panels[0] === "panel-1-1" && dl.clips[0].x1 === 180, "dlist: a flagged record makes the list inexact");
   ok(T.decodeDisplayList({ format: "x", version: 1 }) === null && T.decodeDisplayList({ format: "vellum-display-list", version: 3 }) === null,
     "dlist: an unknown format or version is ignored");
+  // A paint or clip index past its table: the record is flagged (the painters
+  // skip it) and the list is inexact, instead of decoding as exact.
+  {
+    const bad = {
+      format: "vellum-display-list", version: 2, width: 100, height: 100, n: 3,
+      record: { kind: col("u8", [0, 0, 0]), paint: col("u8", [0, 5, 0]), key: { type: "u8", n: 3, seq: [0, 1] }, flags: col("u8", [0, 0, 0]),
+        clip: col("u8", [0, 0, 2]), panel: { type: "u8", n: 3, const: 0 } },
+      point: { cx: col("f32", [10, 20, 30]), cy: col("f32", [10, 20, 30]), r: { type: "f32", n: 3, const: 3 }, shape: col("u8", [0, 0, 0]) },
+      rect: { x: col("f32", []), y: col("f32", []), w: col("f32", []), h: col("f32", []) },
+      path: { xy: col("f32", []), run_offset: col("u8", [0]), path_offset: col("u8", [0]), closed: col("u8", []), evenodd: col("u8", []) },
+      paints: { fill: "#ff0000", stroke: null, stroke_width: 0, dash: null, linecap: "butt", linejoin: "miter" },
+      clips: { x0: 0, y0: 0, x1: 50, y1: 50 },
+      keys: ["a", "b", "c"], panels: null
+    };
+    const d = T.decodeDisplayList(bad);
+    ok(d && !d.exact && d.flags[0] === 0 && (d.flags[1] & 1) && (d.flags[2] & 1),
+      "dlist: a paint or clip index past its table flags the record and makes the list inexact");
+    const m = mount({ svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"></svg>', elements: [], options: {} }, 100, 100);
+    let threw = null;
+    try { m.inst._test.glInstances(d, null); } catch (e) { threw = e; }
+    ok(threw === null, "dlist: the GL instance builder skips a record whose paint is missing");
+    m.el.remove();
+  }
   // fillBboxes: an element with no bbox takes its records' union; one with a bbox keeps it.
   const els = [{ key: "7" }, { key: "9", x0: 1, y0: 1, x1: 2, y1: 2 }, { key: "zz" }];
   ok(T.fillBboxes(els, dl) === 1 && els[0].x0 === 96 && els[0].y1 === 54 && els[1].x0 === 1 && els[2].x0 === undefined,
@@ -333,6 +356,27 @@ const { ok, window, document, widgetDef, T, mount, fireOn, b64, f32, u8, finish 
   ok(m.ctx.log.some((r) => r.op === "fill" && r.style === "#cccccc") && !m.ctx.log.some((r) => r.style === "gradient:linear"),
     "dlv2 canvas: a condition colour replaces the gradient");
   m.restore();
+  // An export draws its opacity-group layers on canvases of its own: the
+  // screen's pooled layer keeps its size, and no export-sized layer is left
+  // in the pool for the screen to hold.
+  {
+    const x = mountV2();
+    const made = [];
+    const origCreate = document.createElement;
+    document.createElement = function (tag) { const el = origCreate.apply(this, arguments); if (String(tag).toLowerCase() === "canvas") made.push(el); return el; };
+    x.inst._call("select", ["p1", "p2", "p3", "p4"]); // the overview canvas draws, p3 through a group layer
+    const screenLayers = made.slice();
+    const before = screenLayers.map((c) => c.width + "x" + c.height).join(",");
+    made.length = 0;
+    x.inst._test.exportMarksImage(2);
+    const exportLayers = made.slice();
+    x.inst._call("select", ["p1", "p2", "p3"]); // the screen draws its group again
+    document.createElement = origCreate;
+    const after = screenLayers.map((c) => c.width + "x" + c.height).join(",");
+    ok(screenLayers.length > 0 && exportLayers.length >= 2 && before === after && exportLayers.every((c) => screenLayers.indexOf(c) < 0),
+      "dlv2 export: group layers come from the export's own pool, not the screen's (" + before + " -> " + after + ", export " + exportLayers.map((c) => c.width).join(",") + ")");
+    x.restore();
+  }
   // a gradient ref past the table is not drawable: the record is flagged
   const bad = mountV2({ badGrad: true });
   bad.inst._test.setView({ x: 25, y: 12, w: 150, h: 75 }); bad.inst._test.evalTier();

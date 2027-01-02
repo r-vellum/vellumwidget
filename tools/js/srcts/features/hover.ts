@@ -2,7 +2,7 @@
 // tooltip (placement, delay, sticky).
 
 import { SVGNS, TIP_MULTI_CAP } from "./constants";
-import { isTiplessLabel, shownKey } from "../dom";
+import { fitSpan, isTiplessLabel, popupRange, shownKey } from "../dom";
 import { hasBbox } from "../geometry";
 import type { FeatureHooks, WidgetFns, WidgetState } from "../state";
 import { sanitizeTip } from "../tooltip";
@@ -170,8 +170,11 @@ export function hoverFeature(
   }
 
   // Position the tip: at the cursor (follow, default) or anchored above the mark
-  // (`tooltip_follow = FALSE`). Auto-flips below when there isn't room above, and
-  // clamps horizontally so it doesn't overflow the widget.
+  // (`tooltip_follow = FALSE`). It sits above the point unless there is no room
+  // between it and the visible top of the widget, then below (or on whichever
+  // side has more room on screen when neither fits). It is kept inside the
+  // visible part of the widget, or inside the window when it is too big for
+  // that (a tip wider than the widget, a widget scrolled mostly away).
   function placeTip(clientX: number, clientY: number, anchorKey: string | null): void {
     const box = ws.el.getBoundingClientRect();
     let ax = clientX - box.left;
@@ -182,8 +185,21 @@ export function hoverFeature(
     }
     const tw = ws.tip.offsetWidth || 0;
     const th = ws.tip.offsetHeight || 0;
-    const below = ay - th - 12 < 0; // not enough room above -> flip below
-    if (tw && box.width) ax = Math.max(tw / 2, Math.min(box.width - tw / 2, ax));
+    const vw = window.innerWidth || box.right, vh = window.innerHeight || box.bottom;
+    const cy = box.top + ay, top0 = Math.max(box.top, 0);
+    let below = ay - th - 12 < 0;
+    if (th) {
+      const roomAbove = cy - 12 - th >= top0, roomBelow = cy + 12 + th <= vh;
+      below = !roomAbove && (roomBelow || vh - cy > cy - top0);
+      // Shift it back on screen when the chosen side still overflows.
+      const t0 = below ? cy + 12 : cy - 12 - th;
+      const t = fitSpan(t0, th, 0, vh);
+      ay += t - t0;
+    }
+    if (tw && box.width) {
+      const [lo, hi] = popupRange(box.left, box.right, vw, tw);
+      ax = fitSpan(box.left + ax - tw / 2, tw, lo, hi) + tw / 2 - box.left;
+    }
     ws.tip.style.transform =
       "translate(" + Math.round(ax) + "px," + Math.round(ay) + "px) " +
       (below ? "translate(-50%, 12px)" : "translate(-50%, calc(-100% - 12px))");

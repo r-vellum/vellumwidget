@@ -45,13 +45,13 @@ import { boundPan, channelToNative, dataRect } from "./binds";
 import { axisForEncoding, inInterval, intervalKeys, intervalRangeOf, nativeToData, pxToDataX, pxToDataY, selEncodings } from "./scales";
 import { cssEscape, cssEscapePolyfill, dispatchProxyCall, findWidgetById, idSelector, registerProxyHandler, setIdleFallbackMs } from "./shiny";
 import { isDarkBg, luminance, parseColor, sceneBackgrounds } from "./ink";
-import { boxClosure, brushKeys, columnTolerance, dropPartialSeries, isSeriesElem, lassoKeys, nearestKey, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
+import { boxClosure, columnTolerance, dropPartialSeries, isSeriesElem, nearestSortedIdx, pointInPolygon, polyBounds } from "./spatial";
 import { vellumwidgetBus } from "./linking";
 import { createState } from "./state";
 import type { FeatureHooks, WidgetFns } from "./state";
 import { axisRetickable, axisTicks, dataToNative, labelFormat, detectTimeFormat, fmtRNum, fmtSci, fmtTick, logTicks, minorTimeBreaks, niceTicks, parseInterval, parseSecLabels, secAxisMap, secTicks, strftimeUTC, timeTicks } from "./ticks";
 import { safeUrl, sanitizeTip } from "./tooltip";
-import { glBatches, glColors, glInstances, glMeshColors, glRecordColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
+import { createGLPainter, glBatches, glColors, glInstances, glMeshColors, glRecordColors, glStyleReadable, glUnsupported, zOf } from "./features/webgl";
 import { fillTriangles, glMesh, glMeshOrder, meshVerts, ringNesting } from "./features/glmesh";
 import type { Bbox, ViewBox, WidgetInstance } from "./types";
 import { atMaxZoom, clampViewBox, clampZoomFactor, conjugatePan, fmtViewBox, isZoomedIn, panToView, parseViewBox, userToCanvas, viewToPan, zoomViewBox, zoomViewBoxCapped } from "./viewbox";
@@ -168,6 +168,7 @@ HTMLWidgets.widget({
         glState: ws.fx.glState,
         // The GL painter's pure parts: eligibility, instances, colours.
         glUnsupported: glUnsupported,
+        createGLPainter: createGLPainter,
         glInstances: glInstances,
         glColors: glColors,
         glRecordColors: glRecordColors,
@@ -328,7 +329,6 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   distToBbox,
   distToSegment2,
   distToGeom,
-  brushKeys,
   boxClosure,
   parseColor,
   luminance,
@@ -336,7 +336,6 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   sceneBackgrounds,
   dropPartialSeries,
   isSeriesElem,
-  nearestKey,
   zoomViewBox,
   zoomViewBoxCapped,
   clampZoomFactor,
@@ -361,7 +360,6 @@ if (__VW_TEST__) (window as unknown as { __vellumwidgetTest?: unknown }).__vellu
   nearestSortedIdx,
   columnTolerance,
   pointInPolygon,
-  lassoKeys,
   polyBounds,
   nativeToData,
   pxToDataX,

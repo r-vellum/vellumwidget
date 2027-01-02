@@ -631,27 +631,81 @@ as_widget <- function(
 .ANIM_BAR_PX <- 30
 
 # Normalise a `tooltip_style` list (background/color/fontsize/max_width) into the
-# JS `style` fields (tipBg/tipFg/tipFontSize/tipMaxWidth). Colours are CSS-
-# normalised; sizes pass through as CSS length strings. NULL -> no entries.
+# JS `style` fields (tipBg/tipFg/tipFontSize/tipMaxWidth). R colours become hex;
+# a CSS colour string R does not know passes through. Sizes become CSS lengths:
+# a bare number is pixels, as a unitless length is invalid CSS and the browser
+# would drop it. NULL -> no entries.
 .tooltip_style <- function(ts) {
   if (is.null(ts)) {
     return(list())
   }
-  drop_null(list(
-    tipBg = .css_color(ts$background),
-    tipFg = .css_color(ts$color),
-    tipFontSize = if (is.null(ts$fontsize)) NULL else as.character(ts$fontsize),
-    tipMaxWidth = if (is.null(ts$max_width)) {
-      NULL
-    } else {
-      as.character(ts$max_width)
+  # A hand-built options object skips tooltip_options(): check here too, so
+  # nothing but a colour reaches the CSS custom property.
+  colour <- function(v, nm) {
+    if (is.null(v)) {
+      return(NULL)
     }
+    if (!.is_tooltip_colour(v)) {
+      cli::cli_abort(
+        "{.code tooltip$style${nm}} must be an R or CSS colour, not {.val {v}}.",
+        call = quote(as_widget())
+      )
+    }
+    tryCatch(.css_color(v), error = function(e) v)
+  }
+  drop_null(list(
+    tipBg = colour(ts$background, "background"),
+    tipFg = colour(ts$color, "color"),
+    tipFontSize = .css_length(ts$fontsize),
+    tipMaxWidth = .css_length(ts$max_width)
   ))
 }
 
+# A tooltip size as a CSS length: a number, or a string that is only a number,
+# gets "px"; any other string is used as is.
+.css_length <- function(v) {
+  if (is.null(v)) {
+    return(NULL)
+  }
+  v <- trimws(as.character(v))
+  if (grepl("^[+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$", v)) {
+    v <- paste0(v, "px")
+  }
+  v
+}
+
+# Is `x` a colour the tooltip style takes: one R knows (col2rgb), or a CSS
+# colour string the browser reads (hex, a colour function, a keyword, a
+# custom property)? The value ends up in a CSS custom property that
+# `background` reads, so anything that could load a resource or close the
+# declaration (a url(), an image function, `;`, braces, quotes, escapes) is
+# refused: a simple colour function takes no nested parentheses, and the
+# nesting forms (color-mix(), light-dark(), var()) none of those tokens.
+.is_tooltip_colour <- function(x) {
+  if (!is.character(x)) {
+    return(
+      !inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")
+    )
+  }
+  x <- tolower(trimws(x))
+  if (grepl("[;{}\\\"'<>]|url[(]|image|element[(]|cross-fade", x)) {
+    return(FALSE)
+  }
+  if (!inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")) {
+    return(TRUE)
+  }
+  grepl("^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", x) ||
+    grepl(
+      "^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)[(][^()]*[)]$",
+      x
+    ) ||
+    grepl("^(color-mix|light-dark|var)[(].*[)]$", x) ||
+    x %in% c("currentcolor", "transparent", "rebeccapurple", "inherit")
+}
+
 # Validate a `tooltip_style` list: `NULL`, or a named list whose names are among
-# background/color/fontsize/max_width and whose entries are single values.
-# Colours are checked by `.css_color()` when the payload is built.
+# background/color/fontsize/max_width and whose entries are single values; the
+# two colours must be ones R or CSS knows.
 .tooltip_style_fields <- c("background", "color", "fontsize", "max_width")
 
 .check_tooltip_style <- function(
@@ -690,6 +744,17 @@ as_widget <- function(
     ) {
       cli::cli_abort(
         "{.code {arg}${nm}} must be a single string or number, not {.obj_type_friendly {v}}.",
+        call = call
+      )
+    }
+    if (
+      !is.null(v) && nm %in% c("background", "color") && !.is_tooltip_colour(v)
+    ) {
+      cli::cli_abort(
+        c(
+          "{.code {arg}${nm}} must be an R or CSS colour, not {.val {v}}.",
+          i = "Use an R colour name, a hex code, or a CSS colour such as {.val rgba(0, 0, 0, 0.5)}."
+        ),
         call = call
       )
     }

@@ -169,6 +169,9 @@ export function a11yFeature(
     return Number(s) === 0 ? "0" : s;
   }
 
+  // The key of the mark that had focus when a re-render began (see reset()).
+  let refocusKey: string | null = null;
+
   // The text a tip-less label shows: a text mark's own; for a `mark_label()`
   // box (the round rect is keyed, its text drawn unkeyed after it) the
   // unkeyed text of the same layer anchored inside the box. Read from the
@@ -400,6 +403,10 @@ export function a11yFeature(
   // mark a focusable graphics-symbol carrying a roving tabindex. All gated on
   // opts.a11y so the default output is unchanged when it is off.
   function setupA11y(): void {
+    // Taken once, by the first setup after the render that kept it: a later
+    // rebuild (the raster detail tier) must not move focus there.
+    const wantKey = refocusKey;
+    refocusKey = null;
     ws.focusables = [];
     ws.focusIdx = -1;
     textCache = {};
@@ -471,8 +478,12 @@ export function a11yFeature(
       node.setAttribute("aria-label", label);
       ws.focusables.push({ key: k, node });
     }
-    // The first mark carries tabindex=0 so a Tab press enters the mark set.
-    if (ws.focusables.length) ws.focusables[0].node.setAttribute("tabindex", "0");
+    // The first mark carries tabindex=0 so a Tab press enters the mark set,
+    // unless a re-render replaced the mark that had focus: its new node takes
+    // the roving tabindex and the focus, so a keyboard user stays in the chart.
+    const back = wantKey == null ? -1 : ws.focusables.findIndex((f) => f.key === wantKey);
+    if (back >= 0) restoreFocus(back);
+    else if (ws.focusables.length) ws.focusables[0].node.setAttribute("tabindex", "0");
 
     // No data table of a raster plot's (large) element set, even in detail.
     if (ws.rasterMode) {
@@ -480,9 +491,30 @@ export function a11yFeature(
     } else buildDataTable();
   }
 
-  // The hidden data table describes the scene being replaced.
+  // Focus mark `i` of a new scene without moving the page or announcing it
+  // again (the reader speaks the focused node's label itself).
+  function restoreFocus(i: number): void {
+    const f = ws.focusables[i], n = f.node as unknown as HTMLElement;
+    f.node.setAttribute("tabindex", "0");
+    // Only while focus has not gone elsewhere on the page meanwhile.
+    const a = document.activeElement;
+    if (a && a !== document.body && !ws.el.contains(a)) return;
+    if (typeof n.focus !== "function") return;
+    ws.focusHold = true;
+    try { n.focus({ preventScroll: true }); } finally { ws.focusHold = false; }
+    if (document.activeElement !== f.node) return;
+    ws.focusIdx = i;
+    ws.fx.addClassForKeys([f.key], "vellumwidget-focus");
+    ws.fx.setHover(f.key);
+  }
+
+  // The hidden data table describes the scene being replaced. The key of a
+  // focused mark is kept for the new scene's setupA11y().
   function reset(): void {
     if (ws.tableEl) ws.tableEl.remove();
+    const a = document.activeElement;
+    const f = a ? ws.focusables.find((g) => g.node === a) : undefined;
+    refocusKey = f ? f.key : null;
   }
 
   return { a11yLabel, announce, focusRoving, markFocused, setupA11y, reset };
