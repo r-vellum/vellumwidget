@@ -347,13 +347,13 @@ test_that("data-space inversion round-trips a mark's pixel position back to its 
   # log10 x
   wl <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = a, y = b, data_id = id) |>
-    vellumplot::scale_x_continuous(trans = "log10") |>
+    vellumplot::scale_x_continuous(transform = "log10") |>
     as_widget()
   expect_true(roundtrips(wl, "c", 100, 6))
   # reverse x
   wr <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = a, y = b, data_id = id) |>
-    vellumplot::scale_x_continuous(trans = "reverse") |>
+    vellumplot::scale_x_continuous(transform = "reverse") |>
     as_widget()
   expect_true(roundtrips(wr, "c", 100, 6))
   # date x (epoch days)
@@ -380,7 +380,7 @@ test_that("a custom (non-invertible) transform axis omits its data descriptor pa
   d <- data.frame(a = c(1, 2, 4, 8), b = 1:4, id = letters[1:4])
   w <- vellumplot::vplot(d) |>
     vellumplot::mark_point(x = a, y = b, data_id = id) |>
-    vellumplot::scale_x_continuous(trans = scales::transform_log(2)) |>
+    vellumplot::scale_x_continuous(transform = scales::transform_log(2)) |>
     as_widget()
   # the panel is still emitted (finite rect), the x descriptor reports a name the
   # runtime declines ("log-2"); the widget guards this client-side (see JS tests).
