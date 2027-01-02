@@ -55,6 +55,19 @@ const { ok, window, T, mount, miniSvg, firePointer, finish } = require("./harnes
   ok(N.inst._test.navWindowFrac().width < 100, "navigator: a main-view zoom narrows the window (two-way sync)");
 }
 
+// ============ the navigator window stays on the strip under max_zoom ============
+{
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40"><path data-key="k" d="M40 15h20v10z"/></svg>';
+  const M = mount({ svg: svg, elements: { key: ["k"], x0: [40], y0: [15], x1: [60], y1: [25] }, options: { hover: true, zoom: true, navigator: true, maxZoom: 2 } });
+  M.inst._test.navToView(0, 0.05);
+  const v = T.parseViewBox(M.svg.getAttribute("viewBox")), f = M.inst._test.navWindowFrac();
+  ok(Math.abs(v.x) < 1e-6 && Math.abs(v.w - 50) < 1e-6 && Math.abs(f.left) < 1e-6 && Math.abs(f.width - 50) < 1e-6,
+    "navigator: a window narrower than max_zoom allows widens at the left edge, not off the strip (" + M.svg.getAttribute("viewBox") + ")");
+  M.inst._test.navToView(0.99, 0.05);
+  const f2 = M.inst._test.navWindowFrac();
+  ok(Math.abs(f2.left - 50) < 1e-6 && Math.abs(f2.width - 50) < 1e-6, "navigator: and at the right edge");
+}
+
 // ============ the mini-map's strokes do not squash ============
 {
   const e = mount({
